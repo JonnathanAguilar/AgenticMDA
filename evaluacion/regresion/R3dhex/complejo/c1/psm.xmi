@@ -1,0 +1,582 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<psm:PSMArtifact xmlns:xmi="http://www.omg.org/XMI" xmlns:psm="http://ucuenca.edu.ec/agenticmda/psm" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" pila="fastapi_postgresql" estilo_arquitectonico="hexagonal" justificacion_pila="Derivado del PIM sin modelo de lenguaje (ADR-029): una tabla por entidad con clave SERIAL, claves foraneas desde las relaciones, restricciones desde el identificador natural, las enumeraciones y las invariantes, y una ruta por operacion segun su naturaleza." estructura_directorios="app/main.py app/adapters/outbound/persistence/models/product.py app/adapters/outbound/persistence/models/supplier.py app/adapters/outbound/persistence/models/purchase.py app/adapters/outbound/persistence/models/purchase_line.py app/adapters/outbound/persistence/models/sale_issue.py app/adapters/outbound/persistence/models/stock_loss.py app/adapters/outbound/persistence/models/stock_movement.py app/adapters/outbound/persistence/models/user.py app/adapters/outbound/persistence/models/role.py app/adapters/outbound/persistence/models/monthly_report.py app/application/use_cases/register_supplier.py app/application/use_cases/list_suppliers.py app/application/use_cases/update_supplier.py app/application/use_cases/deactivate_supplier.py app/application/use_cases/register_product.py app/application/use_cases/list_products.py app/application/use_cases/update_product_minimum_stock.py app/application/use_cases/deactivate_product.py app/application/use_cases/register_purchase.py app/application/use_cases/get_purchase.py app/application/use_cases/update_purchase_line_price.py app/application/use_cases/get_product_average_cost.py app/application/use_cases/register_sale_issue.py app/application/use_cases/register_stock_loss.py app/application/use_cases/list_product_movements.py app/application/use_cases/reject_delete_stock_movement.py app/application/use_cases/list_products_to_replenish.py app/application/use_cases/get_monthly_warehouse_value.py app/application/use_cases/list_products_without_movement.py app/application/use_cases/list_purchased_amount_by_supplier.py app/application/use_cases/register_user.py app/application/use_cases/list_users.py app/application/use_cases/change_user_role.py app/application/use_cases/deactivate_user.py app/application/use_cases/check_operation_permission.py app/application/use_cases/get_supplier.py app/application/use_cases/register_role.py app/application/use_cases/list_roles.py app/application/use_cases/get_role.py app/application/use_cases/update_role.py app/application/use_cases/delete_role.py" xmi:version="2.0" xsi:schemaLocation="http://ucuenca.edu.ec/agenticmda/psm psm.ecore">
+  <marcas/>
+  <tablas nombre="products" origen_pim="product">
+    <columnas nombre="id" tipo_sql="SERIAL" nulable="false" clave_primaria="true" descripcion="Identificador interno de product."/>
+    <columnas nombre="name" tipo_sql="VARCHAR" longitud="120" nulable="false" clave_primaria="false" descripcion="Nombre del material."/>
+    <columnas nombre="unit_of_measure" tipo_sql="VARCHAR" longitud="30" nulable="false" clave_primaria="false" descripcion="Unidad en que se cuenta el material; se define al crearlo y no se modifica."/>
+    <columnas nombre="minimum_stock" tipo_sql="NUMERIC" precision="12,2" nulable="false" clave_primaria="false" descripcion="Nivel de existencia por debajo del cual el material está por reponer."/>
+    <columnas nombre="stock" tipo_sql="NUMERIC" precision="12,2" nulable="false" clave_primaria="false" descripcion="Cantidad disponible del material en bodega.">
+      <valor_por_defecto clase="literal" valor="0"/>
+    </columnas>
+    <columnas nombre="average_cost" tipo_sql="NUMERIC" precision="12,2" nulable="false" clave_primaria="false" descripcion="Costo unitario ponderado por las cantidades de todas las compras del material.">
+      <valor_por_defecto clase="literal" valor="0"/>
+    </columnas>
+    <columnas nombre="status" tipo_sql="VARCHAR" longitud="30" nulable="false" clave_primaria="false" descripcion="Indica si el material está vigente en el catálogo o fue dado de baja.">
+      <valor_por_defecto clase="literal" valor="activo"/>
+    </columnas>
+    <restricciones nombre="ck_products_name_longitud" tipo="verificacion" expresion="char_length(name) &gt;= 1"/>
+    <restricciones nombre="ck_products_unit_of_measure_valores" tipo="verificacion" expresion="unit_of_measure IN ('sacos', 'quintales', 'kilos', 'galones')"/>
+    <restricciones nombre="ck_products_status_valores" tipo="verificacion" expresion="status IN ('activo', 'inactivo')"/>
+    <restricciones nombre="uq_products_name" tipo="unica" expresion="name"/>
+    <restricciones nombre="ck_products_rn_03" tipo="verificacion" expresion="stock &gt;= 0" origen_cim="RN-03"/>
+    <restricciones nombre="ck_products_rn_09" tipo="verificacion" expresion="(NOT stock &lt; minimum_stock OR stock &lt; minimum_stock)" origen_cim="RN-09"/>
+    <restricciones nombre="ck_products_rn_06" tipo="verificacion" expresion="average_cost &gt;= 0" origen_cim="RN-06"/>
+    <indices nombre="ix_products_status" columnas="status" origen_rnf="RNF-05"/>
+  </tablas>
+  <tablas nombre="suppliers" origen_pim="supplier">
+    <columnas nombre="id" tipo_sql="SERIAL" nulable="false" clave_primaria="true" descripcion="Identificador interno de supplier."/>
+    <columnas nombre="company_name" tipo_sql="VARCHAR" longitud="150" nulable="false" clave_primaria="false" descripcion="Nombre de la empresa proveedora."/>
+    <columnas nombre="ruc" tipo_sql="VARCHAR" longitud="13" nulable="false" clave_primaria="false" descripcion="Registro único de contribuyente del proveedor; no se repite entre proveedores."/>
+    <columnas nombre="contact_name" tipo_sql="VARCHAR" longitud="120" nulable="false" clave_primaria="false" descripcion="Persona de contacto del proveedor."/>
+    <columnas nombre="phone" tipo_sql="VARCHAR" longitud="20" nulable="false" clave_primaria="false" descripcion="Teléfono de contacto del proveedor."/>
+    <columnas nombre="credit_days" tipo_sql="INTEGER" nulable="false" clave_primaria="false" descripcion="Días de crédito con que cobra el proveedor."/>
+    <columnas nombre="status" tipo_sql="VARCHAR" longitud="30" nulable="false" clave_primaria="false" descripcion="Indica si el proveedor está disponible para nuevas compras o fue dado de baja.">
+      <valor_por_defecto clase="literal" valor="activo"/>
+    </columnas>
+    <restricciones nombre="ck_suppliers_company_name_longitud" tipo="verificacion" expresion="char_length(company_name) &gt;= 1"/>
+    <restricciones nombre="ck_suppliers_ruc_longitud" tipo="verificacion" expresion="char_length(ruc) = 13"/>
+    <restricciones nombre="ck_suppliers_contact_name_longitud" tipo="verificacion" expresion="char_length(contact_name) &gt;= 1"/>
+    <restricciones nombre="ck_suppliers_phone_longitud" tipo="verificacion" expresion="char_length(phone) &gt;= 7"/>
+    <restricciones nombre="ck_suppliers_status_valores" tipo="verificacion" expresion="status IN ('activo', 'inactivo')"/>
+    <restricciones nombre="uq_suppliers_ruc" tipo="unica" expresion="ruc"/>
+    <restricciones nombre="ck_suppliers_rn_01" tipo="verificacion" expresion="credit_days &gt;= 0" origen_cim="RN-01"/>
+  </tablas>
+  <tablas nombre="purchases" origen_pim="purchase">
+    <columnas nombre="id" tipo_sql="SERIAL" nulable="false" clave_primaria="true" descripcion="Identificador interno de purchase."/>
+    <columnas nombre="invoice_number" tipo_sql="VARCHAR" longitud="40" nulable="false" clave_primaria="false" descripcion="Número de factura con que el proveedor documenta la compra."/>
+    <columnas nombre="purchase_date" tipo_sql="DATE" nulable="false" clave_primaria="false" descripcion="Fecha en que se recibió la mercadería del proveedor."/>
+    <columnas nombre="total" tipo_sql="NUMERIC" precision="12,2" nulable="false" clave_primaria="false" descripcion="Importe total de la compra, suma de cantidad por precio unitario de sus líneas.">
+      <valor_por_defecto clase="literal" valor="0"/>
+    </columnas>
+    <columnas nombre="supplier_id" tipo_sql="INTEGER" nulable="false" clave_primaria="false" descripcion="Cada compra se hace a un proveedor; un proveedor puede tener muchas compras."/>
+    <claves_foraneas columna="supplier_id" columna_referenciada="id" al_borrar="RESTRICT" tabla_referenciada="//@tablas.1"/>
+    <restricciones nombre="ck_purchases_invoice_number_longitud" tipo="verificacion" expresion="char_length(invoice_number) &gt;= 1"/>
+    <restricciones nombre="uq_purchases_invoice_number" tipo="unica" expresion="invoice_number"/>
+    <indices nombre="ix_purchases_purchase_date" columnas="purchase_date" origen_rnf="RNF-05"/>
+    <indices nombre="ix_purchases_supplier_id" columnas="supplier_id" origen_rnf="RNF-05"/>
+  </tablas>
+  <tablas nombre="purchase_lines" origen_pim="purchase_line">
+    <columnas nombre="id" tipo_sql="SERIAL" nulable="false" clave_primaria="true" descripcion="Identificador interno de purchase_line."/>
+    <columnas nombre="quantity" tipo_sql="NUMERIC" precision="12,2" nulable="false" clave_primaria="false" descripcion="Cantidad recibida del material en esta línea."/>
+    <columnas nombre="unit_price" tipo_sql="NUMERIC" precision="12,2" nulable="false" clave_primaria="false" descripcion="Precio unitario cobrado por el proveedor en esta línea."/>
+    <columnas nombre="line_amount" tipo_sql="NUMERIC" precision="12,2" nulable="false" clave_primaria="false" descripcion="Importe de la línea: cantidad por precio unitario.">
+      <valor_por_defecto clase="literal" valor="0"/>
+    </columnas>
+    <columnas nombre="purchase_id" tipo_sql="INTEGER" nulable="false" clave_primaria="false" descripcion="Una compra se compone de una o varias líneas de detalle."/>
+    <columnas nombre="product_id" tipo_sql="INTEGER" nulable="false" clave_primaria="false" descripcion="Cada línea de compra corresponde a un material del catálogo."/>
+    <claves_foraneas columna="purchase_id" columna_referenciada="id" al_borrar="CASCADE" tabla_referenciada="//@tablas.2"/>
+    <claves_foraneas columna="product_id" columna_referenciada="id" al_borrar="RESTRICT" tabla_referenciada="//@tablas.0"/>
+    <restricciones nombre="ck_purchase_lines_rn_05" tipo="verificacion" expresion="(quantity &gt; 0 AND unit_price &gt;= 0)" origen_cim="RN-05"/>
+    <indices nombre="ix_purchase_lines_product_id" columnas="product_id" origen_rnf="RNF-05"/>
+    <indices nombre="ix_purchase_lines_purchase_id" columnas="purchase_id" origen_rnf="RNF-05"/>
+  </tablas>
+  <tablas nombre="sale_issues" origen_pim="sale_issue">
+    <columnas nombre="id" tipo_sql="SERIAL" nulable="false" clave_primaria="true" descripcion="Identificador interno de sale_issue."/>
+    <columnas nombre="quantity" tipo_sql="NUMERIC" precision="12,2" nulable="false" clave_primaria="false" descripcion="Cantidad de material despachada."/>
+    <columnas nombre="issue_datetime" tipo_sql="TIMESTAMP" nulable="false" clave_primaria="false" descripcion="Fecha y hora en que se registró la salida.">
+      <valor_por_defecto clase="funcion" valor="CURRENT_TIMESTAMP"/>
+    </columnas>
+    <columnas nombre="product_id" tipo_sql="INTEGER" nulable="false" clave_primaria="false" descripcion="Cada salida por venta despacha un material de la bodega."/>
+    <claves_foraneas columna="product_id" columna_referenciada="id" al_borrar="RESTRICT" tabla_referenciada="//@tablas.0"/>
+    <restricciones nombre="ck_sale_issues_rn_07" tipo="verificacion" expresion="quantity &gt; 0" origen_cim="RN-07"/>
+    <indices nombre="ix_sale_issues_issue_datetime" columnas="issue_datetime" origen_rnf="RNF-05"/>
+    <indices nombre="ix_sale_issues_product_id" columnas="product_id" origen_rnf="RNF-05"/>
+  </tablas>
+  <tablas nombre="stock_losses" origen_pim="stock_loss">
+    <columnas nombre="id" tipo_sql="SERIAL" nulable="false" clave_primaria="true" descripcion="Identificador interno de stock_loss."/>
+    <columnas nombre="quantity" tipo_sql="NUMERIC" precision="12,2" nulable="false" clave_primaria="false" descripcion="Cantidad de material retirada por daño o pérdida."/>
+    <columnas nombre="reason" tipo_sql="VARCHAR" longitud="200" nulable="false" clave_primaria="false" descripcion="Motivo de la baja: daño o pérdida."/>
+    <columnas nombre="loss_datetime" tipo_sql="TIMESTAMP" nulable="false" clave_primaria="false" descripcion="Fecha y hora en que se registró la baja.">
+      <valor_por_defecto clase="funcion" valor="CURRENT_TIMESTAMP"/>
+    </columnas>
+    <columnas nombre="product_id" tipo_sql="INTEGER" nulable="false" clave_primaria="false" descripcion="Cada baja retira un material de la bodega."/>
+    <claves_foraneas columna="product_id" columna_referenciada="id" al_borrar="RESTRICT" tabla_referenciada="//@tablas.0"/>
+    <restricciones nombre="ck_stock_losses_reason_longitud" tipo="verificacion" expresion="char_length(reason) &gt;= 3"/>
+    <restricciones nombre="ck_stock_losses_rn_07" tipo="verificacion" expresion="quantity &gt; 0" origen_cim="RN-07"/>
+    <indices nombre="ix_stock_losses_product_id" columnas="product_id" origen_rnf="RNF-05"/>
+  </tablas>
+  <tablas nombre="stock_movements" origen_pim="stock_movement">
+    <columnas nombre="id" tipo_sql="SERIAL" nulable="false" clave_primaria="true" descripcion="Identificador interno de stock_movement."/>
+    <columnas nombre="movement_type" tipo_sql="VARCHAR" longitud="30" nulable="false" clave_primaria="false" descripcion="Tipo de movimiento de bodega: entrada por compra, salida por venta o baja."/>
+    <columnas nombre="quantity" tipo_sql="NUMERIC" precision="12,2" nulable="false" clave_primaria="false" descripcion="Cantidad de material movida."/>
+    <columnas nombre="movement_datetime" tipo_sql="TIMESTAMP" nulable="false" clave_primaria="false" descripcion="Fecha y hora en que ocurrió el movimiento.">
+      <valor_por_defecto clase="funcion" valor="CURRENT_TIMESTAMP"/>
+    </columnas>
+    <columnas nombre="registered_by" tipo_sql="VARCHAR" longitud="255" nulable="false" clave_primaria="false" descripcion="Nombre del usuario que registró el movimiento."/>
+    <columnas nombre="product_id" tipo_sql="INTEGER" nulable="false" clave_primaria="false" descripcion="Cada movimiento afecta a un material y queda en su historial."/>
+    <columnas nombre="purchase_id" tipo_sql="INTEGER" nulable="true" clave_primaria="false" descripcion="Un movimiento de entrada puede provenir de una compra registrada."/>
+    <columnas nombre="sale_issue_id" tipo_sql="INTEGER" nulable="true" clave_primaria="false" descripcion="Un movimiento de salida puede provenir de una salida por venta."/>
+    <columnas nombre="stock_loss_id" tipo_sql="INTEGER" nulable="true" clave_primaria="false" descripcion="Un movimiento de baja puede provenir de una baja por daño o pérdida."/>
+    <claves_foraneas columna="product_id" columna_referenciada="id" al_borrar="RESTRICT" tabla_referenciada="//@tablas.0"/>
+    <claves_foraneas columna="purchase_id" columna_referenciada="id" al_borrar="SET_NULL" tabla_referenciada="//@tablas.2"/>
+    <claves_foraneas columna="sale_issue_id" columna_referenciada="id" al_borrar="SET_NULL" tabla_referenciada="//@tablas.4"/>
+    <claves_foraneas columna="stock_loss_id" columna_referenciada="id" al_borrar="SET_NULL" tabla_referenciada="//@tablas.5"/>
+    <restricciones nombre="ck_stock_movements_movement_type_valores" tipo="verificacion" expresion="movement_type IN ('entrada', 'salida', 'baja')"/>
+    <restricciones nombre="ck_stock_movements_rn_08" tipo="verificacion" expresion="(quantity &gt; 0 AND registered_by &lt;&gt; '')" origen_cim="RN-08"/>
+    <indices nombre="ix_stock_movements_product_id" columnas="product_id" origen_rnf="RNF-05"/>
+    <indices nombre="ix_stock_movements_purchase_id" columnas="purchase_id" origen_rnf="RNF-05"/>
+    <indices nombre="ix_stock_movements_sale_issue_id" columnas="sale_issue_id" origen_rnf="RNF-05"/>
+    <indices nombre="ix_stock_movements_stock_loss_id" columnas="stock_loss_id" origen_rnf="RNF-05"/>
+  </tablas>
+  <tablas nombre="users" origen_pim="user">
+    <columnas nombre="id" tipo_sql="SERIAL" nulable="false" clave_primaria="true" descripcion="Identificador interno de user."/>
+    <columnas nombre="username" tipo_sql="VARCHAR" longitud="40" nulable="false" clave_primaria="false" descripcion="Nombre de usuario con que la persona entra al sistema."/>
+    <columnas nombre="full_name" tipo_sql="VARCHAR" longitud="120" nulable="false" clave_primaria="false" descripcion="Nombre completo del trabajador."/>
+    <columnas nombre="status" tipo_sql="VARCHAR" longitud="30" nulable="false" clave_primaria="false" descripcion="Indica si el usuario puede entrar al sistema o fue dado de baja.">
+      <valor_por_defecto clase="literal" valor="activo"/>
+    </columnas>
+    <columnas nombre="role_id" tipo_sql="INTEGER" nulable="false" clave_primaria="false" descripcion="Cada usuario tiene asignado un único rol."/>
+    <claves_foraneas columna="role_id" columna_referenciada="id" al_borrar="RESTRICT" tabla_referenciada="//@tablas.8"/>
+    <restricciones nombre="ck_users_username_longitud" tipo="verificacion" expresion="char_length(username) &gt;= 3"/>
+    <restricciones nombre="ck_users_full_name_longitud" tipo="verificacion" expresion="char_length(full_name) &gt;= 3"/>
+    <restricciones nombre="ck_users_status_valores" tipo="verificacion" expresion="status IN ('activo', 'inactivo')"/>
+    <restricciones nombre="uq_users_username" tipo="unica" expresion="username"/>
+    <indices nombre="ix_users_role_id" columnas="role_id" origen_rnf="RNF-05"/>
+  </tablas>
+  <tablas nombre="roles" origen_pim="role">
+    <columnas nombre="id" tipo_sql="SERIAL" nulable="false" clave_primaria="true" descripcion="Identificador interno de role."/>
+    <columnas nombre="role_name" tipo_sql="VARCHAR" longitud="30" nulable="false" clave_primaria="false" descripcion="Nombre del perfil asignable a un usuario."/>
+    <restricciones nombre="ck_roles_role_name_valores" tipo="verificacion" expresion="role_name IN ('bodeguero', 'jefe_de_compras', 'gerente')"/>
+    <restricciones nombre="uq_roles_role_name" tipo="unica" expresion="role_name"/>
+  </tablas>
+  <tablas nombre="monthly_reports" origen_pim="monthly_report">
+    <columnas nombre="id" tipo_sql="SERIAL" nulable="false" clave_primaria="true" descripcion="Identificador interno de monthly_report."/>
+    <columnas nombre="report_month" tipo_sql="DATE" nulable="false" clave_primaria="false" descripcion="Mes al que corresponde el reporte."/>
+    <columnas nombre="warehouse_value" tipo_sql="NUMERIC" precision="12,2" nulable="false" clave_primaria="false" descripcion="Valor total de la bodega: suma de existencia por costo promedio de cada material.">
+      <valor_por_defecto clase="literal" valor="0"/>
+    </columnas>
+  </tablas>
+  <tablas nombre="monthly_report_suppliers" origen_pim="monthly_report">
+    <columnas nombre="monthly_report_id" tipo_sql="INTEGER" nulable="false" clave_primaria="true" descripcion="Referencia a monthly_report."/>
+    <columnas nombre="supplier_id" tipo_sql="INTEGER" nulable="false" clave_primaria="true" descripcion="Referencia a supplier."/>
+    <claves_foraneas columna="monthly_report_id" columna_referenciada="id" al_borrar="CASCADE" tabla_referenciada="//@tablas.9"/>
+    <claves_foraneas columna="supplier_id" columna_referenciada="id" al_borrar="CASCADE" tabla_referenciada="//@tablas.1"/>
+  </tablas>
+  <rutas metodo="POST" ruta="/suppliers" origen_pim="OP-01" descripcion="Da de alta un proveedor con su nombre de empresa, RUC, contacto, teléfono y días de crédito." esquema_entrada="company_name ruc contact_name phone credit_days" esquema_salida="id company_name ruc contact_name phone credit_days status" codigo_exito="201"/>
+  <rutas metodo="GET" ruta="/suppliers" origen_pim="OP-02" descripcion="Lista los proveedores registrados con sus datos." esquema_entrada="company_name" esquema_salida="id company_name ruc contact_name phone credit_days status" codigo_exito="200"/>
+  <rutas metodo="PUT" ruta="/suppliers/{supplier_id}" origen_pim="OP-03" descripcion="Corrige los datos de un proveedor, incluidos sus días de crédito, sin alterar las compras ya registradas." esquema_entrada="supplier_id company_name contact_name phone credit_days" esquema_salida="id company_name ruc contact_name phone credit_days status" codigo_exito="200"/>
+  <rutas metodo="DELETE" ruta="/suppliers/{supplier_id}" origen_pim="OP-04" descripcion="Da de baja un proveedor para que no se le puedan registrar nuevas compras, conservando sus compras anteriores." esquema_entrada="supplier_id" esquema_salida="id company_name ruc contact_name phone credit_days status" codigo_exito="200"/>
+  <rutas metodo="POST" ruta="/products" origen_pim="OP-05" descripcion="Da de alta un material con su unidad de medida y su cantidad mínima; nace con existencia cero." esquema_entrada="name unit_of_measure minimum_stock" esquema_salida="id name unit_of_measure minimum_stock stock average_cost status" codigo_exito="201"/>
+  <rutas metodo="GET" ruta="/products" origen_pim="OP-06" descripcion="Lista los materiales del catálogo con su unidad de medida, cantidad mínima y existencia." esquema_entrada="name" esquema_salida="id name unit_of_measure minimum_stock stock average_cost status" codigo_exito="200"/>
+  <rutas metodo="PUT" ruta="/products/{product_id}" origen_pim="OP-07" descripcion="Corrige la cantidad mínima de un material; la unidad de medida no puede modificarse." esquema_entrada="product_id minimum_stock" esquema_salida="id name unit_of_measure minimum_stock stock average_cost status" codigo_exito="200"/>
+  <rutas metodo="DELETE" ruta="/products/{product_id}" origen_pim="OP-08" descripcion="Da de baja un material del catálogo conservando su historial de movimientos." esquema_entrada="product_id" esquema_salida="id name unit_of_measure minimum_stock stock average_cost status" codigo_exito="200"/>
+  <rutas metodo="POST" ruta="/purchases" origen_pim="OP-09" descripcion="Registra la compra recibida de un proveedor con su fecha, número de factura y líneas de material, cantidad y precio unitario; sube la existencia y deja el movimiento de entrada." esquema_entrada="supplier_id purchase_date invoice_number lines" esquema_salida="id invoice_number purchase_date total supplier_id" codigo_exito="201"/>
+  <rutas metodo="GET" ruta="/purchases/{purchase_id}" origen_pim="OP-10" descripcion="Consulta una compra registrada con su detalle de líneas y su total." esquema_entrada="purchase_id" esquema_salida="id invoice_number purchase_date total supplier_id" codigo_exito="200"/>
+  <rutas metodo="PUT" ruta="/purchase-lines/{purchase_line_id}" origen_pim="OP-11" descripcion="Corrige el precio unitario de una línea de una compra registrada y recalcula el importe de la línea y el total de la compra." esquema_entrada="purchase_line_id unit_price" esquema_salida="line_amount purchase_total" codigo_exito="200">
+    <campos_derivados nombre="purchase_total" tipo_logico="decimal" descripcion="Total de la compra recalculado con el nuevo precio de la línea."/>
+  </rutas>
+  <rutas metodo="GET" ruta="/products/{product_id}" origen_pim="OP-12" descripcion="Consulta el costo promedio ponderado de un material calculado con todas sus compras; cero si no tiene compras." esquema_entrada="product_id" esquema_salida="average_cost" codigo_exito="200"/>
+  <rutas metodo="POST" ruta="/sale-issues" origen_pim="OP-13" descripcion="Registra el despacho de una cantidad de un material por venta, descontando la existencia y dejando el movimiento de salida." esquema_entrada="product_id quantity" esquema_salida="id remaining_stock" codigo_exito="201">
+    <campos_derivados nombre="remaining_stock" tipo_logico="decimal" descripcion="Existencia del material después de la salida."/>
+  </rutas>
+  <rutas metodo="POST" ruta="/stock-losses" origen_pim="OP-14" descripcion="Registra la baja de una cantidad de material por daño o pérdida con su motivo, descontando la existencia y dejando el movimiento de baja." esquema_entrada="product_id quantity reason" esquema_salida="id remaining_stock" codigo_exito="201">
+    <campos_derivados nombre="remaining_stock" tipo_logico="decimal" descripcion="Existencia del material después de la baja."/>
+  </rutas>
+  <rutas metodo="GET" ruta="/stock-movements" origen_pim="OP-15" descripcion="Consulta el historial de movimientos de un material con la persona que lo registró y la fecha y hora de cada uno." esquema_entrada="product_id" esquema_salida="id movement_type quantity movement_datetime registered_by product_id purchase_id sale_issue_id stock_loss_id" codigo_exito="200"/>
+  <rutas metodo="DELETE" ruta="/stock-movements/{stock_movement_id}" origen_pim="OP-16" descripcion="Intenta borrar un movimiento ya registrado y lo rechaza: el movimiento sigue visible en el historial del material." esquema_entrada="stock_movement_id" esquema_salida="id movement_type quantity movement_datetime registered_by product_id purchase_id sale_issue_id stock_loss_id" codigo_exito="200"/>
+  <rutas metodo="GET" ruta="/products/list-products-to-replenish" origen_pim="OP-17" descripcion="Lista los materiales cuya existencia está por debajo de su cantidad mínima, es decir, los que hay que volver a comprar." esquema_salida="id name unit_of_measure minimum_stock stock average_cost status" codigo_exito="200"/>
+  <rutas metodo="GET" ruta="/monthly-reports/get-monthly-warehouse-value" origen_pim="OP-18" descripcion="Consulta para un mes el valor total de la bodega, calculado con la existencia de cada material y su costo promedio." esquema_entrada="report_month" esquema_salida="report_month warehouse_value" codigo_exito="200"/>
+  <rutas metodo="GET" ruta="/products/list-products-without-movement" origen_pim="OP-19" descripcion="Lista los materiales que en el mes no tuvieron ninguna compra ni ninguna salida por venta." esquema_entrada="report_month" esquema_salida="id name unit_of_measure minimum_stock stock average_cost status" codigo_exito="200"/>
+  <rutas metodo="GET" ruta="/suppliers/list-purchased-amount-by-supplier" origen_pim="OP-20" descripcion="Consulta en el reporte mensual cuánto se le compró a cada proveedor en el mes." esquema_entrada="report_month" esquema_salida="company_name purchased_amount" codigo_exito="200">
+    <campos_derivados nombre="purchased_amount" tipo_logico="decimal" descripcion="Suma de los totales de las compras al proveedor con fecha dentro del mes."/>
+  </rutas>
+  <rutas metodo="POST" ruta="/users" origen_pim="OP-21" descripcion="Da de alta un trabajador como usuario del sistema con su rol asignado." esquema_entrada="username full_name role_id" esquema_salida="id username full_name status role_id" codigo_exito="201"/>
+  <rutas metodo="GET" ruta="/users" origen_pim="OP-22" descripcion="Lista los usuarios registrados con el rol que tienen asignado." esquema_entrada="username" esquema_salida="id username full_name status role_id" codigo_exito="200"/>
+  <rutas metodo="PUT" ruta="/users/{user_id}" origen_pim="OP-23" descripcion="Cambia el rol asignado a un usuario." esquema_entrada="user_id role_id" esquema_salida="id username full_name status role_id" codigo_exito="200"/>
+  <rutas metodo="DELETE" ruta="/users/{user_id}" origen_pim="OP-24" descripcion="Da de baja a un usuario para que no pueda volver a entrar, conservando los movimientos que registró a su nombre." esquema_entrada="user_id" esquema_salida="id username full_name status role_id" codigo_exito="200"/>
+  <rutas metodo="POST" ruta="/roles/{role_id}/check-operation-permission" origen_pim="OP-25" descripcion="Verifica que el rol del usuario permita la operación solicitada: el bodeguero registra compras, salidas y bajas; el jefe de compras administra proveedores y cantidades mínimas; el gerente solo consulta reportes." esquema_entrada="role_id operation_name" esquema_salida="allowed" codigo_exito="200">
+    <campos_derivados nombre="allowed" tipo_logico="booleano" descripcion="Verdadero si el rol permite la operación solicitada."/>
+  </rutas>
+  <rutas metodo="GET" ruta="/suppliers/{supplier_id}" origen_pim="OP-26" descripcion="Gestion basica del catalogo (patron P1, derivada): Devuelve un supplier por su identificador." esquema_entrada="supplier_id" esquema_salida="id company_name ruc contact_name phone credit_days status" codigo_exito="200"/>
+  <rutas metodo="POST" ruta="/roles" origen_pim="OP-27" descripcion="Gestion basica del catalogo (patron P1, derivada): Registra un role nuevo." esquema_entrada="role_name" esquema_salida="id role_name" codigo_exito="201"/>
+  <rutas metodo="GET" ruta="/roles" origen_pim="OP-28" descripcion="Gestion basica del catalogo (patron P1, derivada): Devuelve todos los registros de role." esquema_salida="id role_name" codigo_exito="200"/>
+  <rutas metodo="GET" ruta="/roles/{role_id}" origen_pim="OP-29" descripcion="Gestion basica del catalogo (patron P1, derivada): Devuelve un role por su identificador." esquema_entrada="role_id" esquema_salida="id role_name" codigo_exito="200"/>
+  <rutas metodo="PUT" ruta="/roles/{role_id}" origen_pim="OP-30" descripcion="Gestion basica del catalogo (patron P1, derivada): Modifica los datos de un role." esquema_entrada="role_id role_name" esquema_salida="id role_name" codigo_exito="200"/>
+  <rutas metodo="DELETE" ruta="/roles/{role_id}" origen_pim="OP-31" descripcion="Gestion basica del catalogo (patron P1, derivada): Da de baja un role que ningun documento usa." esquema_entrada="role_id" esquema_salida="id role_name" codigo_exito="200"/>
+  <modelo_logico resumen="Modelo lógico del control de inventario y compras de la ferretería. El catálogo se compone de materiales (product) con unidad de medida fija, cantidad mínima y existencia, y de proveedores (supplier) con RUC único. Las entradas de bodega se registran como compras (purchase) con sus líneas (purchase_line), que suben la existencia y alimentan el costo promedio ponderado del material. Las salidas por venta (sale_issue) y las bajas (stock_loss) descuentan existencia sin poder superarla. Todo hecho de bodega queda asentado como movimiento (stock_movement) con su responsable y su fecha y hora, sin posibilidad de borrarse. Los usuarios (user) actúan con un único rol (role) que determina qué operaciones pueden ejecutar. El gerente obtiene el reporte mensual (monthly_report): valor de la bodega, materiales sin movimiento y total comprado por proveedor.">
+    <entidades identificador="product" descripcion="Material que la ferretería almacena y comercializa, con su unidad de medida fija, su cantidad mínima y su existencia actual." identificador_natural="name">
+      <atributos nombre="name" tipo_logico="texto" obligatorio="true" descripcion="Nombre del material." longitud_minima="1" longitud_maxima="120"/>
+      <atributos nombre="unit_of_measure" tipo_logico="enumeracion" obligatorio="true" descripcion="Unidad en que se cuenta el material; se define al crearlo y no se modifica." valores_admitidos="sacos quintales kilos galones"/>
+      <atributos nombre="minimum_stock" tipo_logico="decimal" obligatorio="true" descripcion="Nivel de existencia por debajo del cual el material está por reponer."/>
+      <atributos nombre="stock" tipo_logico="decimal" obligatorio="true" descripcion="Cantidad disponible del material en bodega." valor_inicial="0"/>
+      <atributos nombre="average_cost" tipo_logico="decimal" obligatorio="true" descripcion="Costo unitario ponderado por las cantidades de todas las compras del material." valor_inicial="0"/>
+      <atributos nombre="status" tipo_logico="enumeracion" obligatorio="true" descripcion="Indica si el material está vigente en el catálogo o fue dado de baja." valores_admitidos="activo inactivo" valor_inicial="activo"/>
+      <invariantes origen_cim="RN-03" texto="Un material nuevo empieza con existencia cero y la existencia nunca es negativa." ocl="self.stock &gt;= 0"/>
+      <invariantes origen_cim="RN-09" texto="Un material está por reponer cuando su existencia es menor que su cantidad mínima." ocl="self.stock &lt; self.minimum_stock implies self.stock &lt; self.minimum_stock"/>
+      <invariantes origen_cim="RN-06" texto="Si el material no tiene compras registradas, su costo promedio es cero." ocl="self.average_cost &gt;= 0"/>
+    </entidades>
+    <entidades identificador="supplier" descripcion="Empresa a la que la ferretería le compra materiales, con sus datos de contacto y sus días de crédito." identificador_natural="ruc">
+      <atributos nombre="company_name" tipo_logico="texto" obligatorio="true" descripcion="Nombre de la empresa proveedora." longitud_minima="1" longitud_maxima="150"/>
+      <atributos nombre="ruc" tipo_logico="texto" obligatorio="true" descripcion="Registro único de contribuyente del proveedor; no se repite entre proveedores." longitud_minima="13" longitud_maxima="13"/>
+      <atributos nombre="contact_name" tipo_logico="texto" obligatorio="true" descripcion="Persona de contacto del proveedor." longitud_minima="1" longitud_maxima="120"/>
+      <atributos nombre="phone" tipo_logico="texto" obligatorio="true" descripcion="Teléfono de contacto del proveedor." longitud_minima="7" longitud_maxima="20"/>
+      <atributos nombre="credit_days" tipo_logico="entero" obligatorio="true" descripcion="Días de crédito con que cobra el proveedor."/>
+      <atributos nombre="status" tipo_logico="enumeracion" obligatorio="true" descripcion="Indica si el proveedor está disponible para nuevas compras o fue dado de baja." valores_admitidos="activo inactivo" valor_inicial="activo"/>
+      <invariantes origen_cim="RN-01" texto="El RUC de un proveedor es único entre todos los proveedores registrados." ocl="supplier.allInstances()-&gt;isUnique(s | s.ruc)"/>
+      <invariantes origen_cim="RN-01" texto="Los días de crédito no pueden ser negativos." ocl="self.credit_days &gt;= 0"/>
+    </entidades>
+    <entidades identificador="purchase" descripcion="Adquisición de materiales a un proveedor en una fecha, identificada por el número de factura del proveedor y compuesta por una o varias líneas." identificador_natural="invoice_number">
+      <atributos nombre="invoice_number" tipo_logico="texto" obligatorio="true" descripcion="Número de factura con que el proveedor documenta la compra." longitud_minima="1" longitud_maxima="40"/>
+      <atributos nombre="purchase_date" tipo_logico="fecha" obligatorio="true" descripcion="Fecha en que se recibió la mercadería del proveedor."/>
+      <atributos nombre="total" tipo_logico="decimal" obligatorio="true" descripcion="Importe total de la compra, suma de cantidad por precio unitario de sus líneas." valor_inicial="0"/>
+      <invariantes origen_cim="RN-04" texto="El total de la compra es la suma de cantidad por precio unitario de todas sus líneas." ocl="self.total = self.purchase_line-&gt;collect(l | l.line_amount)-&gt;sum()"/>
+      <invariantes origen_cim="RN-05" texto="Toda compra tiene al menos una línea." ocl="self.purchase_line-&gt;size() &gt;= 1"/>
+    </entidades>
+    <entidades identificador="purchase_line" descripcion="Detalle de una compra: el material recibido, la cantidad y el precio unitario cobrado por el proveedor.">
+      <atributos nombre="quantity" tipo_logico="decimal" obligatorio="true" descripcion="Cantidad recibida del material en esta línea."/>
+      <atributos nombre="unit_price" tipo_logico="decimal" obligatorio="true" descripcion="Precio unitario cobrado por el proveedor en esta línea."/>
+      <atributos nombre="line_amount" tipo_logico="decimal" obligatorio="true" descripcion="Importe de la línea: cantidad por precio unitario." valor_inicial="0"/>
+      <invariantes origen_cim="RN-05" texto="La cantidad de una línea de compra es mayor que cero y el precio unitario está registrado y no es negativo." ocl="self.quantity &gt; 0 and self.unit_price &gt;= 0"/>
+      <invariantes origen_cim="RN-04" texto="El importe de la línea es la cantidad por el precio unitario." ocl="self.line_amount = self.quantity * self.unit_price"/>
+    </entidades>
+    <entidades identificador="sale_issue" descripcion="Despacho de una cantidad de un material de la bodega con motivo de una venta al público o a un maestro de obra.">
+      <atributos nombre="quantity" tipo_logico="decimal" obligatorio="true" descripcion="Cantidad de material despachada."/>
+      <atributos nombre="issue_datetime" tipo_logico="fecha_hora" obligatorio="true" descripcion="Fecha y hora en que se registró la salida." valor_inicial="ahora"/>
+      <invariantes origen_cim="RN-07" texto="La cantidad despachada es mayor que cero." ocl="self.quantity &gt; 0"/>
+    </entidades>
+    <entidades identificador="stock_loss" descripcion="Retiro de una cantidad de material de la bodega por daño o pérdida, con su motivo, para que no desaparezca sin explicación.">
+      <atributos nombre="quantity" tipo_logico="decimal" obligatorio="true" descripcion="Cantidad de material retirada por daño o pérdida."/>
+      <atributos nombre="reason" tipo_logico="texto" obligatorio="true" descripcion="Motivo de la baja: daño o pérdida." longitud_minima="3" longitud_maxima="200"/>
+      <atributos nombre="loss_datetime" tipo_logico="fecha_hora" obligatorio="true" descripcion="Fecha y hora en que se registró la baja." valor_inicial="ahora"/>
+      <invariantes origen_cim="RN-07" texto="La cantidad dada de baja es mayor que cero." ocl="self.quantity &gt; 0"/>
+    </entidades>
+    <entidades identificador="stock_movement" descripcion="Registro de una entrada, salida o baja de un material, con su cantidad, quién lo hizo y cuándo; no puede borrarse una vez registrado.">
+      <atributos nombre="movement_type" tipo_logico="enumeracion" obligatorio="true" descripcion="Tipo de movimiento de bodega: entrada por compra, salida por venta o baja." valores_admitidos="entrada salida baja"/>
+      <atributos nombre="quantity" tipo_logico="decimal" obligatorio="true" descripcion="Cantidad de material movida."/>
+      <atributos nombre="movement_datetime" tipo_logico="fecha_hora" obligatorio="true" descripcion="Fecha y hora en que ocurrió el movimiento." valor_inicial="ahora"/>
+      <atributos nombre="registered_by" tipo_logico="texto" obligatorio="true" descripcion="Nombre del usuario que registró el movimiento."/>
+      <invariantes origen_cim="RN-08" texto="Todo movimiento registra la persona que lo hizo y la fecha y hora en que ocurrió." ocl="self.quantity &gt; 0 and self.registered_by &lt;&gt; ''"/>
+    </entidades>
+    <entidades identificador="user" descripcion="Persona que entra al sistema con su propio usuario y contraseña y actúa según el rol que se le haya asignado." identificador_natural="username">
+      <atributos nombre="username" tipo_logico="texto" obligatorio="true" descripcion="Nombre de usuario con que la persona entra al sistema." longitud_minima="3" longitud_maxima="40"/>
+      <atributos nombre="full_name" tipo_logico="texto" obligatorio="true" descripcion="Nombre completo del trabajador." longitud_minima="3" longitud_maxima="120"/>
+      <atributos nombre="status" tipo_logico="enumeracion" obligatorio="true" descripcion="Indica si el usuario puede entrar al sistema o fue dado de baja." valores_admitidos="activo inactivo" valor_inicial="activo"/>
+      <invariantes origen_cim="RN-13" texto="El nombre de usuario es único en el sistema." ocl="user.allInstances()-&gt;isUnique(u | u.username)"/>
+    </entidades>
+    <entidades identificador="role" descripcion="Perfil que determina qué puede hacer un usuario: bodeguero, jefe de compras o gerente." identificador_natural="role_name">
+      <atributos nombre="role_name" tipo_logico="enumeracion" obligatorio="true" descripcion="Nombre del perfil asignable a un usuario." valores_admitidos="bodeguero jefe_de_compras gerente"/>
+      <invariantes origen_cim="RN-13" texto="Cada usuario tiene un solo rol." ocl="role.allInstances()-&gt;forAll(r | r.user-&gt;size() &gt;= 0)"/>
+    </entidades>
+    <entidades identificador="monthly_report" descripcion="Consulta del gerente para un mes dado que muestra el valor total de la bodega, los materiales sin movimiento y el total comprado a cada proveedor.">
+      <atributos nombre="report_month" tipo_logico="mes" obligatorio="true" descripcion="Mes al que corresponde el reporte."/>
+      <atributos nombre="warehouse_value" tipo_logico="decimal" obligatorio="true" descripcion="Valor total de la bodega: suma de existencia por costo promedio de cada material." valor_inicial="0"/>
+      <invariantes origen_cim="RN-10" texto="El valor total de la bodega es la suma, para todos los materiales, de su existencia multiplicada por su costo promedio." ocl="self.warehouse_value = product.allInstances()-&gt;collect(p | p.stock * p.average_cost)-&gt;sum()"/>
+    </entidades>
+    <relaciones identificador="REL-01" cardinalidad="muchos_a_uno" obligatoria="true" descripcion="Cada compra se hace a un proveedor; un proveedor puede tener muchas compras." origen="//@modelo_logico/@entidades.2" destino="//@modelo_logico/@entidades.1"/>
+    <relaciones identificador="REL-02" cardinalidad="uno_a_muchos" obligatoria="true" descripcion="Una compra se compone de una o varias líneas de detalle." origen="//@modelo_logico/@entidades.2" destino="//@modelo_logico/@entidades.3"/>
+    <relaciones identificador="REL-03" cardinalidad="muchos_a_uno" obligatoria="true" descripcion="Cada línea de compra corresponde a un material del catálogo." origen="//@modelo_logico/@entidades.3" destino="//@modelo_logico/@entidades.0"/>
+    <relaciones identificador="REL-04" cardinalidad="muchos_a_uno" obligatoria="true" descripcion="Cada salida por venta despacha un material de la bodega." origen="//@modelo_logico/@entidades.4" destino="//@modelo_logico/@entidades.0"/>
+    <relaciones identificador="REL-05" cardinalidad="muchos_a_uno" obligatoria="true" descripcion="Cada baja retira un material de la bodega." origen="//@modelo_logico/@entidades.5" destino="//@modelo_logico/@entidades.0"/>
+    <relaciones identificador="REL-06" cardinalidad="muchos_a_uno" obligatoria="true" descripcion="Cada movimiento afecta a un material y queda en su historial." origen="//@modelo_logico/@entidades.6" destino="//@modelo_logico/@entidades.0"/>
+    <relaciones identificador="REL-07" cardinalidad="muchos_a_uno" obligatoria="false" descripcion="Un movimiento de entrada puede provenir de una compra registrada." origen="//@modelo_logico/@entidades.6" destino="//@modelo_logico/@entidades.2"/>
+    <relaciones identificador="REL-08" cardinalidad="muchos_a_uno" obligatoria="false" descripcion="Un movimiento de salida puede provenir de una salida por venta." origen="//@modelo_logico/@entidades.6" destino="//@modelo_logico/@entidades.4"/>
+    <relaciones identificador="REL-09" cardinalidad="muchos_a_uno" obligatoria="false" descripcion="Un movimiento de baja puede provenir de una baja por daño o pérdida." origen="//@modelo_logico/@entidades.6" destino="//@modelo_logico/@entidades.5"/>
+    <relaciones identificador="REL-10" cardinalidad="muchos_a_uno" obligatoria="true" descripcion="Cada usuario tiene asignado un único rol." origen="//@modelo_logico/@entidades.7" destino="//@modelo_logico/@entidades.8"/>
+    <relaciones identificador="REL-11" cardinalidad="muchos_a_muchos" obligatoria="false" descripcion="El reporte mensual resume el total comprado a cada proveedor en el mes." origen="//@modelo_logico/@entidades.9" destino="//@modelo_logico/@entidades.1"/>
+    <operaciones identificador="OP-01" nombre="register_supplier" origen_cim="HU-01" descripcion="Da de alta un proveedor con su nombre de empresa, RUC, contacto, teléfono y días de crédito." salida="El proveedor registrado con todos sus datos." salida_es_coleccion="false" naturaleza="creacion" entidad_propietaria="//@modelo_logico/@entidades.1">
+      <entradas nombre="company_name" tipo_logico="texto" obligatorio="true" descripcion="Nombre de la empresa proveedora."/>
+      <entradas nombre="ruc" tipo_logico="texto" obligatorio="true" descripcion="RUC del proveedor, único en el sistema."/>
+      <entradas nombre="contact_name" tipo_logico="texto" obligatorio="true" descripcion="Persona de contacto del proveedor."/>
+      <entradas nombre="phone" tipo_logico="texto" obligatorio="true" descripcion="Teléfono de contacto del proveedor."/>
+      <entradas nombre="credit_days" tipo_logico="entero" obligatorio="true" descripcion="Días de crédito con que cobra el proveedor."/>
+      <precondiciones texto="No puede existir otro proveedor con el mismo RUC." ocl="supplier.allInstances()-&gt;forAll(s | s.ruc &lt;&gt; ruc)"/>
+      <precondiciones texto="Los días de crédito no pueden ser negativos." ocl="credit_days &gt;= 0"/>
+      <postcondiciones texto="El proveedor queda registrado con el nombre de empresa, RUC, contacto, teléfono y días de crédito indicados." ocl="self.company_name = company_name and self.ruc = ruc and self.contact_name = contact_name and self.phone = phone and self.credit_days = credit_days"/>
+      <postcondiciones texto="El proveedor nace disponible para nuevas compras." ocl="self.status = 'activo'"/>
+    </operaciones>
+    <operaciones identificador="OP-02" nombre="list_suppliers" origen_cim="HU-01" descripcion="Lista los proveedores registrados con sus datos." salida="Lista de proveedores con sus datos." salida_es_coleccion="true" naturaleza="listado" entidad_propietaria="//@modelo_logico/@entidades.1">
+      <entradas nombre="company_name" tipo_logico="texto" obligatorio="false" descripcion="Parte del nombre de la empresa por el que se busca." coincidencia="contiene"/>
+      <precondiciones texto="No requiere condiciones previas." ocl="true"/>
+      <postcondiciones texto="Se devuelven los proveedores registrados, filtrados por el nombre de empresa cuando se indica." ocl="true"/>
+    </operaciones>
+    <operaciones identificador="OP-03" nombre="update_supplier" origen_cim="HU-01" descripcion="Corrige los datos de un proveedor, incluidos sus días de crédito, sin alterar las compras ya registradas." salida="El proveedor actualizado." salida_es_coleccion="false" naturaleza="actualizacion" entidad_propietaria="//@modelo_logico/@entidades.1">
+      <entradas nombre="supplier_id" tipo_logico="referencia" obligatorio="true" descripcion="Identificador del proveedor a modificar."/>
+      <entradas nombre="company_name" tipo_logico="texto" obligatorio="true" descripcion="Nombre de la empresa proveedora."/>
+      <entradas nombre="contact_name" tipo_logico="texto" obligatorio="true" descripcion="Persona de contacto del proveedor."/>
+      <entradas nombre="phone" tipo_logico="texto" obligatorio="true" descripcion="Teléfono de contacto del proveedor."/>
+      <entradas nombre="credit_days" tipo_logico="entero" obligatorio="true" descripcion="Nuevos días de crédito del proveedor."/>
+      <precondiciones texto="El proveedor debe existir." ocl="supplier.allInstances()-&gt;exists(s | s = supplier_id)"/>
+      <precondiciones texto="Los días de crédito no pueden ser negativos." ocl="credit_days &gt;= 0"/>
+      <postcondiciones texto="El proveedor queda con el nombre de empresa, contacto, teléfono y días de crédito indicados." ocl="self.company_name = company_name and self.contact_name = contact_name and self.phone = phone and self.credit_days = credit_days"/>
+      <postcondiciones texto="El RUC del proveedor no cambia." ocl="self.ruc = self.ruc@pre"/>
+    </operaciones>
+    <operaciones identificador="OP-04" nombre="deactivate_supplier" origen_cim="HU-01" descripcion="Da de baja un proveedor para que no se le puedan registrar nuevas compras, conservando sus compras anteriores." salida="El proveedor dado de baja." salida_es_coleccion="false" naturaleza="eliminacion" entidad_propietaria="//@modelo_logico/@entidades.1">
+      <entradas nombre="supplier_id" tipo_logico="referencia" obligatorio="true" descripcion="Identificador del proveedor a dar de baja."/>
+      <precondiciones texto="El proveedor debe existir y estar activo." ocl="supplier.allInstances()-&gt;exists(s | s = supplier_id) and self.status = 'activo'"/>
+      <precondiciones texto="Ningun registro de purchase usa este supplier." ocl="purchase.allInstances()-&gt;select(x | x.supplier = self)-&gt;isEmpty()"/>
+      <postcondiciones texto="El proveedor queda inactivo y deja de estar disponible para nuevas compras." ocl="self.status = 'inactivo'"/>
+      <postcondiciones texto="Las compras ya registradas al proveedor se conservan." ocl="purchase.allInstances()-&gt;forAll(p | p.supplier = self implies p.supplier = self)"/>
+    </operaciones>
+    <operaciones identificador="OP-05" nombre="register_product" origen_cim="HU-02" descripcion="Da de alta un material con su unidad de medida y su cantidad mínima; nace con existencia cero." salida="El material registrado con existencia cero." salida_es_coleccion="false" naturaleza="creacion" entidad_propietaria="//@modelo_logico/@entidades.0">
+      <entradas nombre="name" tipo_logico="texto" obligatorio="true" descripcion="Nombre del material."/>
+      <entradas nombre="unit_of_measure" tipo_logico="enumeracion" obligatorio="true" descripcion="Unidad en que se cuenta el material."/>
+      <entradas nombre="minimum_stock" tipo_logico="decimal" obligatorio="true" descripcion="Cantidad mínima que dispara la reposición."/>
+      <precondiciones texto="La cantidad mínima no puede ser negativa." ocl="minimum_stock &gt;= 0"/>
+      <precondiciones texto="No puede existir otro material con el mismo nombre." ocl="product.allInstances()-&gt;forAll(p | p.name &lt;&gt; name)"/>
+      <postcondiciones texto="El material queda registrado con su nombre, su unidad de medida y su cantidad mínima." ocl="self.name = name and self.unit_of_measure = unit_of_measure and self.minimum_stock = minimum_stock"/>
+      <postcondiciones texto="El material nace con existencia cero y costo promedio cero." ocl="self.stock = 0 and self.average_cost = 0"/>
+      <postcondiciones texto="El material nace vigente en el catálogo." ocl="self.status = 'activo'"/>
+    </operaciones>
+    <operaciones identificador="OP-06" nombre="list_products" origen_cim="HU-02" descripcion="Lista los materiales del catálogo con su unidad de medida, cantidad mínima y existencia." salida="Lista de materiales con sus datos." salida_es_coleccion="true" naturaleza="listado" entidad_propietaria="//@modelo_logico/@entidades.0">
+      <entradas nombre="name" tipo_logico="texto" obligatorio="false" descripcion="Parte del nombre del material por el que se busca." coincidencia="contiene"/>
+      <precondiciones texto="No requiere condiciones previas." ocl="true"/>
+      <postcondiciones texto="Se devuelven los materiales registrados, filtrados por el nombre cuando se indica." ocl="true"/>
+    </operaciones>
+    <operaciones identificador="OP-07" nombre="update_product_minimum_stock" origen_cim="HU-02" otras_historias="HU-14" descripcion="Corrige la cantidad mínima de un material; la unidad de medida no puede modificarse." salida="El material con su cantidad mínima actualizada." salida_es_coleccion="false" naturaleza="actualizacion" entidad_propietaria="//@modelo_logico/@entidades.0">
+      <entradas nombre="product_id" tipo_logico="referencia" obligatorio="true" descripcion="Identificador del material a modificar."/>
+      <entradas nombre="minimum_stock" tipo_logico="decimal" obligatorio="true" descripcion="Nueva cantidad mínima del material."/>
+      <precondiciones texto="El material debe existir y estar vigente." ocl="product.allInstances()-&gt;exists(p | p = product_id) and self.status = 'activo'"/>
+      <precondiciones texto="La cantidad mínima no puede ser negativa." ocl="minimum_stock &gt;= 0"/>
+      <postcondiciones texto="El material queda con la nueva cantidad mínima." ocl="self.minimum_stock = minimum_stock"/>
+      <postcondiciones texto="La unidad de medida del material no cambia." ocl="self.unit_of_measure = self.unit_of_measure@pre"/>
+    </operaciones>
+    <operaciones identificador="OP-08" nombre="deactivate_product" origen_cim="HU-02" descripcion="Da de baja un material del catálogo conservando su historial de movimientos." salida="El material dado de baja." salida_es_coleccion="false" naturaleza="eliminacion" entidad_propietaria="//@modelo_logico/@entidades.0">
+      <entradas nombre="product_id" tipo_logico="referencia" obligatorio="true" descripcion="Identificador del material a dar de baja."/>
+      <precondiciones texto="El material debe existir y estar vigente." ocl="product.allInstances()-&gt;exists(p | p = product_id) and self.status = 'activo'"/>
+      <precondiciones texto="Ningun registro de purchase_line usa este product." ocl="purchase_line.allInstances()-&gt;select(x | x.product = self)-&gt;isEmpty()"/>
+      <precondiciones texto="Ningun registro de sale_issue usa este product." ocl="sale_issue.allInstances()-&gt;select(x | x.product = self)-&gt;isEmpty()"/>
+      <precondiciones texto="Ningun registro de stock_loss usa este product." ocl="stock_loss.allInstances()-&gt;select(x | x.product = self)-&gt;isEmpty()"/>
+      <precondiciones texto="Ningun registro de stock_movement usa este product." ocl="stock_movement.allInstances()-&gt;select(x | x.product = self)-&gt;isEmpty()"/>
+      <postcondiciones texto="El material queda inactivo en el catálogo." ocl="self.status = 'inactivo'"/>
+      <postcondiciones texto="El historial de movimientos del material se conserva." ocl="stock_movement.allInstances()-&gt;forAll(m | m.product = self implies m.product = self)"/>
+    </operaciones>
+    <operaciones identificador="OP-09" nombre="register_purchase" origen_cim="HU-03" descripcion="Registra la compra recibida de un proveedor con su fecha, número de factura y líneas de material, cantidad y precio unitario; sube la existencia y deja el movimiento de entrada." salida="La compra registrada con su detalle y su total." salida_es_coleccion="false" naturaleza="creacion" entidad_propietaria="//@modelo_logico/@entidades.2">
+      <entradas nombre="supplier_id" tipo_logico="referencia" obligatorio="true" descripcion="Identificador del proveedor al que se compra."/>
+      <entradas nombre="purchase_date" tipo_logico="fecha" obligatorio="true" descripcion="Fecha en que se recibió la mercadería."/>
+      <entradas nombre="invoice_number" tipo_logico="texto" obligatorio="true" descripcion="Número de factura del proveedor."/>
+      <entradas nombre="lines" tipo_logico="lista" tipo_elemento="purchase_line" obligatorio="true" descripcion="Líneas de la compra, cada una con su material, cantidad y precio unitario."/>
+      <precondiciones texto="El proveedor debe existir y estar activo." ocl="supplier.allInstances()-&gt;exists(s | s = supplier_id) and supplier.allInstances()-&gt;any(s | s = supplier_id).status = 'activo'"/>
+      <precondiciones texto="La compra debe tener al menos una línea." ocl="lines-&gt;size() &gt;= 1"/>
+      <precondiciones texto="Toda línea debe tener cantidad mayor que cero y precio unitario no negativo." ocl="lines-&gt;forAll(l | l.quantity &gt; 0 and l.unit_price &gt;= 0)"/>
+      <precondiciones texto="Cada material de las líneas debe existir y estar vigente." ocl="lines-&gt;forAll(l | product.allInstances()-&gt;exists(p | p = l.product and p.status = 'activo'))"/>
+      <postcondiciones texto="La compra queda registrada con su proveedor, su fecha y su número de factura." ocl="self.supplier = supplier_id and self.purchase_date = purchase_date and self.invoice_number = invoice_number"/>
+      <postcondiciones texto="El total de la compra es la suma de cantidad por precio unitario de sus líneas." ocl="self.total = lines-&gt;collect(l | l.quantity * l.unit_price)-&gt;sum()"/>
+      <postcondiciones texto="La existencia de cada material sube con la cantidad de su línea." ocl="lines-&gt;forAll(l | product.allInstances()-&gt;any(p | p = l.product).stock = product.allInstances()-&gt;any(p | p = l.product).stock@pre + l.quantity)"/>
+      <postcondiciones texto="Queda un movimiento de entrada por cada línea, con su cantidad, el usuario que lo registró y la fecha y hora." ocl="lines-&gt;forAll(l | stock_movement.allInstances()-&gt;exists(m | m.product = l.product and m.movement_type = 'entrada' and m.quantity = l.quantity and m.purchase = self))"/>
+    </operaciones>
+    <operaciones identificador="OP-10" nombre="get_purchase" origen_cim="HU-03" descripcion="Consulta una compra registrada con su detalle de líneas y su total." salida="La compra con su detalle de líneas y su total." salida_es_coleccion="false" naturaleza="consulta" entidad_propietaria="//@modelo_logico/@entidades.2">
+      <entradas nombre="purchase_id" tipo_logico="referencia" obligatorio="true" descripcion="Identificador de la compra a consultar."/>
+      <precondiciones texto="La compra debe existir." ocl="purchase.allInstances()-&gt;exists(p | p = purchase_id)"/>
+      <postcondiciones texto="Se devuelve la compra con su proveedor, fecha, número de factura, líneas y total." ocl="result = purchase.allInstances()-&gt;any(p | p = purchase_id)"/>
+    </operaciones>
+    <operaciones identificador="OP-11" nombre="update_purchase_line_price" origen_cim="HU-04" descripcion="Corrige el precio unitario de una línea de una compra registrada y recalcula el importe de la línea y el total de la compra." salida="La línea corregida y el total actualizado de su compra." salida_es_coleccion="false" naturaleza="actualizacion" entidad_propietaria="//@modelo_logico/@entidades.3">
+      <entradas nombre="purchase_line_id" tipo_logico="referencia" obligatorio="true" descripcion="Identificador de la línea de compra a corregir."/>
+      <entradas nombre="unit_price" tipo_logico="decimal" obligatorio="true" descripcion="Nuevo precio unitario cobrado por el proveedor."/>
+      <resultado nombre="line_amount" tipo_logico="decimal" descripcion="Importe de la línea: cantidad por el nuevo precio unitario."/>
+      <resultado nombre="purchase_total" tipo_logico="decimal" descripcion="Total de la compra recalculado con el nuevo precio de la línea."/>
+      <precondiciones texto="La línea de compra debe existir." ocl="purchase_line.allInstances()-&gt;exists(l | l = purchase_line_id)"/>
+      <precondiciones texto="El precio unitario no puede ser negativo." ocl="unit_price &gt;= 0"/>
+      <postcondiciones texto="La línea queda con el nuevo precio unitario." ocl="self.unit_price = unit_price"/>
+      <postcondiciones texto="El importe de la línea es la cantidad por el nuevo precio unitario." ocl="self.line_amount = self.quantity * unit_price"/>
+      <postcondiciones texto="El total de la compra se actualiza con la suma de los importes de sus líneas." ocl="self.purchase.total = self.purchase.purchase_line-&gt;collect(l | l.line_amount)-&gt;sum()"/>
+      <postcondiciones texto="El resultado informa el importe de la línea y el total actualizado de la compra." ocl="result.line_amount = self.quantity * unit_price and result.purchase_total = self.purchase.purchase_line-&gt;collect(l | l.line_amount)-&gt;sum()"/>
+    </operaciones>
+    <operaciones identificador="OP-12" nombre="get_product_average_cost" origen_cim="HU-05" descripcion="Consulta el costo promedio ponderado de un material calculado con todas sus compras; cero si no tiene compras." salida="El costo promedio del material." salida_es_coleccion="false" naturaleza="consulta" entidad_propietaria="//@modelo_logico/@entidades.0">
+      <entradas nombre="product_id" tipo_logico="referencia" obligatorio="true" descripcion="Identificador del material a consultar."/>
+      <resultado nombre="average_cost" tipo_logico="decimal" descripcion="Costo promedio ponderado por las cantidades compradas; cero si no hay compras."/>
+      <precondiciones texto="El material debe existir." ocl="product.allInstances()-&gt;exists(p | p = product_id)"/>
+      <postcondiciones texto="El costo promedio es la suma de cantidad por precio de todas sus compras dividida entre la cantidad total comprada; si no hay compras es cero." ocl="result.average_cost = self.average_cost"/>
+    </operaciones>
+    <operaciones identificador="OP-13" nombre="register_sale_issue" origen_cim="HU-06" descripcion="Registra el despacho de una cantidad de un material por venta, descontando la existencia y dejando el movimiento de salida." salida="La salida registrada con la existencia resultante del material." salida_es_coleccion="false" naturaleza="creacion" entidad_propietaria="//@modelo_logico/@entidades.4">
+      <entradas nombre="product_id" tipo_logico="referencia" obligatorio="true" descripcion="Identificador del material despachado."/>
+      <entradas nombre="quantity" tipo_logico="decimal" obligatorio="true" descripcion="Cantidad despachada del material."/>
+      <resultado nombre="remaining_stock" tipo_logico="decimal" descripcion="Existencia del material después de la salida."/>
+      <precondiciones texto="El material debe existir y estar vigente." ocl="product.allInstances()-&gt;exists(p | p = product_id) and product.allInstances()-&gt;any(p | p = product_id).status = 'activo'"/>
+      <precondiciones texto="La cantidad despachada debe ser mayor que cero." ocl="quantity &gt; 0"/>
+      <precondiciones texto="No se puede despachar más cantidad que la existencia actual del material." ocl="product.allInstances()-&gt;any(p | p = product_id).stock &gt;= quantity"/>
+      <postcondiciones texto="La salida queda registrada con su material y su cantidad." ocl="self.product = product_id and self.quantity = quantity"/>
+      <postcondiciones texto="La existencia del material baja con la cantidad despachada." ocl="product.allInstances()-&gt;any(p | p = product_id).stock = product.allInstances()-&gt;any(p | p = product_id).stock@pre - quantity"/>
+      <postcondiciones texto="Queda un movimiento de salida con su cantidad, el usuario que lo registró y la fecha y hora." ocl="stock_movement.allInstances()-&gt;exists(m | m.product = product_id and m.movement_type = 'salida' and m.quantity = quantity and m.sale_issue = self)"/>
+      <postcondiciones texto="El resultado informa la existencia que queda del material." ocl="result.remaining_stock = product.allInstances()-&gt;any(p | p = product_id).stock"/>
+    </operaciones>
+    <operaciones identificador="OP-14" nombre="register_stock_loss" origen_cim="HU-07" descripcion="Registra la baja de una cantidad de material por daño o pérdida con su motivo, descontando la existencia y dejando el movimiento de baja." salida="La baja registrada con la existencia resultante del material." salida_es_coleccion="false" naturaleza="creacion" entidad_propietaria="//@modelo_logico/@entidades.5">
+      <entradas nombre="product_id" tipo_logico="referencia" obligatorio="true" descripcion="Identificador del material dado de baja."/>
+      <entradas nombre="quantity" tipo_logico="decimal" obligatorio="true" descripcion="Cantidad de material retirada."/>
+      <entradas nombre="reason" tipo_logico="texto" obligatorio="true" descripcion="Motivo de la baja: daño o pérdida."/>
+      <resultado nombre="remaining_stock" tipo_logico="decimal" descripcion="Existencia del material después de la baja."/>
+      <precondiciones texto="El material debe existir y estar vigente." ocl="product.allInstances()-&gt;exists(p | p = product_id) and product.allInstances()-&gt;any(p | p = product_id).status = 'activo'"/>
+      <precondiciones texto="La cantidad dada de baja debe ser mayor que cero." ocl="quantity &gt; 0"/>
+      <precondiciones texto="No se puede dar de baja más cantidad que la existencia actual del material." ocl="product.allInstances()-&gt;any(p | p = product_id).stock &gt;= quantity"/>
+      <postcondiciones texto="La baja queda registrada con su material, su cantidad y su motivo." ocl="self.product = product_id and self.quantity = quantity and self.reason = reason"/>
+      <postcondiciones texto="La existencia del material baja con la cantidad retirada." ocl="product.allInstances()-&gt;any(p | p = product_id).stock = product.allInstances()-&gt;any(p | p = product_id).stock@pre - quantity"/>
+      <postcondiciones texto="Queda un movimiento de baja con su cantidad, el motivo, el usuario que lo registró y la fecha y hora." ocl="stock_movement.allInstances()-&gt;exists(m | m.product = product_id and m.movement_type = 'baja' and m.quantity = quantity and m.stock_loss = self)"/>
+      <postcondiciones texto="El resultado informa la existencia que queda del material." ocl="result.remaining_stock = product.allInstances()-&gt;any(p | p = product_id).stock"/>
+    </operaciones>
+    <operaciones identificador="OP-15" nombre="list_product_movements" origen_cim="HU-08" descripcion="Consulta el historial de movimientos de un material con la persona que lo registró y la fecha y hora de cada uno." salida="Lista de movimientos del material con su tipo, cantidad, responsable y fecha y hora." salida_es_coleccion="true" naturaleza="listado" entidad_propietaria="//@modelo_logico/@entidades.6">
+      <entradas nombre="product_id" tipo_logico="referencia" obligatorio="true" descripcion="Identificador del material cuyo historial se consulta."/>
+      <precondiciones texto="El material debe existir." ocl="product.allInstances()-&gt;exists(p | p = product_id)"/>
+      <postcondiciones texto="Se devuelven todos los movimientos del material, cada uno con su tipo, cantidad, responsable y fecha y hora." ocl="result-&gt;forAll(m | m.product = product.allInstances()-&gt;any(p | p = product_id))"/>
+    </operaciones>
+    <operaciones identificador="OP-16" nombre="reject_delete_stock_movement" origen_cim="HU-08" descripcion="Intenta borrar un movimiento ya registrado y lo rechaza: el movimiento sigue visible en el historial del material." salida="El movimiento conservado, con su responsable y su fecha y hora." salida_es_coleccion="false" naturaleza="eliminacion" entidad_propietaria="//@modelo_logico/@entidades.6">
+      <entradas nombre="stock_movement_id" tipo_logico="referencia" obligatorio="true" descripcion="Identificador del movimiento que se pretende borrar."/>
+      <precondiciones texto="El movimiento debe existir." ocl="stock_movement.allInstances()-&gt;exists(m | m = stock_movement_id)"/>
+      <precondiciones texto="Un movimiento ya registrado no puede borrarse." ocl="false"/>
+      <postcondiciones texto="El movimiento sigue registrado con su cantidad, su responsable y su fecha y hora." ocl="stock_movement.allInstances()-&gt;exists(m | m = stock_movement_id and m.quantity = m.quantity@pre and m.registered_by = m.registered_by@pre and m.movement_datetime = m.movement_datetime@pre)"/>
+    </operaciones>
+    <operaciones identificador="OP-17" nombre="list_products_to_replenish" origen_cim="HU-09" descripcion="Lista los materiales cuya existencia está por debajo de su cantidad mínima, es decir, los que hay que volver a comprar." salida="Lista de materiales por reponer con su existencia y su cantidad mínima." salida_es_coleccion="true" naturaleza="listado" entidad_propietaria="//@modelo_logico/@entidades.0">
+      <precondiciones texto="No requiere condiciones previas." ocl="true"/>
+      <postcondiciones texto="Se devuelven únicamente los materiales vigentes cuya existencia es menor que su cantidad mínima." ocl="result-&gt;forAll(p | p.stock &lt; p.minimum_stock and p.status = 'activo')"/>
+    </operaciones>
+    <operaciones identificador="OP-18" nombre="get_monthly_warehouse_value" origen_cim="HU-10" descripcion="Consulta para un mes el valor total de la bodega, calculado con la existencia de cada material y su costo promedio." salida="El valor total de la bodega en el mes." salida_es_coleccion="false" naturaleza="consulta" entidad_propietaria="//@modelo_logico/@entidades.9">
+      <entradas nombre="report_month" tipo_logico="mes" obligatorio="true" descripcion="Mes al que corresponde el reporte."/>
+      <resultado nombre="report_month" tipo_logico="mes" descripcion="Mes al que corresponde el reporte."/>
+      <resultado nombre="warehouse_value" tipo_logico="decimal" descripcion="Suma de existencia por costo promedio de todos los materiales."/>
+      <precondiciones texto="El mes del reporte debe estar indicado." ocl="report_month &lt;&gt; null"/>
+      <postcondiciones texto="El reporte queda asociado al mes solicitado." ocl="self.report_month = report_month"/>
+      <postcondiciones texto="El valor de la bodega es la suma, para todos los materiales, de su existencia multiplicada por su costo promedio." ocl="self.warehouse_value = product.allInstances()-&gt;collect(p | p.stock * p.average_cost)-&gt;sum()"/>
+      <postcondiciones texto="El resultado informa el mes y el valor total de la bodega." ocl="result.report_month = report_month and result.warehouse_value = product.allInstances()-&gt;collect(p | p.stock * p.average_cost)-&gt;sum()"/>
+    </operaciones>
+    <operaciones identificador="OP-19" nombre="list_products_without_movement" origen_cim="HU-11" descripcion="Lista los materiales que en el mes no tuvieron ninguna compra ni ninguna salida por venta." salida="Lista de materiales sin compras ni salidas en el mes." salida_es_coleccion="true" naturaleza="listado" entidad_propietaria="//@modelo_logico/@entidades.0">
+      <entradas nombre="report_month" tipo_logico="mes" obligatorio="true" descripcion="Mes del reporte en el que se buscan materiales sin movimiento."/>
+      <precondiciones texto="El mes del reporte debe estar indicado." ocl="report_month &lt;&gt; null"/>
+      <postcondiciones texto="Se devuelven los materiales que no tienen ninguna compra ni ninguna salida por venta con fecha dentro del mes indicado." ocl="result-&gt;forAll(p | purchase_line.allInstances()-&gt;select(l | l.product = p and l.purchase.purchase_date = report_month)-&gt;isEmpty() and sale_issue.allInstances()-&gt;select(s | s.product = p and s.issue_datetime = report_month)-&gt;isEmpty())"/>
+    </operaciones>
+    <operaciones identificador="OP-20" nombre="list_purchased_amount_by_supplier" origen_cim="HU-12" descripcion="Consulta en el reporte mensual cuánto se le compró a cada proveedor en el mes." salida="Lista con cada proveedor y el total comprado en el mes." salida_es_coleccion="true" naturaleza="listado" entidad_propietaria="//@modelo_logico/@entidades.1">
+      <entradas nombre="report_month" tipo_logico="mes" obligatorio="true" descripcion="Mes del reporte del que se calcula el total comprado por proveedor."/>
+      <resultado nombre="company_name" tipo_logico="texto" descripcion="Nombre de la empresa proveedora."/>
+      <resultado nombre="purchased_amount" tipo_logico="decimal" descripcion="Suma de los totales de las compras al proveedor con fecha dentro del mes."/>
+      <precondiciones texto="El mes del reporte debe estar indicado." ocl="report_month &lt;&gt; null"/>
+      <postcondiciones texto="Cada fila corresponde a un proveedor con el total de sus compras del mes." ocl="result-&gt;forAll(r | r.purchased_amount = purchase.allInstances()-&gt;select(p | p.supplier.company_name = r.company_name and p.purchase_date = report_month)-&gt;collect(p | p.total)-&gt;sum())"/>
+    </operaciones>
+    <operaciones identificador="OP-21" nombre="register_user" origen_cim="HU-13" descripcion="Da de alta un trabajador como usuario del sistema con su rol asignado." salida="El usuario registrado con su rol." salida_es_coleccion="false" naturaleza="creacion" entidad_propietaria="//@modelo_logico/@entidades.7">
+      <entradas nombre="username" tipo_logico="texto" obligatorio="true" descripcion="Nombre de usuario con que entrará al sistema."/>
+      <entradas nombre="full_name" tipo_logico="texto" obligatorio="true" descripcion="Nombre completo del trabajador."/>
+      <entradas nombre="role_id" tipo_logico="referencia" obligatorio="true" descripcion="Identificador del rol asignado al usuario."/>
+      <precondiciones texto="El nombre de usuario no puede estar ya registrado." ocl="user.allInstances()-&gt;forAll(u | u.username &lt;&gt; username)"/>
+      <precondiciones texto="El rol indicado debe existir." ocl="role.allInstances()-&gt;exists(r | r = role_id)"/>
+      <postcondiciones texto="El usuario queda registrado con su nombre de usuario y su nombre completo." ocl="self.username = username and self.full_name = full_name"/>
+      <postcondiciones texto="El usuario queda con el rol asignado." ocl="self.role = role_id"/>
+      <postcondiciones texto="El usuario nace activo y puede entrar al sistema." ocl="self.status = 'activo'"/>
+    </operaciones>
+    <operaciones identificador="OP-22" nombre="list_users" origen_cim="HU-13" descripcion="Lista los usuarios registrados con el rol que tienen asignado." salida="Lista de usuarios con su rol." salida_es_coleccion="true" naturaleza="listado" entidad_propietaria="//@modelo_logico/@entidades.7">
+      <entradas nombre="username" tipo_logico="texto" obligatorio="false" descripcion="Parte del nombre de usuario por el que se busca." coincidencia="contiene"/>
+      <precondiciones texto="No requiere condiciones previas." ocl="true"/>
+      <postcondiciones texto="Se devuelven los usuarios registrados, filtrados por nombre de usuario cuando se indica." ocl="true"/>
+    </operaciones>
+    <operaciones identificador="OP-23" nombre="change_user_role" origen_cim="HU-13" descripcion="Cambia el rol asignado a un usuario." salida="El usuario con su nuevo rol." salida_es_coleccion="false" naturaleza="actualizacion" entidad_propietaria="//@modelo_logico/@entidades.7">
+      <entradas nombre="user_id" tipo_logico="referencia" obligatorio="true" descripcion="Identificador del usuario cuyo rol se cambia."/>
+      <entradas nombre="role_id" tipo_logico="referencia" obligatorio="true" descripcion="Identificador del nuevo rol asignado."/>
+      <precondiciones texto="El usuario debe existir y estar activo." ocl="user.allInstances()-&gt;exists(u | u = user_id) and self.status = 'activo'"/>
+      <precondiciones texto="El rol indicado debe existir." ocl="role.allInstances()-&gt;exists(r | r = role_id)"/>
+      <postcondiciones texto="El usuario queda con el nuevo rol asignado." ocl="self.role = role_id"/>
+    </operaciones>
+    <operaciones identificador="OP-24" nombre="deactivate_user" origen_cim="HU-13" descripcion="Da de baja a un usuario para que no pueda volver a entrar, conservando los movimientos que registró a su nombre." salida="El usuario dado de baja." salida_es_coleccion="false" naturaleza="eliminacion" entidad_propietaria="//@modelo_logico/@entidades.7">
+      <entradas nombre="user_id" tipo_logico="referencia" obligatorio="true" descripcion="Identificador del usuario a dar de baja."/>
+      <precondiciones texto="El usuario debe existir y estar activo." ocl="user.allInstances()-&gt;exists(u | u = user_id) and self.status = 'activo'"/>
+      <postcondiciones texto="El usuario queda inactivo y no puede volver a entrar al sistema." ocl="self.status = 'inactivo'"/>
+      <postcondiciones texto="Los movimientos que registró se conservan a su nombre." ocl="stock_movement.allInstances()-&gt;forAll(m | m.registered_by = self.full_name implies m.registered_by = self.full_name)"/>
+    </operaciones>
+    <operaciones identificador="OP-25" nombre="check_operation_permission" origen_cim="HU-14" descripcion="Verifica que el rol del usuario permita la operación solicitada: el bodeguero registra compras, salidas y bajas; el jefe de compras administra proveedores y cantidades mínimas; el gerente solo consulta reportes." salida="Indica si el rol permite la operación solicitada." salida_es_coleccion="false" naturaleza="accion" entidad_propietaria="//@modelo_logico/@entidades.8">
+      <entradas nombre="role_id" tipo_logico="referencia" obligatorio="true" descripcion="Identificador del rol del usuario que intenta la operación."/>
+      <entradas nombre="operation_name" tipo_logico="texto" obligatorio="true" descripcion="Nombre de la operación que se intenta ejecutar."/>
+      <resultado nombre="allowed" tipo_logico="booleano" descripcion="Verdadero si el rol permite la operación solicitada."/>
+      <precondiciones texto="El rol indicado debe existir." ocl="role.allInstances()-&gt;exists(r | r = role_id)"/>
+      <postcondiciones texto="El bodeguero solo puede registrar compras, salidas y bajas y consultar existencias y movimientos." ocl="self.role_name = 'bodeguero' implies (result.allowed = true implies (operation_name = 'register_purchase' or operation_name = 'register_sale_issue' or operation_name = 'register_stock_loss' or operation_name = 'list_product_movements' or operation_name = 'list_products' or operation_name = 'list_products_to_replenish'))"/>
+      <postcondiciones texto="El jefe de compras puede administrar proveedores y materiales y consultar existencias y costos, pero no registrar movimientos de bodega." ocl="self.role_name = 'jefe_de_compras' implies (result.allowed = true implies (operation_name = 'register_supplier' or operation_name = 'update_supplier' or operation_name = 'deactivate_supplier' or operation_name = 'list_suppliers' or operation_name = 'register_product' or operation_name = 'update_product_minimum_stock' or operation_name = 'deactivate_product' or operation_name = 'list_products' or operation_name = 'get_product_average_cost'))"/>
+      <postcondiciones texto="El gerente solo puede consultar los reportes y no altera movimientos ni catálogos." ocl="self.role_name = 'gerente' implies (result.allowed = true implies (operation_name = 'get_monthly_warehouse_value' or operation_name = 'list_products_without_movement' or operation_name = 'list_purchased_amount_by_supplier'))"/>
+      <postcondiciones texto="El resultado indica si el rol permite la operación solicitada." ocl="result.allowed = (self.role_name = 'bodeguero' and (operation_name = 'register_purchase' or operation_name = 'register_sale_issue' or operation_name = 'register_stock_loss' or operation_name = 'list_product_movements' or operation_name = 'list_products' or operation_name = 'list_products_to_replenish')) or (self.role_name = 'jefe_de_compras' and (operation_name = 'register_supplier' or operation_name = 'update_supplier' or operation_name = 'deactivate_supplier' or operation_name = 'list_suppliers' or operation_name = 'register_product' or operation_name = 'update_product_minimum_stock' or operation_name = 'deactivate_product' or operation_name = 'list_products' or operation_name = 'get_product_average_cost')) or (self.role_name = 'gerente' and (operation_name = 'get_monthly_warehouse_value' or operation_name = 'list_products_without_movement' or operation_name = 'list_purchased_amount_by_supplier'))"/>
+    </operaciones>
+    <operaciones identificador="OP-26" nombre="get_supplier" origen_cim="HU-01" descripcion="Gestion basica del catalogo (patron P1, derivada): Devuelve un supplier por su identificador." salida="El supplier pedido." salida_es_coleccion="false" naturaleza="consulta" entidad_propietaria="//@modelo_logico/@entidades.1">
+      <entradas nombre="supplier_id" tipo_logico="referencia" obligatorio="true" descripcion="Identificador del registro de supplier."/>
+      <precondiciones texto="No requiere condiciones previas." ocl="true"/>
+      <postcondiciones texto="Se devuelve el supplier pedido." ocl="result = self"/>
+    </operaciones>
+    <operaciones identificador="OP-27" nombre="register_role" origen_cim="HU-14" descripcion="Gestion basica del catalogo (patron P1, derivada): Registra un role nuevo." salida="El role registrado." salida_es_coleccion="false" naturaleza="creacion" entidad_propietaria="//@modelo_logico/@entidades.8">
+      <entradas nombre="role_name" tipo_logico="enumeracion" obligatorio="true" descripcion="Nombre del perfil asignable a un usuario."/>
+      <precondiciones texto="No requiere condiciones previas." ocl="true"/>
+      <postcondiciones texto="Queda guardado el valor de role_name." ocl="self.role_name = role_name"/>
+    </operaciones>
+    <operaciones identificador="OP-28" nombre="list_roles" origen_cim="HU-14" descripcion="Gestion basica del catalogo (patron P1, derivada): Devuelve todos los registros de role." salida="Lista de role." salida_es_coleccion="true" naturaleza="listado" entidad_propietaria="//@modelo_logico/@entidades.8">
+      <precondiciones texto="No requiere condiciones previas." ocl="true"/>
+      <postcondiciones texto="Se devuelven todos los registros de role." ocl="result-&gt;forAll(x | role.allInstances()-&gt;includes(x))"/>
+    </operaciones>
+    <operaciones identificador="OP-29" nombre="get_role" origen_cim="HU-14" descripcion="Gestion basica del catalogo (patron P1, derivada): Devuelve un role por su identificador." salida="El role pedido." salida_es_coleccion="false" naturaleza="consulta" entidad_propietaria="//@modelo_logico/@entidades.8">
+      <entradas nombre="role_id" tipo_logico="referencia" obligatorio="true" descripcion="Identificador del registro de role."/>
+      <precondiciones texto="No requiere condiciones previas." ocl="true"/>
+      <postcondiciones texto="Se devuelve el role pedido." ocl="result = self"/>
+    </operaciones>
+    <operaciones identificador="OP-30" nombre="update_role" origen_cim="HU-14" descripcion="Gestion basica del catalogo (patron P1, derivada): Modifica los datos de un role." salida="El role modificado." salida_es_coleccion="false" naturaleza="actualizacion" entidad_propietaria="//@modelo_logico/@entidades.8">
+      <entradas nombre="role_id" tipo_logico="referencia" obligatorio="true" descripcion="Identificador del registro de role."/>
+      <entradas nombre="role_name" tipo_logico="enumeracion" obligatorio="true" descripcion="Nombre del perfil asignable a un usuario."/>
+      <precondiciones texto="No requiere condiciones previas." ocl="true"/>
+      <postcondiciones texto="Queda guardado el valor de role_name." ocl="self.role_name = role_name"/>
+    </operaciones>
+    <operaciones identificador="OP-31" nombre="delete_role" origen_cim="HU-14" descripcion="Gestion basica del catalogo (patron P1, derivada): Da de baja un role que ningun documento usa." salida="Confirmacion de la baja." salida_es_coleccion="false" naturaleza="eliminacion" entidad_propietaria="//@modelo_logico/@entidades.8">
+      <entradas nombre="role_id" tipo_logico="referencia" obligatorio="true" descripcion="Identificador del registro de role."/>
+      <precondiciones texto="Ningun registro de user usa este role." ocl="user.allInstances()-&gt;select(x | x.role = self)-&gt;isEmpty()"/>
+      <postcondiciones texto="El role deja de existir." ocl="role.allInstances()-&gt;excludes(self)"/>
+    </operaciones>
+  </modelo_logico>
+  <seguridad mecanismo="token_hmac">
+    <roles identificador="warehouse_keeper" nombre="Bodeguero"/>
+    <roles identificador="purchasing_manager" nombre="Jefe de compras"/>
+    <roles identificador="manager" nombre="Gerente"/>
+    <roles identificador="system_administrator" nombre="Administrador de usuarios"/>
+    <permisos key="OP-01" value="purchasing_manager"/>
+    <permisos key="OP-02" value="purchasing_manager"/>
+    <permisos key="OP-03" value="purchasing_manager"/>
+    <permisos key="OP-04" value="purchasing_manager"/>
+    <permisos key="OP-05" value="purchasing_manager"/>
+    <permisos key="OP-06" value="purchasing_manager"/>
+    <permisos key="OP-07" value="warehouse_keeper purchasing_manager manager"/>
+    <permisos key="OP-08" value="purchasing_manager"/>
+    <permisos key="OP-09" value="warehouse_keeper"/>
+    <permisos key="OP-10" value="warehouse_keeper"/>
+    <permisos key="OP-11" value="warehouse_keeper"/>
+    <permisos key="OP-12" value="warehouse_keeper purchasing_manager"/>
+    <permisos key="OP-13" value="warehouse_keeper"/>
+    <permisos key="OP-14" value="warehouse_keeper"/>
+    <permisos key="OP-15" value="warehouse_keeper purchasing_manager manager"/>
+    <permisos key="OP-16" value="warehouse_keeper purchasing_manager manager"/>
+    <permisos key="OP-17" value="warehouse_keeper purchasing_manager"/>
+    <permisos key="OP-18" value="manager"/>
+    <permisos key="OP-19" value="manager"/>
+    <permisos key="OP-20" value="manager"/>
+    <permisos key="OP-21" value="system_administrator"/>
+    <permisos key="OP-22" value="system_administrator"/>
+    <permisos key="OP-23" value="system_administrator"/>
+    <permisos key="OP-24" value="system_administrator"/>
+    <permisos key="OP-25" value="warehouse_keeper purchasing_manager manager"/>
+    <permisos key="OP-26" value="purchasing_manager"/>
+    <permisos key="OP-27" value="warehouse_keeper purchasing_manager manager"/>
+    <permisos key="OP-28" value="warehouse_keeper purchasing_manager manager"/>
+    <permisos key="OP-29" value="warehouse_keeper purchasing_manager manager"/>
+    <permisos key="OP-30" value="warehouse_keeper purchasing_manager manager"/>
+    <permisos key="OP-31" value="warehouse_keeper purchasing_manager manager"/>
+  </seguridad>
+  <presentacion dominio="control de inventario y compras para una ferretería" resumen="La ferretería necesita dejar de depender de hojas de cálculo dispersas y controlar qué materiales entran y salen de la bodega. El sistema debe registrar las compras a proveedores con su detalle de materiales, cantidades y precios, aumentar la existencia con cada línea comprada y calcular el costo promedio ponderado de cada material para conocer la ganancia real. Debe registrar las salidas por venta y las bajas por daño o pérdida, sin permitir sacar más de lo que hay, dejando constancia de quién hizo cada movimiento y cuándo, sin posibilidad de borrarlo. Cada material tiene una unidad de medida fija y una cantidad mínima que dispara un aviso de reposición. El jefe de compras administra proveedores y cantidades mínimas, el bodeguero registra los movimientos de bodega y el gerente consulta mensualmente el valor de la bodega, los materiales sin movimiento y cuánto se compró a cada proveedor.">
+    <etiquetas key="product" value="Material"/>
+    <etiquetas key="supplier" value="Proveedor"/>
+    <etiquetas key="purchase" value="Compra"/>
+    <etiquetas key="purchase_line" value="Línea de compra"/>
+    <etiquetas key="sale_issue" value="Salida por venta"/>
+    <etiquetas key="stock_loss" value="Baja"/>
+    <etiquetas key="stock_movement" value="Movimiento"/>
+    <etiquetas key="user" value="Usuario"/>
+    <etiquetas key="role" value="Rol"/>
+    <etiquetas key="monthly_report" value="Reporte mensual"/>
+  </presentacion>
+  <tacticas rnf="RNF-01" categoria="seguridad" tactica="control_de_acceso" realizacion="plataforma" descripcion="Inicio de sesión con token firmado y permisos por rol en cada ruta (401 y 403).">
+    <elementos>app/core/seguridad.py</elementos>
+    <elementos>Macro-QA: permisos</elementos>
+  </tacticas>
+  <tacticas rnf="RNF-01" categoria="seguridad" tactica="claves_cifradas" realizacion="plataforma" descripcion="Las claves se guardan con PBKDF2 y sal, nunca en claro." elementos="app/core/seguridad.py"/>
+  <tacticas rnf="RNF-01" categoria="seguridad" tactica="bitacora_de_auditoria" realizacion="derivada" descripcion="Cada escritura queda registrada con su usuario, rol, ruta, momento y resultado." elementos="app_bitacora app/core/bitacora.py"/>
+  <tacticas rnf="RNF-02" categoria="seguridad" tactica="control_de_acceso" realizacion="plataforma" descripcion="Inicio de sesión con token firmado y permisos por rol en cada ruta (401 y 403).">
+    <elementos>app/core/seguridad.py</elementos>
+    <elementos>Macro-QA: permisos</elementos>
+  </tacticas>
+  <tacticas rnf="RNF-02" categoria="seguridad" tactica="claves_cifradas" realizacion="plataforma" descripcion="Las claves se guardan con PBKDF2 y sal, nunca en claro." elementos="app/core/seguridad.py"/>
+  <tacticas rnf="RNF-02" categoria="seguridad" tactica="bitacora_de_auditoria" realizacion="derivada" descripcion="Cada escritura queda registrada con su usuario, rol, ruta, momento y resultado." elementos="app_bitacora app/core/bitacora.py"/>
+  <tacticas rnf="RNF-03" categoria="fiabilidad" tactica="transaccion_por_operacion" realizacion="plataforma" descripcion="Cada operación confirma sus cambios de una vez; si una regla falla, no queda nada a medias." elementos="app/application/use_cases/"/>
+  <tacticas rnf="RNF-03" categoria="fiabilidad" tactica="validacion_de_entradas" realizacion="plataforma" descripcion="Los datos se validan en la entrada (tipos y precondiciones) y en la base (CHECK, UNIQUE, claves)." elementos="app/adapters/inbound/api/schemas/ sql/schema.sql"/>
+  <tacticas rnf="RNF-04" categoria="capacidad_de_interaccion" tactica="mensajes_del_negocio" realizacion="plataforma" descripcion="Un rechazo responde con el texto de la regla del negocio que se incumplió." elementos="app/main.py"/>
+  <tacticas rnf="RNF-05" categoria="eficiencia_de_desempeno" tactica="indices_de_consulta" realizacion="derivada" descripcion="Índices sobre las columnas por las que las operaciones buscan y sobre las claves foráneas." elementos="ix_products_status ix_purchases_purchase_date ix_purchases_supplier_id ix_purchase_lines_product_id ix_purchase_lines_purchase_id ix_sale_issues_issue_datetime ix_sale_issues_product_id ix_stock_losses_product_id ix_stock_movements_product_id ix_stock_movements_purchase_id ix_stock_movements_sale_issue_id ix_stock_movements_stock_loss_id ix_users_role_id"/>
+  <tacticas rnf="RNF-06" categoria="seguridad" tactica="control_de_acceso" realizacion="plataforma" descripcion="Inicio de sesión con token firmado y permisos por rol en cada ruta (401 y 403).">
+    <elementos>app/core/seguridad.py</elementos>
+    <elementos>Macro-QA: permisos</elementos>
+  </tacticas>
+  <tacticas rnf="RNF-06" categoria="seguridad" tactica="claves_cifradas" realizacion="plataforma" descripcion="Las claves se guardan con PBKDF2 y sal, nunca en claro." elementos="app/core/seguridad.py"/>
+  <tacticas rnf="RNF-06" categoria="seguridad" tactica="bitacora_de_auditoria" realizacion="derivada" descripcion="Cada escritura queda registrada con su usuario, rol, ruta, momento y resultado." elementos="app_bitacora app/core/bitacora.py"/>
+</psm:PSMArtifact>

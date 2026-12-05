@@ -1,0 +1,592 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<psm:PSMArtifact xmlns:xmi="http://www.omg.org/XMI" xmlns:psm="http://ucuenca.edu.ec/agenticmda/psm" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" pila="fastapi_postgresql" estilo_arquitectonico="por_capas" justificacion_pila="Derivado del PIM sin modelo de lenguaje (ADR-029): una tabla por entidad con clave SERIAL, claves foraneas desde las relaciones, restricciones desde el identificador natural, las enumeraciones y las invariantes, y una ruta por operacion segun su naturaleza." estructura_directorios="app/main.py app/models/user.py app/models/product.py app/models/batch.py app/models/supplier.py app/models/customer.py app/models/purchase.py app/models/sale.py app/models/sale_line.py app/models/invoice.py app/services/create_user.py app/services/list_users.py app/services/update_user.py app/services/deactivate_user.py app/services/create_product.py app/services/list_products.py app/services/update_product.py app/services/deactivate_product.py app/services/get_product_stock_by_batch.py app/services/create_supplier.py app/services/list_suppliers.py app/services/update_supplier.py app/services/deactivate_supplier.py app/services/create_customer.py app/services/list_customers.py app/services/update_customer.py app/services/deactivate_customer.py app/services/register_purchase.py app/services/list_purchases.py app/services/register_sale.py app/services/list_sales.py app/services/issue_invoice.py app/services/print_invoice.py app/services/get_sales_report.py app/services/list_sales_by_date_range.py app/services/get_inventory_report.py app/services/get_inventory_summary.py app/services/register_batch.py app/services/get_batch.py app/services/update_batch.py app/services/delete_batch.py app/services/get_supplier.py app/services/get_customer.py" xmi:version="2.0" xsi:schemaLocation="http://ucuenca.edu.ec/agenticmda/psm psm.ecore">
+  <marcas/>
+  <tablas nombre="users" origen_pim="user">
+    <columnas nombre="id" tipo_sql="SERIAL" nulable="false" clave_primaria="true" descripcion="Identificador interno de user."/>
+    <columnas nombre="full_name" tipo_sql="VARCHAR" longitud="120" nulable="false" clave_primaria="false" descripcion="Nombre completo de la persona dueña de la cuenta."/>
+    <columnas nombre="username" tipo_sql="VARCHAR" longitud="40" nulable="false" clave_primaria="false" descripcion="Nombre de usuario con el que la persona ingresa; no se repite."/>
+    <columnas nombre="role" tipo_sql="VARCHAR" longitud="30" nulable="false" clave_primaria="false" descripcion="Condición de la persona dentro de la farmacia: dueño o empleado."/>
+    <columnas nombre="status" tipo_sql="VARCHAR" longitud="30" nulable="false" clave_primaria="false" descripcion="Situación de la cuenta: activa o dada de baja.">
+      <valor_por_defecto clase="literal" valor="activo"/>
+    </columnas>
+    <restricciones nombre="ck_users_full_name_longitud" tipo="verificacion" expresion="char_length(full_name) &gt;= 3"/>
+    <restricciones nombre="ck_users_username_longitud" tipo="verificacion" expresion="char_length(username) &gt;= 3"/>
+    <restricciones nombre="ck_users_role_valores" tipo="verificacion" expresion="role IN ('owner', 'employee')"/>
+    <restricciones nombre="ck_users_status_valores" tipo="verificacion" expresion="status IN ('activo', 'inactivo')"/>
+    <restricciones nombre="uq_users_username" tipo="unica" expresion="username"/>
+  </tablas>
+  <tablas nombre="products" origen_pim="product">
+    <columnas nombre="id" tipo_sql="SERIAL" nulable="false" clave_primaria="true" descripcion="Identificador interno de product."/>
+    <columnas nombre="name" tipo_sql="VARCHAR" longitud="120" nulable="false" clave_primaria="false" descripcion="Nombre del medicamento."/>
+    <columnas nombre="presentation" tipo_sql="VARCHAR" longitud="80" nulable="false" clave_primaria="false" descripcion="Presentación del medicamento (caja, frasco, tableta, concentración)."/>
+    <columnas nombre="sale_price" tipo_sql="NUMERIC" precision="12,2" nulable="false" clave_primaria="false" descripcion="Precio de venta vigente del medicamento."/>
+    <columnas nombre="status" tipo_sql="VARCHAR" longitud="30" nulable="false" clave_primaria="false" descripcion="Situación del medicamento en el catálogo: activo o dado de baja.">
+      <valor_por_defecto clase="literal" valor="activo"/>
+    </columnas>
+    <restricciones nombre="ck_products_name_longitud" tipo="verificacion" expresion="char_length(name) &gt;= 2"/>
+    <restricciones nombre="ck_products_presentation_longitud" tipo="verificacion" expresion="char_length(presentation) &gt;= 2"/>
+    <restricciones nombre="ck_products_status_valores" tipo="verificacion" expresion="status IN ('activo', 'inactivo')"/>
+    <restricciones nombre="uq_products_name_presentation" tipo="unica" expresion="name, presentation"/>
+    <restricciones nombre="ck_products_rn_14" tipo="verificacion" expresion="sale_price &gt; 0" origen_cim="RN-14"/>
+    <indices nombre="ix_products_presentation" columnas="presentation" origen_rnf="RNF-02"/>
+  </tablas>
+  <tablas nombre="batches" origen_pim="batch">
+    <columnas nombre="id" tipo_sql="SERIAL" nulable="false" clave_primaria="true" descripcion="Identificador interno de batch."/>
+    <columnas nombre="batch_number" tipo_sql="VARCHAR" longitud="60" nulable="false" clave_primaria="false" descripcion="Número de lote asignado por el proveedor."/>
+    <columnas nombre="expiry_date" tipo_sql="DATE" nulable="false" clave_primaria="false" descripcion="Fecha de caducidad del lote."/>
+    <columnas nombre="purchase_cost" tipo_sql="NUMERIC" precision="12,2" nulable="false" clave_primaria="false" descripcion="Costo unitario de compra del lote."/>
+    <columnas nombre="stock_quantity" tipo_sql="INTEGER" nulable="false" clave_primaria="false" descripcion="Cantidad disponible del medicamento en este lote.">
+      <valor_por_defecto clase="literal" valor="0"/>
+    </columnas>
+    <columnas nombre="product_id" tipo_sql="INTEGER" nulable="false" clave_primaria="false" descripcion="Cada lote pertenece a un medicamento; un medicamento tiene varios lotes."/>
+    <claves_foraneas columna="product_id" columna_referenciada="id" al_borrar="RESTRICT" tabla_referenciada="//@tablas.1"/>
+    <restricciones nombre="ck_batches_batch_number_longitud" tipo="verificacion" expresion="char_length(batch_number) &gt;= 1"/>
+    <restricciones nombre="uq_batches_batch_number_expiry_date" tipo="unica" expresion="batch_number, expiry_date"/>
+    <restricciones nombre="ck_batches_rn_08" tipo="verificacion" expresion="stock_quantity &gt;= 0" origen_cim="RN-08"/>
+    <restricciones nombre="ck_batches_rn_07" tipo="verificacion" expresion="purchase_cost &gt; 0" origen_cim="RN-07"/>
+    <indices nombre="ix_batches_expiry_date" columnas="expiry_date" origen_rnf="RNF-02"/>
+    <indices nombre="ix_batches_product_id" columnas="product_id" origen_rnf="RNF-02"/>
+  </tablas>
+  <tablas nombre="suppliers" origen_pim="supplier">
+    <columnas nombre="id" tipo_sql="SERIAL" nulable="false" clave_primaria="true" descripcion="Identificador interno de supplier."/>
+    <columnas nombre="name" tipo_sql="VARCHAR" longitud="120" nulable="false" clave_primaria="false" descripcion="Nombre o razón social del proveedor."/>
+    <columnas nombre="tax_id" tipo_sql="VARCHAR" longitud="13" nulable="false" clave_primaria="false" descripcion="Identificación tributaria del proveedor; no se repite."/>
+    <columnas nombre="status" tipo_sql="VARCHAR" longitud="30" nulable="false" clave_primaria="false" descripcion="Situación del proveedor: activo o dado de baja.">
+      <valor_por_defecto clase="literal" valor="activo"/>
+    </columnas>
+    <restricciones nombre="ck_suppliers_name_longitud" tipo="verificacion" expresion="char_length(name) &gt;= 2"/>
+    <restricciones nombre="ck_suppliers_tax_id_longitud" tipo="verificacion" expresion="char_length(tax_id) &gt;= 10"/>
+    <restricciones nombre="ck_suppliers_status_valores" tipo="verificacion" expresion="status IN ('activo', 'inactivo')"/>
+    <restricciones nombre="uq_suppliers_tax_id" tipo="unica" expresion="tax_id"/>
+  </tablas>
+  <tablas nombre="customers" origen_pim="customer">
+    <columnas nombre="id" tipo_sql="SERIAL" nulable="false" clave_primaria="true" descripcion="Identificador interno de customer."/>
+    <columnas nombre="name" tipo_sql="VARCHAR" longitud="120" nulable="false" clave_primaria="false" descripcion="Nombre del cliente."/>
+    <columnas nombre="tax_id" tipo_sql="VARCHAR" longitud="13" nulable="false" clave_primaria="false" descripcion="Cédula o RUC del cliente; no se repite."/>
+    <columnas nombre="phone" tipo_sql="VARCHAR" longitud="20" nulable="true" clave_primaria="false" descripcion="Teléfono del cliente; dato opcional."/>
+    <columnas nombre="address" tipo_sql="VARCHAR" longitud="200" nulable="true" clave_primaria="false" descripcion="Dirección del cliente; dato opcional."/>
+    <columnas nombre="status" tipo_sql="VARCHAR" longitud="30" nulable="false" clave_primaria="false" descripcion="Situación del cliente: activo o dado de baja.">
+      <valor_por_defecto clase="literal" valor="activo"/>
+    </columnas>
+    <restricciones nombre="ck_customers_name_longitud" tipo="verificacion" expresion="char_length(name) &gt;= 2"/>
+    <restricciones nombre="ck_customers_tax_id_longitud" tipo="verificacion" expresion="char_length(tax_id) &gt;= 10"/>
+    <restricciones nombre="ck_customers_phone_longitud" tipo="verificacion" expresion="char_length(phone) &gt;= 7"/>
+    <restricciones nombre="ck_customers_address_longitud" tipo="verificacion" expresion="char_length(address) &gt;= 5"/>
+    <restricciones nombre="ck_customers_status_valores" tipo="verificacion" expresion="status IN ('activo', 'inactivo')"/>
+    <restricciones nombre="uq_customers_tax_id" tipo="unica" expresion="tax_id"/>
+    <restricciones nombre="ck_customers_rn_06" tipo="verificacion" expresion="(name &lt;&gt; '' AND tax_id &lt;&gt; '')" origen_cim="RN-06"/>
+  </tablas>
+  <tablas nombre="purchases" origen_pim="purchase">
+    <columnas nombre="id" tipo_sql="SERIAL" nulable="false" clave_primaria="true" descripcion="Identificador interno de purchase."/>
+    <columnas nombre="purchase_datetime" tipo_sql="TIMESTAMP" nulable="false" clave_primaria="false" descripcion="Fecha y hora en que se registró la compra.">
+      <valor_por_defecto clase="funcion" valor="CURRENT_TIMESTAMP"/>
+    </columnas>
+    <columnas nombre="batch_number" tipo_sql="VARCHAR" longitud="60" nulable="false" clave_primaria="false" descripcion="Número de lote indicado en la compra."/>
+    <columnas nombre="expiry_date" tipo_sql="DATE" nulable="false" clave_primaria="false" descripcion="Fecha de caducidad del lote comprado."/>
+    <columnas nombre="unit_cost" tipo_sql="NUMERIC" precision="12,2" nulable="false" clave_primaria="false" descripcion="Costo unitario de compra del medicamento."/>
+    <columnas nombre="quantity" tipo_sql="INTEGER" nulable="false" clave_primaria="false" descripcion="Cantidad comprada del medicamento."/>
+    <columnas nombre="total" tipo_sql="NUMERIC" precision="12,2" nulable="false" clave_primaria="false" descripcion="Valor total de la compra: costo unitario por cantidad."/>
+    <columnas nombre="supplier_id" tipo_sql="INTEGER" nulable="false" clave_primaria="false" descripcion="Cada compra se registra a nombre de un proveedor."/>
+    <columnas nombre="product_id" tipo_sql="INTEGER" nulable="false" clave_primaria="false" descripcion="Cada compra indica el medicamento comprado."/>
+    <columnas nombre="batch_id" tipo_sql="INTEGER" nulable="false" clave_primaria="false" descripcion="Cada compra incrementa la existencia de un lote concreto del medicamento."/>
+    <claves_foraneas columna="supplier_id" columna_referenciada="id" al_borrar="RESTRICT" tabla_referenciada="//@tablas.3"/>
+    <claves_foraneas columna="product_id" columna_referenciada="id" al_borrar="RESTRICT" tabla_referenciada="//@tablas.1"/>
+    <claves_foraneas columna="batch_id" columna_referenciada="id" al_borrar="RESTRICT" tabla_referenciada="//@tablas.2"/>
+    <restricciones nombre="ck_purchases_batch_number_longitud" tipo="verificacion" expresion="char_length(batch_number) &gt;= 1"/>
+    <restricciones nombre="ck_purchases_rn_07" tipo="verificacion" expresion="((quantity &gt; 0 AND unit_cost &gt; 0) AND batch_number &lt;&gt; '')" origen_cim="RN-07"/>
+    <indices nombre="ix_purchases_batch_id" columnas="batch_id" origen_rnf="RNF-02"/>
+    <indices nombre="ix_purchases_product_id" columnas="product_id" origen_rnf="RNF-02"/>
+    <indices nombre="ix_purchases_supplier_id" columnas="supplier_id" origen_rnf="RNF-02"/>
+  </tablas>
+  <tablas nombre="sales" origen_pim="sale">
+    <columnas nombre="id" tipo_sql="SERIAL" nulable="false" clave_primaria="true" descripcion="Identificador interno de sale."/>
+    <columnas nombre="sale_datetime" tipo_sql="TIMESTAMP" nulable="false" clave_primaria="false" descripcion="Fecha y hora en que se registró la venta.">
+      <valor_por_defecto clase="funcion" valor="CURRENT_TIMESTAMP"/>
+    </columnas>
+    <columnas nombre="total" tipo_sql="NUMERIC" precision="12,2" nulable="false" clave_primaria="false" descripcion="Total a pagar de la venta, suma de sus líneas.">
+      <valor_por_defecto clase="literal" valor="0"/>
+    </columnas>
+    <indices nombre="ix_sales_sale_datetime" columnas="sale_datetime" origen_rnf="RNF-02"/>
+  </tablas>
+  <tablas nombre="sale_lines" origen_pim="sale_line">
+    <columnas nombre="id" tipo_sql="SERIAL" nulable="false" clave_primaria="true" descripcion="Identificador interno de sale_line."/>
+    <columnas nombre="quantity" tipo_sql="INTEGER" nulable="false" clave_primaria="false" descripcion="Cantidad vendida del medicamento en esta línea."/>
+    <columnas nombre="unit_price" tipo_sql="NUMERIC" precision="12,2" nulable="false" clave_primaria="false" descripcion="Precio de venta aplicado en esta línea."/>
+    <columnas nombre="line_amount" tipo_sql="NUMERIC" precision="12,2" nulable="false" clave_primaria="false" descripcion="Importe de la línea: precio unitario por cantidad."/>
+    <columnas nombre="sale_id" tipo_sql="INTEGER" nulable="false" clave_primaria="false" descripcion="Cada línea de venta pertenece a una venta; una venta tiene una o varias líneas."/>
+    <columnas nombre="product_id" tipo_sql="INTEGER" nulable="false" clave_primaria="false" descripcion="Cada línea de venta corresponde a un medicamento del catálogo."/>
+    <claves_foraneas columna="sale_id" columna_referenciada="id" al_borrar="RESTRICT" tabla_referenciada="//@tablas.6"/>
+    <claves_foraneas columna="product_id" columna_referenciada="id" al_borrar="RESTRICT" tabla_referenciada="//@tablas.1"/>
+    <restricciones nombre="ck_sale_lines_rn_11" tipo="verificacion" expresion="quantity &gt; 0" origen_cim="RN-11"/>
+    <indices nombre="ix_sale_lines_product_id" columnas="product_id" origen_rnf="RNF-02"/>
+    <indices nombre="ix_sale_lines_sale_id" columnas="sale_id" origen_rnf="RNF-02"/>
+  </tablas>
+  <tablas nombre="invoices" origen_pim="invoice">
+    <columnas nombre="id" tipo_sql="SERIAL" nulable="false" clave_primaria="true" descripcion="Identificador interno de invoice."/>
+    <columnas nombre="invoice_number" tipo_sql="VARCHAR" longitud="20" nulable="false" clave_primaria="false" descripcion="Número correlativo del comprobante."/>
+    <columnas nombre="issue_datetime" tipo_sql="TIMESTAMP" nulable="false" clave_primaria="false" descripcion="Fecha y hora de emisión de la factura.">
+      <valor_por_defecto clase="funcion" valor="CURRENT_TIMESTAMP"/>
+    </columnas>
+    <columnas nombre="invoice_type" tipo_sql="VARCHAR" longitud="30" nulable="false" clave_primaria="false" descripcion="Forma de emisión: a consumidor final o con datos del cliente."/>
+    <columnas nombre="customer_name" tipo_sql="VARCHAR" longitud="120" nulable="true" clave_primaria="false" descripcion="Nombre del cliente impreso en la factura cuando se factura con sus datos."/>
+    <columnas nombre="customer_tax_id" tipo_sql="VARCHAR" longitud="13" nulable="true" clave_primaria="false" descripcion="Cédula o RUC del cliente impreso en la factura cuando se factura con sus datos."/>
+    <columnas nombre="total" tipo_sql="NUMERIC" precision="12,2" nulable="false" clave_primaria="false" descripcion="Total facturado, tomado de la venta."/>
+    <columnas nombre="status" tipo_sql="VARCHAR" longitud="30" nulable="false" clave_primaria="false" descripcion="Situación de la factura: emitida o anulada.">
+      <valor_por_defecto clase="literal" valor="emitida"/>
+    </columnas>
+    <columnas nombre="sale_id" tipo_sql="INTEGER" nulable="false" clave_primaria="false" descripcion="Cada factura corresponde a una venta y cada venta tiene su factura."/>
+    <columnas nombre="customer_id" tipo_sql="INTEGER" nulable="true" clave_primaria="false" descripcion="La factura puede emitirse con los datos de un cliente registrado; si es a consumidor final no tiene cliente."/>
+    <claves_foraneas columna="sale_id" columna_referenciada="id" al_borrar="RESTRICT" tabla_referenciada="//@tablas.6"/>
+    <claves_foraneas columna="customer_id" columna_referenciada="id" al_borrar="SET_NULL" tabla_referenciada="//@tablas.4"/>
+    <restricciones nombre="ck_invoices_invoice_number_longitud" tipo="verificacion" expresion="char_length(invoice_number) &gt;= 1"/>
+    <restricciones nombre="ck_invoices_invoice_type_valores" tipo="verificacion" expresion="invoice_type IN ('consumidor_final', 'cliente')"/>
+    <restricciones nombre="ck_invoices_customer_name_longitud" tipo="verificacion" expresion="char_length(customer_name) &gt;= 2"/>
+    <restricciones nombre="ck_invoices_customer_tax_id_longitud" tipo="verificacion" expresion="char_length(customer_tax_id) &gt;= 10"/>
+    <restricciones nombre="ck_invoices_status_valores" tipo="verificacion" expresion="status IN ('emitida', 'anulada')"/>
+    <restricciones nombre="uq_invoices_sale_id" tipo="unica" expresion="sale_id"/>
+    <restricciones nombre="uq_invoices_invoice_number" tipo="unica" expresion="invoice_number"/>
+    <restricciones nombre="ck_invoices_rn_15" tipo="verificacion" expresion="(NOT invoice_type = 'cliente' OR (customer_name &lt;&gt; '' AND customer_tax_id &lt;&gt; ''))" origen_cim="RN-15"/>
+    <indices nombre="ix_invoices_customer_id" columnas="customer_id" origen_rnf="RNF-02"/>
+  </tablas>
+  <rutas metodo="POST" ruta="/users" origen_pim="OP-01" descripcion="Da de alta a una persona que trabaja en la farmacia con su nombre, su nombre de usuario y su condición de dueño o empleado; la plataforma le da su cuenta y su clave de acceso." esquema_entrada="full_name username role" esquema_salida="id full_name username role status" codigo_exito="201"/>
+  <rutas metodo="GET" ruta="/users" origen_pim="OP-02" descripcion="Lista los usuarios registrados en el sistema con su nombre, su usuario y su condición." esquema_salida="id full_name username role status" codigo_exito="200"/>
+  <rutas metodo="PUT" ruta="/users/{user_id}" origen_pim="OP-03" descripcion="Modifica el nombre, el nombre de usuario y la condición de un usuario existente." esquema_entrada="user_id full_name username role" esquema_salida="id full_name username role status" codigo_exito="200"/>
+  <rutas metodo="DELETE" ruta="/users/{user_id}" origen_pim="OP-04" descripcion="Da de baja un usuario para que ya no pueda ingresar a la aplicación." esquema_entrada="user_id" esquema_salida="id full_name username role status" codigo_exito="200"/>
+  <rutas metodo="POST" ruta="/products" origen_pim="OP-06" descripcion="Da de alta un medicamento con su nombre, su presentación y su precio de venta." esquema_entrada="name presentation sale_price" esquema_salida="id name presentation sale_price status" codigo_exito="201"/>
+  <rutas metodo="GET" ruta="/products" origen_pim="OP-07" descripcion="Lista los medicamentos del catálogo con su nombre, presentación y precio de venta." esquema_salida="id name presentation sale_price status" codigo_exito="200"/>
+  <rutas metodo="PUT" ruta="/products/{product_id}" origen_pim="OP-08" descripcion="Modifica el nombre, la presentación y el precio de venta de un medicamento existente." esquema_entrada="product_id name presentation sale_price" esquema_salida="id name presentation sale_price status" codigo_exito="200"/>
+  <rutas metodo="DELETE" ruta="/products/{product_id}" origen_pim="OP-09" descripcion="Da de baja un medicamento para que deje de estar disponible al registrar ventas." esquema_entrada="product_id" esquema_salida="id name presentation sale_price status" codigo_exito="200"/>
+  <rutas metodo="GET" ruta="/batches" origen_pim="OP-10" descripcion="Consulta la existencia de un medicamento lote por lote, con la fecha de caducidad de cada lote." esquema_entrada="product_id" esquema_salida="batch_number expiry_date stock_quantity" codigo_exito="200"/>
+  <rutas metodo="POST" ruta="/suppliers" origen_pim="OP-11" descripcion="Da de alta un proveedor con su nombre y su identificación." esquema_entrada="name tax_id" esquema_salida="id name tax_id status" codigo_exito="201"/>
+  <rutas metodo="GET" ruta="/suppliers" origen_pim="OP-12" descripcion="Lista los proveedores registrados con su nombre y su identificación." esquema_salida="id name tax_id status" codigo_exito="200"/>
+  <rutas metodo="PUT" ruta="/suppliers/{supplier_id}" origen_pim="OP-13" descripcion="Modifica el nombre y la identificación de un proveedor existente." esquema_entrada="supplier_id name tax_id" esquema_salida="id name tax_id status" codigo_exito="200"/>
+  <rutas metodo="DELETE" ruta="/suppliers/{supplier_id}" origen_pim="OP-14" descripcion="Da de baja un proveedor para que no se le registren nuevas compras." esquema_entrada="supplier_id" esquema_salida="id name tax_id status" codigo_exito="200"/>
+  <rutas metodo="POST" ruta="/customers" origen_pim="OP-15" descripcion="Da de alta un cliente con su nombre y su cédula o RUC, y opcionalmente su teléfono y su dirección." esquema_entrada="name tax_id phone address" esquema_salida="id name tax_id phone address status" codigo_exito="201"/>
+  <rutas metodo="GET" ruta="/customers" origen_pim="OP-16" descripcion="Lista los clientes registrados con su nombre, su cédula o RUC, su teléfono y su dirección." esquema_salida="id name tax_id phone address status" codigo_exito="200"/>
+  <rutas metodo="PATCH" ruta="/customers/{customer_id}" origen_pim="OP-17" descripcion="Modifica el nombre, la cédula o RUC, el teléfono y la dirección de un cliente existente." esquema_entrada="customer_id name tax_id phone address" esquema_salida="id name tax_id phone address status" codigo_exito="200"/>
+  <rutas metodo="DELETE" ruta="/customers/{customer_id}" origen_pim="OP-18" descripcion="Da de baja un cliente para que no se le emitan nuevas facturas con sus datos." esquema_entrada="customer_id" esquema_salida="id name tax_id phone address status" codigo_exito="200"/>
+  <rutas metodo="POST" ruta="/purchases" origen_pim="OP-19" descripcion="Registra una compra a un proveedor con el medicamento, el lote, la fecha de caducidad, el costo y la cantidad, y aumenta la existencia del lote correspondiente." esquema_entrada="supplier_id product_id batch_number expiry_date unit_cost quantity" esquema_salida="id purchase_datetime batch_number expiry_date unit_cost quantity total supplier_id product_id batch_id" codigo_exito="201"/>
+  <rutas metodo="GET" ruta="/purchases" origen_pim="OP-20" descripcion="Lista las compras registradas a proveedores con su fecha, proveedor, medicamento, lote y total." esquema_salida="id purchase_datetime batch_number expiry_date unit_cost quantity total supplier_id product_id batch_id" codigo_exito="200"/>
+  <rutas metodo="POST" ruta="/sales" origen_pim="OP-21" descripcion="Registra una venta de uno o varios medicamentos con sus cantidades, calcula el total y descuenta la existencia del lote que caduca antes." esquema_entrada="lines" esquema_salida="id sale_datetime total" codigo_exito="201"/>
+  <rutas metodo="GET" ruta="/sales" origen_pim="OP-22" descripcion="Lista las ventas registradas con su fecha y su total." esquema_salida="id sale_datetime total" codigo_exito="200"/>
+  <rutas metodo="POST" ruta="/invoices" origen_pim="OP-23" descripcion="Emite la factura de una venta, a consumidor final o con los datos de un cliente registrado, y la deja guardada en el sistema." esquema_entrada="sale_id invoice_number invoice_type customer_id" esquema_salida="id invoice_number issue_datetime invoice_type customer_name customer_tax_id total status sale_id customer_id" codigo_exito="201"/>
+  <rutas metodo="GET" ruta="/invoices/{invoice_id}" origen_pim="OP-24" descripcion="Obtiene el comprobante de una factura emitida con los datos de la venta, sus medicamentos y cantidades, y los datos del cliente cuando los tenga." esquema_entrada="invoice_id" esquema_salida="invoice_number issue_datetime invoice_type customer_name customer_tax_id total status" codigo_exito="200"/>
+  <rutas metodo="GET" ruta="/sales/get-sales-report" origen_pim="OP-25" descripcion="Consulta las ventas realizadas en un rango de fechas elegido, con la suma de los valores vendidos y la cantidad de ventas del período." esquema_entrada="start_date end_date" esquema_salida="sales_count sales_total" codigo_exito="200">
+    <campos_derivados nombre="sales_count" tipo_logico="entero" descripcion="Cantidad de ventas realizadas en el rango de fechas."/>
+    <campos_derivados nombre="sales_total" tipo_logico="decimal" descripcion="Suma de los valores vendidos en el rango de fechas."/>
+  </rutas>
+  <rutas metodo="GET" ruta="/sales/list-sales-by-date-range" origen_pim="OP-26" descripcion="Lista las ventas realizadas dentro del rango de fechas elegido." esquema_entrada="start_date end_date" esquema_salida="id sale_datetime total" codigo_exito="200"/>
+  <rutas metodo="GET" ruta="/products/get-inventory-report" origen_pim="OP-27" descripcion="Consulta el estado del inventario: cada medicamento con su existencia total disponible y su valor, más la suma de las cantidades en existencia y el conteo de medicamentos con existencia." esquema_salida="name presentation available_quantity inventory_value" codigo_exito="200">
+    <campos_derivados nombre="available_quantity" tipo_logico="entero" descripcion="Existencia total disponible del medicamento, suma de las cantidades de sus lotes no caducados."/>
+    <campos_derivados nombre="inventory_value" tipo_logico="decimal" descripcion="Valor de la existencia del medicamento: existencia total por su precio de venta."/>
+  </rutas>
+  <rutas metodo="GET" ruta="/products/get-inventory-summary" origen_pim="OP-28" descripcion="Devuelve el resumen del inventario: la suma de las cantidades en existencia y el conteo de medicamentos con existencia." esquema_salida="total_quantity products_with_stock" codigo_exito="200">
+    <campos_derivados nombre="total_quantity" tipo_logico="entero" descripcion="Suma de las cantidades en existencia de todos los lotes no caducados."/>
+    <campos_derivados nombre="products_with_stock" tipo_logico="entero" descripcion="Cantidad de medicamentos con existencia mayor que cero."/>
+  </rutas>
+  <rutas metodo="POST" ruta="/batches" origen_pim="OP-29" descripcion="Gestion basica del catalogo (patron P1, derivada): Registra un batch nuevo." esquema_entrada="batch_number expiry_date purchase_cost product_id" esquema_salida="id batch_number expiry_date purchase_cost stock_quantity product_id" codigo_exito="201"/>
+  <rutas metodo="GET" ruta="/batches/{batch_id}" origen_pim="OP-30" descripcion="Gestion basica del catalogo (patron P1, derivada): Devuelve un batch por su identificador." esquema_entrada="batch_id" esquema_salida="id batch_number expiry_date purchase_cost stock_quantity product_id" codigo_exito="200"/>
+  <rutas metodo="PUT" ruta="/batches/{batch_id}" origen_pim="OP-31" descripcion="Gestion basica del catalogo (patron P1, derivada): Modifica los datos de un batch." esquema_entrada="batch_id batch_number expiry_date purchase_cost product_id" esquema_salida="id batch_number expiry_date purchase_cost stock_quantity product_id" codigo_exito="200"/>
+  <rutas metodo="DELETE" ruta="/batches/{batch_id}" origen_pim="OP-32" descripcion="Gestion basica del catalogo (patron P1, derivada): Da de baja un batch que ningun documento usa." esquema_entrada="batch_id" esquema_salida="id batch_number expiry_date purchase_cost stock_quantity product_id" codigo_exito="200"/>
+  <rutas metodo="GET" ruta="/suppliers/{supplier_id}" origen_pim="OP-33" descripcion="Gestion basica del catalogo (patron P1, derivada): Devuelve un supplier por su identificador." esquema_entrada="supplier_id" esquema_salida="id name tax_id status" codigo_exito="200"/>
+  <rutas metodo="GET" ruta="/customers/{customer_id}" origen_pim="OP-34" descripcion="Gestion basica del catalogo (patron P1, derivada): Devuelve un customer por su identificador." esquema_entrada="customer_id" esquema_salida="id name tax_id phone address status" codigo_exito="200"/>
+  <modelo_logico resumen="Modelo lógico de la farmacia: el usuario (dueño o empleado) administra el catálogo de medicamentos, proveedores y clientes, registra compras que dan de alta o incrementan lotes con su existencia y costo, y registra ventas con sus líneas que descuentan la existencia del lote que caduca antes y generan una factura (a consumidor final o con datos del cliente) imprimible. Sobre esos datos se consultan el reporte de ventas por rango de fechas y el reporte de inventario con la existencia total y el valor por medicamento. La existencia vive en el lote; la del medicamento es la suma de sus lotes no caducados. El ingreso a la aplicación y las claves los gestiona la plataforma, no el modelo del negocio.">
+    <entidades identificador="user" descripcion="Persona que trabaja en la farmacia y entra a la aplicación; puede ser el dueño o un empleado del mostrador." identificador_natural="username">
+      <atributos nombre="full_name" tipo_logico="texto" obligatorio="true" descripcion="Nombre completo de la persona dueña de la cuenta." longitud_minima="3" longitud_maxima="120"/>
+      <atributos nombre="username" tipo_logico="texto" obligatorio="true" descripcion="Nombre de usuario con el que la persona ingresa; no se repite." longitud_minima="3" longitud_maxima="40"/>
+      <atributos nombre="role" tipo_logico="enumeracion" obligatorio="true" descripcion="Condición de la persona dentro de la farmacia: dueño o empleado." valores_admitidos="owner employee"/>
+      <atributos nombre="status" tipo_logico="enumeracion" obligatorio="true" descripcion="Situación de la cuenta: activa o dada de baja." valores_admitidos="activo inactivo" valor_inicial="activo"/>
+      <invariantes origen_cim="RN-02" texto="El nombre de usuario no se repite entre los usuarios registrados." ocl="user.allInstances()-&gt;isUnique(u | u.username)"/>
+    </entidades>
+    <entidades identificador="product" descripcion="Medicamento que la farmacia vende, identificado por su nombre y presentación, con su precio de venta vigente." identificador_natural="name presentation">
+      <atributos nombre="name" tipo_logico="texto" obligatorio="true" descripcion="Nombre del medicamento." longitud_minima="2" longitud_maxima="120"/>
+      <atributos nombre="presentation" tipo_logico="texto" obligatorio="true" descripcion="Presentación del medicamento (caja, frasco, tableta, concentración)." longitud_minima="2" longitud_maxima="80"/>
+      <atributos nombre="sale_price" tipo_logico="decimal" obligatorio="true" descripcion="Precio de venta vigente del medicamento."/>
+      <atributos nombre="status" tipo_logico="enumeracion" obligatorio="true" descripcion="Situación del medicamento en el catálogo: activo o dado de baja." valores_admitidos="activo inactivo" valor_inicial="activo"/>
+      <invariantes origen_cim="RN-14" texto="El precio de venta del medicamento es mayor que cero." ocl="self.sale_price &gt; 0"/>
+    </entidades>
+    <entidades identificador="batch" descripcion="Partida concreta de un medicamento, identificada por su número de lote y su fecha de caducidad, que lleva la existencia y el costo de compra." identificador_natural="batch_number expiry_date">
+      <atributos nombre="batch_number" tipo_logico="texto" obligatorio="true" descripcion="Número de lote asignado por el proveedor." longitud_minima="1" longitud_maxima="60"/>
+      <atributos nombre="expiry_date" tipo_logico="fecha" obligatorio="true" descripcion="Fecha de caducidad del lote."/>
+      <atributos nombre="purchase_cost" tipo_logico="decimal" obligatorio="true" descripcion="Costo unitario de compra del lote."/>
+      <atributos nombre="stock_quantity" tipo_logico="entero" obligatorio="true" descripcion="Cantidad disponible del medicamento en este lote." valor_inicial="0"/>
+      <invariantes origen_cim="RN-08" texto="La existencia de un lote nunca es negativa." ocl="self.stock_quantity &gt;= 0"/>
+      <invariantes origen_cim="RN-07" texto="El costo de compra del lote es mayor que cero." ocl="self.purchase_cost &gt; 0"/>
+    </entidades>
+    <entidades identificador="supplier" descripcion="Empresa o persona a quien la farmacia le compra los medicamentos." identificador_natural="tax_id">
+      <atributos nombre="name" tipo_logico="texto" obligatorio="true" descripcion="Nombre o razón social del proveedor." longitud_minima="2" longitud_maxima="120"/>
+      <atributos nombre="tax_id" tipo_logico="texto" obligatorio="true" descripcion="Identificación tributaria del proveedor; no se repite." longitud_minima="10" longitud_maxima="13"/>
+      <atributos nombre="status" tipo_logico="enumeracion" obligatorio="true" descripcion="Situación del proveedor: activo o dado de baja." valores_admitidos="activo inactivo" valor_inicial="activo"/>
+      <invariantes origen_cim="RN-04" texto="La identificación de un proveedor no se repite entre los proveedores registrados." ocl="supplier.allInstances()-&gt;isUnique(s | s.tax_id)"/>
+    </entidades>
+    <entidades identificador="customer" descripcion="Persona que pide que su factura se emita con sus datos." identificador_natural="tax_id">
+      <atributos nombre="name" tipo_logico="texto" obligatorio="true" descripcion="Nombre del cliente." longitud_minima="2" longitud_maxima="120"/>
+      <atributos nombre="tax_id" tipo_logico="texto" obligatorio="true" descripcion="Cédula o RUC del cliente; no se repite." longitud_minima="10" longitud_maxima="13"/>
+      <atributos nombre="phone" tipo_logico="texto" obligatorio="false" descripcion="Teléfono del cliente; dato opcional." longitud_minima="7" longitud_maxima="20"/>
+      <atributos nombre="address" tipo_logico="texto" obligatorio="false" descripcion="Dirección del cliente; dato opcional." longitud_minima="5" longitud_maxima="200"/>
+      <atributos nombre="status" tipo_logico="enumeracion" obligatorio="true" descripcion="Situación del cliente: activo o dado de baja." valores_admitidos="activo inactivo" valor_inicial="activo"/>
+      <invariantes origen_cim="RN-05" texto="La cédula o RUC de un cliente no se repite entre los clientes registrados." ocl="customer.allInstances()-&gt;isUnique(c | c.tax_id)"/>
+      <invariantes origen_cim="RN-06" texto="El nombre y la cédula o RUC del cliente son obligatorios; el teléfono y la dirección son opcionales." ocl="self.name &lt;&gt; '' and self.tax_id &lt;&gt; ''"/>
+    </entidades>
+    <entidades identificador="purchase" descripcion="Ingreso de mercadería registrado a nombre de un proveedor, con el medicamento, el lote, la fecha de caducidad, el costo y la cantidad comprada.">
+      <atributos nombre="purchase_datetime" tipo_logico="fecha_hora" obligatorio="true" descripcion="Fecha y hora en que se registró la compra." valor_inicial="ahora"/>
+      <atributos nombre="batch_number" tipo_logico="texto" obligatorio="true" descripcion="Número de lote indicado en la compra." longitud_minima="1" longitud_maxima="60"/>
+      <atributos nombre="expiry_date" tipo_logico="fecha" obligatorio="true" descripcion="Fecha de caducidad del lote comprado."/>
+      <atributos nombre="unit_cost" tipo_logico="decimal" obligatorio="true" descripcion="Costo unitario de compra del medicamento."/>
+      <atributos nombre="quantity" tipo_logico="entero" obligatorio="true" descripcion="Cantidad comprada del medicamento."/>
+      <atributos nombre="total" tipo_logico="decimal" obligatorio="true" descripcion="Valor total de la compra: costo unitario por cantidad."/>
+      <invariantes origen_cim="RN-07" texto="Toda compra indica proveedor, medicamento, lote, fecha de caducidad, costo y cantidad, y la cantidad y el costo son mayores que cero." ocl="self.quantity &gt; 0 and self.unit_cost &gt; 0 and self.batch_number &lt;&gt; ''"/>
+      <invariantes origen_cim="RN-08" texto="El total de la compra es el costo unitario por la cantidad comprada." ocl="self.total = self.unit_cost * self.quantity"/>
+    </entidades>
+    <entidades identificador="sale" descripcion="Operación en la que la farmacia entrega uno o varios medicamentos y cobra su valor; tiene fecha, total y factura asociada.">
+      <atributos nombre="sale_datetime" tipo_logico="fecha_hora" obligatorio="true" descripcion="Fecha y hora en que se registró la venta." valor_inicial="ahora"/>
+      <atributos nombre="total" tipo_logico="decimal" obligatorio="true" descripcion="Total a pagar de la venta, suma de sus líneas." valor_inicial="0"/>
+      <invariantes origen_cim="RN-14" texto="El total de la venta es la suma de los importes de sus líneas de venta." ocl="self.total = self.sale_line-&gt;collect(l | l.line_amount)-&gt;sum()"/>
+    </entidades>
+    <entidades identificador="sale_line" descripcion="Cada medicamento incluido en una venta, con la cantidad vendida y el precio de venta aplicado.">
+      <atributos nombre="quantity" tipo_logico="entero" obligatorio="true" descripcion="Cantidad vendida del medicamento en esta línea."/>
+      <atributos nombre="unit_price" tipo_logico="decimal" obligatorio="true" descripcion="Precio de venta aplicado en esta línea."/>
+      <atributos nombre="line_amount" tipo_logico="decimal" obligatorio="true" descripcion="Importe de la línea: precio unitario por cantidad."/>
+      <invariantes origen_cim="RN-14" texto="El importe de la línea es el precio unitario por la cantidad vendida." ocl="self.line_amount = self.unit_price * self.quantity"/>
+      <invariantes origen_cim="RN-11" texto="La cantidad vendida en una línea es mayor que cero." ocl="self.quantity &gt; 0"/>
+    </entidades>
+    <entidades identificador="invoice" descripcion="Comprobante de una venta, emitido a consumidor final o con los datos del cliente, guardado en el sistema e imprimible." identificador_natural="invoice_number">
+      <atributos nombre="invoice_number" tipo_logico="texto" obligatorio="true" descripcion="Número correlativo del comprobante." longitud_minima="1" longitud_maxima="20"/>
+      <atributos nombre="issue_datetime" tipo_logico="fecha_hora" obligatorio="true" descripcion="Fecha y hora de emisión de la factura." valor_inicial="ahora"/>
+      <atributos nombre="invoice_type" tipo_logico="enumeracion" obligatorio="true" descripcion="Forma de emisión: a consumidor final o con datos del cliente." valores_admitidos="consumidor_final cliente"/>
+      <atributos nombre="customer_name" tipo_logico="texto" obligatorio="false" descripcion="Nombre del cliente impreso en la factura cuando se factura con sus datos." longitud_minima="2" longitud_maxima="120"/>
+      <atributos nombre="customer_tax_id" tipo_logico="texto" obligatorio="false" descripcion="Cédula o RUC del cliente impreso en la factura cuando se factura con sus datos." longitud_minima="10" longitud_maxima="13"/>
+      <atributos nombre="total" tipo_logico="decimal" obligatorio="true" descripcion="Total facturado, tomado de la venta."/>
+      <atributos nombre="status" tipo_logico="enumeracion" obligatorio="true" descripcion="Situación de la factura: emitida o anulada." valores_admitidos="emitida anulada" valor_inicial="emitida"/>
+      <invariantes origen_cim="RN-15" texto="Si la factura se emite con datos del cliente, el nombre y la cédula o RUC están presentes." ocl="self.invoice_type = 'cliente' implies (self.customer_name &lt;&gt; '' and self.customer_tax_id &lt;&gt; '')"/>
+      <invariantes origen_cim="RN-16" texto="La factura emitida queda guardada en el sistema con su número único." ocl="invoice.allInstances()-&gt;isUnique(i | i.invoice_number)"/>
+    </entidades>
+    <relaciones identificador="REL-01" cardinalidad="muchos_a_uno" obligatoria="true" descripcion="Cada lote pertenece a un medicamento; un medicamento tiene varios lotes." origen="//@modelo_logico/@entidades.2" destino="//@modelo_logico/@entidades.1"/>
+    <relaciones identificador="REL-02" cardinalidad="muchos_a_uno" obligatoria="true" descripcion="Cada compra se registra a nombre de un proveedor." origen="//@modelo_logico/@entidades.5" destino="//@modelo_logico/@entidades.3"/>
+    <relaciones identificador="REL-03" cardinalidad="muchos_a_uno" obligatoria="true" descripcion="Cada compra indica el medicamento comprado." origen="//@modelo_logico/@entidades.5" destino="//@modelo_logico/@entidades.1"/>
+    <relaciones identificador="REL-04" cardinalidad="muchos_a_uno" obligatoria="true" descripcion="Cada compra incrementa la existencia de un lote concreto del medicamento." origen="//@modelo_logico/@entidades.5" destino="//@modelo_logico/@entidades.2"/>
+    <relaciones identificador="REL-05" cardinalidad="muchos_a_uno" obligatoria="true" descripcion="Cada línea de venta pertenece a una venta; una venta tiene una o varias líneas." origen="//@modelo_logico/@entidades.7" destino="//@modelo_logico/@entidades.6"/>
+    <relaciones identificador="REL-06" cardinalidad="muchos_a_uno" obligatoria="true" descripcion="Cada línea de venta corresponde a un medicamento del catálogo." origen="//@modelo_logico/@entidades.7" destino="//@modelo_logico/@entidades.1"/>
+    <relaciones identificador="REL-07" cardinalidad="uno_a_uno" obligatoria="true" descripcion="Cada factura corresponde a una venta y cada venta tiene su factura." origen="//@modelo_logico/@entidades.8" destino="//@modelo_logico/@entidades.6"/>
+    <relaciones identificador="REL-08" cardinalidad="muchos_a_uno" obligatoria="false" descripcion="La factura puede emitirse con los datos de un cliente registrado; si es a consumidor final no tiene cliente." origen="//@modelo_logico/@entidades.8" destino="//@modelo_logico/@entidades.4"/>
+    <operaciones identificador="OP-01" nombre="create_user" origen_cim="HU-01" otras_historias="HU-02" descripcion="Da de alta a una persona que trabaja en la farmacia con su nombre, su nombre de usuario y su condición de dueño o empleado; la plataforma le da su cuenta y su clave de acceso." salida="El usuario creado con sus datos y su estado activo." salida_es_coleccion="false" naturaleza="creacion" entidad_propietaria="//@modelo_logico/@entidades.0">
+      <entradas nombre="full_name" tipo_logico="texto" obligatorio="true" descripcion="Nombre completo de la persona."/>
+      <entradas nombre="username" tipo_logico="texto" obligatorio="true" descripcion="Nombre de usuario con el que ingresará; no debe existir."/>
+      <entradas nombre="role" tipo_logico="enumeracion" obligatorio="true" descripcion="Condición de la persona: dueño o empleado."/>
+      <precondiciones texto="El nombre de usuario indicado no pertenece a ningún usuario registrado." ocl="user.allInstances()-&gt;select(u | u.username = username)-&gt;isEmpty()"/>
+      <postcondiciones texto="El usuario queda registrado con el nombre, el usuario y la condición indicados." ocl="self.full_name = full_name and self.username = username and self.role = role"/>
+      <postcondiciones texto="El usuario nace activo y puede ingresar a la aplicación." ocl="self.status = 'activo'"/>
+    </operaciones>
+    <operaciones identificador="OP-02" nombre="list_users" origen_cim="HU-01" descripcion="Lista los usuarios registrados en el sistema con su nombre, su usuario y su condición." salida="Lista de usuarios registrados." salida_es_coleccion="true" naturaleza="listado" entidad_propietaria="//@modelo_logico/@entidades.0">
+      <precondiciones texto="La consulta no requiere datos previos." ocl="true"/>
+      <postcondiciones texto="Se devuelven todos los usuarios registrados." ocl="result-&gt;forAll(u | user.allInstances()-&gt;includes(u))"/>
+    </operaciones>
+    <operaciones identificador="OP-03" nombre="update_user" origen_cim="HU-01" descripcion="Modifica el nombre, el nombre de usuario y la condición de un usuario existente." salida="El usuario con los datos actualizados." salida_es_coleccion="false" naturaleza="actualizacion" entidad_propietaria="//@modelo_logico/@entidades.0">
+      <entradas nombre="user_id" tipo_logico="referencia" obligatorio="true" descripcion="Identificador del usuario que se modifica."/>
+      <entradas nombre="full_name" tipo_logico="texto" obligatorio="true" descripcion="Nuevo nombre completo de la persona."/>
+      <entradas nombre="username" tipo_logico="texto" obligatorio="true" descripcion="Nuevo nombre de usuario; no debe pertenecer a otro usuario."/>
+      <entradas nombre="role" tipo_logico="enumeracion" obligatorio="true" descripcion="Nueva condición de la persona: dueño o empleado."/>
+      <precondiciones texto="El nombre de usuario indicado no pertenece a ningún otro usuario registrado." ocl="user.allInstances()-&gt;select(u | u.username = username and u &lt;&gt; self)-&gt;isEmpty()"/>
+      <postcondiciones texto="El usuario queda con el nombre, el usuario y la condición indicados." ocl="self.full_name = full_name and self.username = username and self.role = role"/>
+    </operaciones>
+    <operaciones identificador="OP-04" nombre="deactivate_user" origen_cim="HU-01" descripcion="Da de baja un usuario para que ya no pueda ingresar a la aplicación." salida="El usuario con su estado inactivo." salida_es_coleccion="false" naturaleza="eliminacion" entidad_propietaria="//@modelo_logico/@entidades.0">
+      <entradas nombre="user_id" tipo_logico="referencia" obligatorio="true" descripcion="Identificador del usuario que se da de baja."/>
+      <precondiciones texto="El usuario existe y está activo." ocl="self.status = 'activo'"/>
+      <postcondiciones texto="El usuario queda dado de baja y ya no puede ingresar." ocl="self.status = 'inactivo'"/>
+    </operaciones>
+    <operaciones identificador="OP-06" nombre="create_product" origen_cim="HU-03" descripcion="Da de alta un medicamento con su nombre, su presentación y su precio de venta." salida="El medicamento creado con su estado activo." salida_es_coleccion="false" naturaleza="creacion" entidad_propietaria="//@modelo_logico/@entidades.1">
+      <entradas nombre="name" tipo_logico="texto" obligatorio="true" descripcion="Nombre del medicamento."/>
+      <entradas nombre="presentation" tipo_logico="texto" obligatorio="true" descripcion="Presentación del medicamento."/>
+      <entradas nombre="sale_price" tipo_logico="decimal" obligatorio="true" descripcion="Precio de venta vigente."/>
+      <precondiciones texto="El precio de venta indicado es mayor que cero." ocl="sale_price &gt; 0"/>
+      <postcondiciones texto="El medicamento queda registrado con el nombre, la presentación y el precio indicados." ocl="self.name = name and self.presentation = presentation and self.sale_price = sale_price"/>
+      <postcondiciones texto="El medicamento nace activo y disponible para vender." ocl="self.status = 'activo'"/>
+    </operaciones>
+    <operaciones identificador="OP-07" nombre="list_products" origen_cim="HU-03" descripcion="Lista los medicamentos del catálogo con su nombre, presentación y precio de venta." salida="Lista de medicamentos del catálogo." salida_es_coleccion="true" naturaleza="listado" entidad_propietaria="//@modelo_logico/@entidades.1">
+      <precondiciones texto="La consulta no requiere datos previos." ocl="true"/>
+      <postcondiciones texto="Se devuelven todos los medicamentos registrados." ocl="result-&gt;forAll(p | product.allInstances()-&gt;includes(p))"/>
+    </operaciones>
+    <operaciones identificador="OP-08" nombre="update_product" origen_cim="HU-03" descripcion="Modifica el nombre, la presentación y el precio de venta de un medicamento existente." salida="El medicamento con los datos actualizados." salida_es_coleccion="false" naturaleza="actualizacion" entidad_propietaria="//@modelo_logico/@entidades.1">
+      <entradas nombre="product_id" tipo_logico="referencia" obligatorio="true" descripcion="Identificador del medicamento que se modifica."/>
+      <entradas nombre="name" tipo_logico="texto" obligatorio="true" descripcion="Nuevo nombre del medicamento."/>
+      <entradas nombre="presentation" tipo_logico="texto" obligatorio="true" descripcion="Nueva presentación del medicamento."/>
+      <entradas nombre="sale_price" tipo_logico="decimal" obligatorio="true" descripcion="Nuevo precio de venta vigente."/>
+      <precondiciones texto="El precio de venta indicado es mayor que cero." ocl="sale_price &gt; 0"/>
+      <postcondiciones texto="El medicamento queda con el nombre, la presentación y el precio indicados." ocl="self.name = name and self.presentation = presentation and self.sale_price = sale_price"/>
+    </operaciones>
+    <operaciones identificador="OP-09" nombre="deactivate_product" origen_cim="HU-03" descripcion="Da de baja un medicamento para que deje de estar disponible al registrar ventas." salida="El medicamento con su estado inactivo." salida_es_coleccion="false" naturaleza="eliminacion" entidad_propietaria="//@modelo_logico/@entidades.1">
+      <entradas nombre="product_id" tipo_logico="referencia" obligatorio="true" descripcion="Identificador del medicamento que se da de baja."/>
+      <precondiciones texto="El medicamento existe y está activo." ocl="self.status = 'activo'"/>
+      <precondiciones texto="Ningun registro de batch usa este product." ocl="batch.allInstances()-&gt;select(x | x.product = self)-&gt;isEmpty()"/>
+      <precondiciones texto="Ningun registro de purchase usa este product." ocl="purchase.allInstances()-&gt;select(x | x.product = self)-&gt;isEmpty()"/>
+      <precondiciones texto="Ningun registro de sale_line usa este product." ocl="sale_line.allInstances()-&gt;select(x | x.product = self)-&gt;isEmpty()"/>
+      <postcondiciones texto="El medicamento queda dado de baja y ya no puede incluirse en ventas." ocl="self.status = 'inactivo'"/>
+    </operaciones>
+    <operaciones identificador="OP-10" nombre="get_product_stock_by_batch" origen_cim="HU-03" descripcion="Consulta la existencia de un medicamento lote por lote, con la fecha de caducidad de cada lote." salida="Lista de lotes del medicamento con su número, fecha de caducidad y cantidad disponible." salida_es_coleccion="true" naturaleza="listado" entidad_propietaria="//@modelo_logico/@entidades.2">
+      <entradas nombre="product_id" tipo_logico="referencia" obligatorio="true" descripcion="Identificador del medicamento cuya existencia por lote se consulta."/>
+      <resultado nombre="batch_number" tipo_logico="texto" descripcion="Número del lote."/>
+      <resultado nombre="expiry_date" tipo_logico="fecha" descripcion="Fecha de caducidad del lote."/>
+      <resultado nombre="stock_quantity" tipo_logico="entero" descripcion="Cantidad disponible en el lote."/>
+      <precondiciones texto="El medicamento consultado existe en el catálogo." ocl="product.allInstances()-&gt;select(p | p = product_id)-&gt;notEmpty()"/>
+      <postcondiciones texto="Se devuelven los lotes del medicamento consultado." ocl="result-&gt;forAll(r | batch.allInstances()-&gt;select(b | b.product = product.allInstances()-&gt;any(p | p = product_id))-&gt;exists(b | b.batch_number = r.batch_number and b.expiry_date = r.expiry_date))"/>
+      <postcondiciones texto="La cantidad devuelta de cada lote es su existencia disponible." ocl="result-&gt;forAll(r | r.stock_quantity = batch.allInstances()-&gt;any(b | b.batch_number = r.batch_number and b.expiry_date = r.expiry_date).stock_quantity)"/>
+    </operaciones>
+    <operaciones identificador="OP-11" nombre="create_supplier" origen_cim="HU-04" descripcion="Da de alta un proveedor con su nombre y su identificación." salida="El proveedor creado con su estado activo." salida_es_coleccion="false" naturaleza="creacion" entidad_propietaria="//@modelo_logico/@entidades.3">
+      <entradas nombre="name" tipo_logico="texto" obligatorio="true" descripcion="Nombre o razón social del proveedor."/>
+      <entradas nombre="tax_id" tipo_logico="texto" obligatorio="true" descripcion="Identificación tributaria del proveedor; no debe existir."/>
+      <precondiciones texto="No existe otro proveedor con la identificación indicada." ocl="supplier.allInstances()-&gt;select(s | s.tax_id = tax_id)-&gt;isEmpty()"/>
+      <postcondiciones texto="El proveedor queda registrado con el nombre y la identificación indicados." ocl="self.name = name and self.tax_id = tax_id"/>
+      <postcondiciones texto="El proveedor nace activo." ocl="self.status = 'activo'"/>
+    </operaciones>
+    <operaciones identificador="OP-12" nombre="list_suppliers" origen_cim="HU-04" descripcion="Lista los proveedores registrados con su nombre y su identificación." salida="Lista de proveedores registrados." salida_es_coleccion="true" naturaleza="listado" entidad_propietaria="//@modelo_logico/@entidades.3">
+      <precondiciones texto="La consulta no requiere datos previos." ocl="true"/>
+      <postcondiciones texto="Se devuelven todos los proveedores registrados." ocl="result-&gt;forAll(s | supplier.allInstances()-&gt;includes(s))"/>
+    </operaciones>
+    <operaciones identificador="OP-13" nombre="update_supplier" origen_cim="HU-04" descripcion="Modifica el nombre y la identificación de un proveedor existente." salida="El proveedor con los datos actualizados." salida_es_coleccion="false" naturaleza="actualizacion" entidad_propietaria="//@modelo_logico/@entidades.3">
+      <entradas nombre="supplier_id" tipo_logico="referencia" obligatorio="true" descripcion="Identificador del proveedor que se modifica."/>
+      <entradas nombre="name" tipo_logico="texto" obligatorio="true" descripcion="Nuevo nombre o razón social."/>
+      <entradas nombre="tax_id" tipo_logico="texto" obligatorio="true" descripcion="Nueva identificación tributaria; no debe pertenecer a otro proveedor."/>
+      <precondiciones texto="No existe otro proveedor con la identificación indicada." ocl="supplier.allInstances()-&gt;select(s | s.tax_id = tax_id and s &lt;&gt; self)-&gt;isEmpty()"/>
+      <postcondiciones texto="El proveedor queda con el nombre y la identificación indicados." ocl="self.name = name and self.tax_id = tax_id"/>
+    </operaciones>
+    <operaciones identificador="OP-14" nombre="deactivate_supplier" origen_cim="HU-04" descripcion="Da de baja un proveedor para que no se le registren nuevas compras." salida="El proveedor con su estado inactivo." salida_es_coleccion="false" naturaleza="eliminacion" entidad_propietaria="//@modelo_logico/@entidades.3">
+      <entradas nombre="supplier_id" tipo_logico="referencia" obligatorio="true" descripcion="Identificador del proveedor que se da de baja."/>
+      <precondiciones texto="El proveedor existe y está activo." ocl="self.status = 'activo'"/>
+      <precondiciones texto="Ningun registro de purchase usa este supplier." ocl="purchase.allInstances()-&gt;select(x | x.supplier = self)-&gt;isEmpty()"/>
+      <postcondiciones texto="El proveedor queda dado de baja." ocl="self.status = 'inactivo'"/>
+    </operaciones>
+    <operaciones identificador="OP-15" nombre="create_customer" origen_cim="HU-05" descripcion="Da de alta un cliente con su nombre y su cédula o RUC, y opcionalmente su teléfono y su dirección." salida="El cliente creado con su estado activo." salida_es_coleccion="false" naturaleza="creacion" entidad_propietaria="//@modelo_logico/@entidades.4">
+      <entradas nombre="name" tipo_logico="texto" obligatorio="true" descripcion="Nombre del cliente."/>
+      <entradas nombre="tax_id" tipo_logico="texto" obligatorio="true" descripcion="Cédula o RUC del cliente; no debe existir."/>
+      <entradas nombre="phone" tipo_logico="texto" obligatorio="false" descripcion="Teléfono del cliente; dato opcional."/>
+      <entradas nombre="address" tipo_logico="texto" obligatorio="false" descripcion="Dirección del cliente; dato opcional."/>
+      <precondiciones texto="No existe otro cliente con la cédula o RUC indicada." ocl="customer.allInstances()-&gt;select(c | c.tax_id = tax_id)-&gt;isEmpty()"/>
+      <postcondiciones texto="El cliente queda registrado con el nombre, la cédula o RUC, el teléfono y la dirección indicados." ocl="self.name = name and self.tax_id = tax_id and self.phone = phone and self.address = address"/>
+      <postcondiciones texto="El cliente nace activo." ocl="self.status = 'activo'"/>
+    </operaciones>
+    <operaciones identificador="OP-16" nombre="list_customers" origen_cim="HU-05" descripcion="Lista los clientes registrados con su nombre, su cédula o RUC, su teléfono y su dirección." salida="Lista de clientes registrados." salida_es_coleccion="true" naturaleza="listado" entidad_propietaria="//@modelo_logico/@entidades.4">
+      <precondiciones texto="La consulta no requiere datos previos." ocl="true"/>
+      <postcondiciones texto="Se devuelven todos los clientes registrados." ocl="result-&gt;forAll(c | customer.allInstances()-&gt;includes(c))"/>
+    </operaciones>
+    <operaciones identificador="OP-17" nombre="update_customer" origen_cim="HU-05" descripcion="Modifica el nombre, la cédula o RUC, el teléfono y la dirección de un cliente existente." salida="El cliente con los datos actualizados." salida_es_coleccion="false" naturaleza="actualizacion" entidad_propietaria="//@modelo_logico/@entidades.4">
+      <entradas nombre="customer_id" tipo_logico="referencia" obligatorio="true" descripcion="Identificador del cliente que se modifica."/>
+      <entradas nombre="name" tipo_logico="texto" obligatorio="true" descripcion="Nuevo nombre del cliente."/>
+      <entradas nombre="tax_id" tipo_logico="texto" obligatorio="true" descripcion="Nueva cédula o RUC; no debe pertenecer a otro cliente."/>
+      <entradas nombre="phone" tipo_logico="texto" obligatorio="false" descripcion="Nuevo teléfono del cliente; opcional."/>
+      <entradas nombre="address" tipo_logico="texto" obligatorio="false" descripcion="Nueva dirección del cliente; opcional."/>
+      <precondiciones texto="No existe otro cliente con la cédula o RUC indicada." ocl="customer.allInstances()-&gt;select(c | c.tax_id = tax_id and c &lt;&gt; self)-&gt;isEmpty()"/>
+      <postcondiciones texto="El cliente queda con el nombre, la cédula o RUC, el teléfono y la dirección indicados." ocl="self.name = name and self.tax_id = tax_id and self.phone = phone and self.address = address"/>
+    </operaciones>
+    <operaciones identificador="OP-18" nombre="deactivate_customer" origen_cim="HU-05" descripcion="Da de baja un cliente para que no se le emitan nuevas facturas con sus datos." salida="El cliente con su estado inactivo." salida_es_coleccion="false" naturaleza="eliminacion" entidad_propietaria="//@modelo_logico/@entidades.4">
+      <entradas nombre="customer_id" tipo_logico="referencia" obligatorio="true" descripcion="Identificador del cliente que se da de baja."/>
+      <precondiciones texto="El cliente existe y está activo." ocl="self.status = 'activo'"/>
+      <precondiciones texto="Ningun registro de invoice usa este customer." ocl="invoice.allInstances()-&gt;select(x | x.customer = self)-&gt;isEmpty()"/>
+      <postcondiciones texto="El cliente queda dado de baja." ocl="self.status = 'inactivo'"/>
+    </operaciones>
+    <operaciones identificador="OP-19" nombre="register_purchase" origen_cim="HU-06" descripcion="Registra una compra a un proveedor con el medicamento, el lote, la fecha de caducidad, el costo y la cantidad, y aumenta la existencia del lote correspondiente." salida="La compra registrada con su total." salida_es_coleccion="false" naturaleza="creacion" entidad_propietaria="//@modelo_logico/@entidades.5">
+      <entradas nombre="supplier_id" tipo_logico="referencia" obligatorio="true" descripcion="Identificador del proveedor a quien se compra."/>
+      <entradas nombre="product_id" tipo_logico="referencia" obligatorio="true" descripcion="Identificador del medicamento comprado."/>
+      <entradas nombre="batch_number" tipo_logico="texto" obligatorio="true" descripcion="Número de lote indicado por el proveedor."/>
+      <entradas nombre="expiry_date" tipo_logico="fecha" obligatorio="true" descripcion="Fecha de caducidad del lote comprado."/>
+      <entradas nombre="unit_cost" tipo_logico="decimal" obligatorio="true" descripcion="Costo unitario de compra."/>
+      <entradas nombre="quantity" tipo_logico="entero" obligatorio="true" descripcion="Cantidad comprada."/>
+      <precondiciones texto="El proveedor indicado existe y está activo." ocl="supplier.allInstances()-&gt;any(s | s = supplier_id).status = 'activo'"/>
+      <precondiciones texto="El medicamento indicado existe en el catálogo." ocl="product.allInstances()-&gt;select(p | p = product_id)-&gt;notEmpty()"/>
+      <precondiciones texto="La cantidad comprada y el costo unitario son mayores que cero." ocl="quantity &gt; 0 and unit_cost &gt; 0"/>
+      <precondiciones texto="El número de lote no está vacío y la fecha de caducidad está indicada." ocl="batch_number &lt;&gt; ''"/>
+      <postcondiciones texto="La compra queda registrada con el proveedor, el medicamento, el lote, la fecha de caducidad, el costo y la cantidad indicados." ocl="self.supplier = supplier_id and self.product = product_id and self.batch_number = batch_number and self.expiry_date = expiry_date and self.unit_cost = unit_cost and self.quantity = quantity"/>
+      <postcondiciones texto="El total de la compra es el costo unitario por la cantidad comprada." ocl="self.total = unit_cost * quantity"/>
+      <postcondiciones texto="La existencia del lote indicado aumenta en la cantidad comprada; si el medicamento ya tenía un lote con ese número y esa fecha de caducidad, la cantidad se suma a la existencia de ese lote." ocl="batch.allInstances()-&gt;any(b | b.product = product.allInstances()-&gt;any(p | p = product_id) and b.batch_number = batch_number and b.expiry_date = expiry_date).stock_quantity = batch.allInstances()-&gt;any(b | b.product = product.allInstances()-&gt;any(p | p = product_id) and b.batch_number = batch_number and b.expiry_date = expiry_date).stock_quantity@pre + quantity"/>
+    </operaciones>
+    <operaciones identificador="OP-20" nombre="list_purchases" origen_cim="HU-06" descripcion="Lista las compras registradas a proveedores con su fecha, proveedor, medicamento, lote y total." salida="Lista de compras registradas." salida_es_coleccion="true" naturaleza="listado" entidad_propietaria="//@modelo_logico/@entidades.5">
+      <precondiciones texto="La consulta no requiere datos previos." ocl="true"/>
+      <postcondiciones texto="Se devuelven todas las compras registradas." ocl="result-&gt;forAll(p | purchase.allInstances()-&gt;includes(p))"/>
+    </operaciones>
+    <operaciones identificador="OP-21" nombre="register_sale" origen_cim="HU-07" descripcion="Registra una venta de uno o varios medicamentos con sus cantidades, calcula el total y descuenta la existencia del lote que caduca antes." salida="La venta registrada con su total." salida_es_coleccion="false" naturaleza="creacion" entidad_propietaria="//@modelo_logico/@entidades.6">
+      <entradas nombre="lines" tipo_logico="lista" tipo_elemento="sale_line" obligatorio="true" descripcion="Líneas de la venta: medicamento y cantidad vendida de cada uno."/>
+      <precondiciones texto="La venta incluye al menos una línea y cada línea tiene una cantidad mayor que cero." ocl="lines-&gt;notEmpty() and lines-&gt;forAll(l | l.quantity &gt; 0)"/>
+      <precondiciones texto="Todos los medicamentos de la venta existen y están activos en el catálogo." ocl="lines-&gt;forAll(l | product.allInstances()-&gt;select(p | p = l.product)-&gt;notEmpty() and product.allInstances()-&gt;any(p | p = l.product).status = 'activo')"/>
+      <precondiciones texto="Cada medicamento tiene existencia vendible suficiente: la cantidad pedida no supera la existencia total de sus lotes no caducados." ocl="lines-&gt;forAll(l | batch.allInstances()-&gt;select(b | b.product = product.allInstances()-&gt;any(p | p = l.product) and b.expiry_date &gt; ahora)-&gt;collect(b | b.stock_quantity)-&gt;sum() &gt;= l.quantity)"/>
+      <postcondiciones texto="La venta queda registrada con las líneas indicadas y el precio de venta vigente de cada medicamento." ocl="self.sale_line-&gt;forAll(l | lines-&gt;exists(x | x.product = l.product and x.quantity = l.quantity)) and self.sale_line-&gt;forAll(l | l.unit_price = product.allInstances()-&gt;any(p | p = l.product).sale_price)"/>
+      <postcondiciones texto="El total a pagar es la suma de los importes de las líneas de la venta." ocl="self.total = self.sale_line-&gt;collect(l | l.line_amount)-&gt;sum()"/>
+      <postcondiciones texto="La existencia se descuenta primero del lote que caduca antes, y la existencia total de cada medicamento vendido disminuye en la cantidad vendida." ocl="lines-&gt;forAll(l | batch.allInstances()-&gt;select(b | b.product = product.allInstances()-&gt;any(p | p = l.product))-&gt;collect(b | b.stock_quantity)-&gt;sum() = batch.allInstances()-&gt;select(b | b.product = product.allInstances()-&gt;any(p | p = l.product))-&gt;collect(b | b.stock_quantity@pre)-&gt;sum() - l.quantity)"/>
+    </operaciones>
+    <operaciones identificador="OP-22" nombre="list_sales" origen_cim="HU-07" descripcion="Lista las ventas registradas con su fecha y su total." salida="Lista de ventas registradas." salida_es_coleccion="true" naturaleza="listado" entidad_propietaria="//@modelo_logico/@entidades.6">
+      <precondiciones texto="La consulta no requiere datos previos." ocl="true"/>
+      <postcondiciones texto="Se devuelven todas las ventas registradas." ocl="result-&gt;forAll(s | sale.allInstances()-&gt;includes(s))"/>
+    </operaciones>
+    <operaciones identificador="OP-23" nombre="issue_invoice" origen_cim="HU-08" descripcion="Emite la factura de una venta, a consumidor final o con los datos de un cliente registrado, y la deja guardada en el sistema." salida="La factura emitida con su número, su total y su estado." salida_es_coleccion="false" naturaleza="creacion" entidad_propietaria="//@modelo_logico/@entidades.8">
+      <entradas nombre="sale_id" tipo_logico="referencia" obligatorio="true" descripcion="Identificador de la venta que se factura."/>
+      <entradas nombre="invoice_number" tipo_logico="texto" obligatorio="true" descripcion="Número correlativo del comprobante; no debe repetirse."/>
+      <entradas nombre="invoice_type" tipo_logico="enumeracion" obligatorio="true" descripcion="Forma de emisión: a consumidor final o con datos del cliente."/>
+      <entradas nombre="customer_id" tipo_logico="referencia" obligatorio="false" descripcion="Identificador del cliente registrado con cuyos datos se factura; nulo si es a consumidor final."/>
+      <precondiciones texto="La venta que se factura existe y todavía no tiene factura emitida." ocl="sale.allInstances()-&gt;select(s | s = sale_id)-&gt;notEmpty() and invoice.allInstances()-&gt;select(i | i.sale = sale.allInstances()-&gt;any(s | s = sale_id))-&gt;isEmpty()"/>
+      <precondiciones texto="El número de comprobante indicado no pertenece a ninguna factura emitida." ocl="invoice.allInstances()-&gt;select(i | i.invoice_number = invoice_number)-&gt;isEmpty()"/>
+      <precondiciones texto="Si se factura con datos del cliente, se indica un cliente registrado y activo." ocl="invoice_type = 'cliente' implies (customer.allInstances()-&gt;select(c | c = customer_id)-&gt;notEmpty() and customer.allInstances()-&gt;any(c | c = customer_id).status = 'activo')"/>
+      <postcondiciones texto="La factura queda asociada a la venta y con el total de esa venta." ocl="self.sale = sale_id and self.total = sale.allInstances()-&gt;any(s | s = sale_id).total"/>
+      <postcondiciones texto="La factura queda con el número de comprobante y la forma de emisión indicados, y nace emitida." ocl="self.invoice_number = invoice_number and self.invoice_type = invoice_type and self.status = 'emitida'"/>
+      <postcondiciones texto="Si se factura con datos del cliente, la factura guarda el nombre y la cédula o RUC de ese cliente y queda asociada a él." ocl="invoice_type = 'cliente' implies (self.customer = customer_id and self.customer_name = customer.allInstances()-&gt;any(c | c = customer_id).name and self.customer_tax_id = customer.allInstances()-&gt;any(c | c = customer_id).tax_id)"/>
+    </operaciones>
+    <operaciones identificador="OP-24" nombre="print_invoice" origen_cim="HU-08" descripcion="Obtiene el comprobante de una factura emitida con los datos de la venta, sus medicamentos y cantidades, y los datos del cliente cuando los tenga." salida="El comprobante de la factura con su número, fecha, tipo, datos del cliente, total y estado." salida_es_coleccion="false" naturaleza="consulta" entidad_propietaria="//@modelo_logico/@entidades.8">
+      <entradas nombre="invoice_id" tipo_logico="referencia" obligatorio="true" descripcion="Identificador de la factura que se quiere imprimir."/>
+      <resultado nombre="invoice_number" tipo_logico="texto" descripcion="Número del comprobante."/>
+      <resultado nombre="issue_datetime" tipo_logico="fecha_hora" descripcion="Fecha y hora de emisión."/>
+      <resultado nombre="invoice_type" tipo_logico="enumeracion" descripcion="Forma de emisión de la factura."/>
+      <resultado nombre="customer_name" tipo_logico="texto" descripcion="Nombre del cliente impreso, si la factura lleva sus datos."/>
+      <resultado nombre="customer_tax_id" tipo_logico="texto" descripcion="Cédula o RUC del cliente impreso, si la factura lleva sus datos."/>
+      <resultado nombre="total" tipo_logico="decimal" descripcion="Total facturado, tomado de la venta."/>
+      <resultado nombre="status" tipo_logico="enumeracion" descripcion="Situación de la factura."/>
+      <precondiciones texto="La factura existe y está emitida." ocl="self.status = 'emitida'"/>
+      <postcondiciones texto="Se devuelve el número del comprobante." ocl="result.invoice_number = self.invoice_number"/>
+      <postcondiciones texto="Se devuelve la fecha y hora de emisión." ocl="result.issue_datetime = self.issue_datetime"/>
+      <postcondiciones texto="Se devuelve la forma de emisión de la factura." ocl="result.invoice_type = self.invoice_type"/>
+      <postcondiciones texto="Se devuelve el nombre del cliente cuando la factura lleva sus datos." ocl="result.customer_name = self.customer_name"/>
+      <postcondiciones texto="Se devuelve la cédula o RUC del cliente cuando la factura lleva sus datos." ocl="result.customer_tax_id = self.customer_tax_id"/>
+      <postcondiciones texto="Se devuelve el total facturado." ocl="result.total = self.total"/>
+      <postcondiciones texto="Se devuelve la situación de la factura." ocl="result.status = self.status"/>
+    </operaciones>
+    <operaciones identificador="OP-25" nombre="get_sales_report" origen_cim="HU-09" descripcion="Consulta las ventas realizadas en un rango de fechas elegido, con la suma de los valores vendidos y la cantidad de ventas del período." salida="Resumen del período: total vendido y cantidad de ventas." salida_es_coleccion="false" naturaleza="consulta" entidad_propietaria="//@modelo_logico/@entidades.6">
+      <entradas nombre="start_date" tipo_logico="fecha" obligatorio="true" descripcion="Primer día del rango consultado."/>
+      <entradas nombre="end_date" tipo_logico="fecha" obligatorio="true" descripcion="Último día del rango consultado."/>
+      <resultado nombre="sales_count" tipo_logico="entero" descripcion="Cantidad de ventas realizadas en el rango de fechas."/>
+      <resultado nombre="sales_total" tipo_logico="decimal" descripcion="Suma de los valores vendidos en el rango de fechas."/>
+      <precondiciones texto="La fecha inicial del rango no es posterior a la fecha final." ocl="start_date &lt;= end_date"/>
+      <postcondiciones texto="La cantidad de ventas es el número de ventas cuya fecha cae dentro del rango elegido." ocl="result.sales_count = sale.allInstances()-&gt;select(s | s.sale_datetime &gt;= start_date and s.sale_datetime &lt;= end_date)-&gt;size()"/>
+      <postcondiciones texto="El total vendido es la suma de los totales de las ventas del rango; si no hay ventas queda en cero." ocl="result.sales_total = sale.allInstances()-&gt;select(s | s.sale_datetime &gt;= start_date and s.sale_datetime &lt;= end_date)-&gt;collect(s | s.total)-&gt;sum()"/>
+    </operaciones>
+    <operaciones identificador="OP-26" nombre="list_sales_by_date_range" origen_cim="HU-09" descripcion="Lista las ventas realizadas dentro del rango de fechas elegido." salida="Lista de ventas del período con su fecha y su total." salida_es_coleccion="true" naturaleza="listado" entidad_propietaria="//@modelo_logico/@entidades.6">
+      <entradas nombre="start_date" tipo_logico="fecha" obligatorio="true" descripcion="Primer día del rango consultado."/>
+      <entradas nombre="end_date" tipo_logico="fecha" obligatorio="true" descripcion="Último día del rango consultado."/>
+      <precondiciones texto="La fecha inicial del rango no es posterior a la fecha final." ocl="start_date &lt;= end_date"/>
+      <postcondiciones texto="Se devuelven únicamente las ventas cuya fecha cae dentro del rango elegido; si no hay ventas la lista queda vacía." ocl="result-&gt;forAll(s | s.sale_datetime &gt;= start_date and s.sale_datetime &lt;= end_date)"/>
+    </operaciones>
+    <operaciones identificador="OP-27" nombre="get_inventory_report" origen_cim="HU-10" descripcion="Consulta el estado del inventario: cada medicamento con su existencia total disponible y su valor, más la suma de las cantidades en existencia y el conteo de medicamentos con existencia." salida="Lista de medicamentos con su existencia total y su valor, incluidos los que tienen cantidad cero." salida_es_coleccion="true" naturaleza="listado" entidad_propietaria="//@modelo_logico/@entidades.1">
+      <resultado nombre="name" tipo_logico="texto" descripcion="Nombre del medicamento."/>
+      <resultado nombre="presentation" tipo_logico="texto" descripcion="Presentación del medicamento."/>
+      <resultado nombre="available_quantity" tipo_logico="entero" descripcion="Existencia total disponible del medicamento, suma de las cantidades de sus lotes no caducados."/>
+      <resultado nombre="inventory_value" tipo_logico="decimal" descripcion="Valor de la existencia del medicamento: existencia total por su precio de venta."/>
+      <precondiciones texto="La consulta no requiere datos previos." ocl="true"/>
+      <postcondiciones texto="Se devuelven todos los medicamentos del catálogo, incluidos los que no tienen existencia." ocl="result-&gt;forAll(r | product.allInstances()-&gt;exists(p | p.name = r.name and p.presentation = r.presentation))"/>
+      <postcondiciones texto="La existencia total de cada medicamento es la suma de las cantidades de sus lotes no caducados; si no tiene, queda en cero." ocl="result-&gt;forAll(r | r.available_quantity = batch.allInstances()-&gt;select(b | b.product = product.allInstances()-&gt;any(p | p.name = r.name and p.presentation = r.presentation) and b.expiry_date &gt; ahora)-&gt;collect(b | b.stock_quantity)-&gt;sum())"/>
+      <postcondiciones texto="El valor de cada medicamento es su existencia total por su precio de venta." ocl="result-&gt;forAll(r | r.inventory_value = r.available_quantity * product.allInstances()-&gt;any(p | p.name = r.name and p.presentation = r.presentation).sale_price)"/>
+    </operaciones>
+    <operaciones identificador="OP-28" nombre="get_inventory_summary" origen_cim="HU-10" descripcion="Devuelve el resumen del inventario: la suma de las cantidades en existencia y el conteo de medicamentos con existencia." salida="Resumen del inventario: cantidad total en existencia y número de medicamentos con existencia." salida_es_coleccion="false" naturaleza="consulta" entidad_propietaria="//@modelo_logico/@entidades.1">
+      <resultado nombre="total_quantity" tipo_logico="entero" descripcion="Suma de las cantidades en existencia de todos los lotes no caducados."/>
+      <resultado nombre="products_with_stock" tipo_logico="entero" descripcion="Cantidad de medicamentos con existencia mayor que cero."/>
+      <precondiciones texto="La consulta no requiere datos previos." ocl="true"/>
+      <postcondiciones texto="La cantidad total en existencia es la suma de las cantidades de todos los lotes no caducados." ocl="result.total_quantity = batch.allInstances()-&gt;select(b | b.expiry_date &gt; ahora)-&gt;collect(b | b.stock_quantity)-&gt;sum()"/>
+      <postcondiciones texto="El conteo es el número de medicamentos cuya existencia total disponible es mayor que cero." ocl="result.products_with_stock = product.allInstances()-&gt;select(p | batch.allInstances()-&gt;select(b | b.product = p and b.expiry_date &gt; ahora)-&gt;collect(b | b.stock_quantity)-&gt;sum() &gt; 0)-&gt;size()"/>
+    </operaciones>
+    <operaciones identificador="OP-29" nombre="register_batch" origen_cim="HU-03" descripcion="Gestion basica del catalogo (patron P1, derivada): Registra un batch nuevo." salida="El batch registrado." salida_es_coleccion="false" naturaleza="creacion" entidad_propietaria="//@modelo_logico/@entidades.2">
+      <entradas nombre="batch_number" tipo_logico="texto" obligatorio="true" descripcion="Número de lote asignado por el proveedor."/>
+      <entradas nombre="expiry_date" tipo_logico="fecha" obligatorio="true" descripcion="Fecha de caducidad del lote."/>
+      <entradas nombre="purchase_cost" tipo_logico="decimal" obligatorio="true" descripcion="Costo unitario de compra del lote."/>
+      <entradas nombre="product_id" tipo_logico="referencia" obligatorio="true" descripcion="Referencia a product."/>
+      <precondiciones texto="No requiere condiciones previas." ocl="true"/>
+      <postcondiciones texto="Queda guardado el valor de batch_number." ocl="self.batch_number = batch_number"/>
+      <postcondiciones texto="Queda guardado el valor de expiry_date." ocl="self.expiry_date = expiry_date"/>
+      <postcondiciones texto="Queda guardado el valor de purchase_cost." ocl="self.purchase_cost = purchase_cost"/>
+      <postcondiciones texto="Queda guardado el valor de product_id." ocl="self.product = product_id"/>
+    </operaciones>
+    <operaciones identificador="OP-30" nombre="get_batch" origen_cim="HU-03" descripcion="Gestion basica del catalogo (patron P1, derivada): Devuelve un batch por su identificador." salida="El batch pedido." salida_es_coleccion="false" naturaleza="consulta" entidad_propietaria="//@modelo_logico/@entidades.2">
+      <entradas nombre="batch_id" tipo_logico="referencia" obligatorio="true" descripcion="Identificador del registro de batch."/>
+      <precondiciones texto="No requiere condiciones previas." ocl="true"/>
+      <postcondiciones texto="Se devuelve el batch pedido." ocl="result = self"/>
+    </operaciones>
+    <operaciones identificador="OP-31" nombre="update_batch" origen_cim="HU-03" descripcion="Gestion basica del catalogo (patron P1, derivada): Modifica los datos de un batch." salida="El batch modificado." salida_es_coleccion="false" naturaleza="actualizacion" entidad_propietaria="//@modelo_logico/@entidades.2">
+      <entradas nombre="batch_id" tipo_logico="referencia" obligatorio="true" descripcion="Identificador del registro de batch."/>
+      <entradas nombre="batch_number" tipo_logico="texto" obligatorio="true" descripcion="Número de lote asignado por el proveedor."/>
+      <entradas nombre="expiry_date" tipo_logico="fecha" obligatorio="true" descripcion="Fecha de caducidad del lote."/>
+      <entradas nombre="purchase_cost" tipo_logico="decimal" obligatorio="true" descripcion="Costo unitario de compra del lote."/>
+      <entradas nombre="product_id" tipo_logico="referencia" obligatorio="true" descripcion="Referencia a product."/>
+      <precondiciones texto="No requiere condiciones previas." ocl="true"/>
+      <postcondiciones texto="Queda guardado el valor de batch_number." ocl="self.batch_number = batch_number"/>
+      <postcondiciones texto="Queda guardado el valor de expiry_date." ocl="self.expiry_date = expiry_date"/>
+      <postcondiciones texto="Queda guardado el valor de purchase_cost." ocl="self.purchase_cost = purchase_cost"/>
+      <postcondiciones texto="Queda guardado el valor de product_id." ocl="self.product = product_id"/>
+    </operaciones>
+    <operaciones identificador="OP-32" nombre="delete_batch" origen_cim="HU-03" descripcion="Gestion basica del catalogo (patron P1, derivada): Da de baja un batch que ningun documento usa." salida="Confirmacion de la baja." salida_es_coleccion="false" naturaleza="eliminacion" entidad_propietaria="//@modelo_logico/@entidades.2">
+      <entradas nombre="batch_id" tipo_logico="referencia" obligatorio="true" descripcion="Identificador del registro de batch."/>
+      <precondiciones texto="Ningun registro de purchase usa este batch." ocl="purchase.allInstances()-&gt;select(x | x.batch = self)-&gt;isEmpty()"/>
+      <postcondiciones texto="El batch deja de existir." ocl="batch.allInstances()-&gt;excludes(self)"/>
+    </operaciones>
+    <operaciones identificador="OP-33" nombre="get_supplier" origen_cim="HU-04" descripcion="Gestion basica del catalogo (patron P1, derivada): Devuelve un supplier por su identificador." salida="El supplier pedido." salida_es_coleccion="false" naturaleza="consulta" entidad_propietaria="//@modelo_logico/@entidades.3">
+      <entradas nombre="supplier_id" tipo_logico="referencia" obligatorio="true" descripcion="Identificador del registro de supplier."/>
+      <precondiciones texto="No requiere condiciones previas." ocl="true"/>
+      <postcondiciones texto="Se devuelve el supplier pedido." ocl="result = self"/>
+    </operaciones>
+    <operaciones identificador="OP-34" nombre="get_customer" origen_cim="HU-05" descripcion="Gestion basica del catalogo (patron P1, derivada): Devuelve un customer por su identificador." salida="El customer pedido." salida_es_coleccion="false" naturaleza="consulta" entidad_propietaria="//@modelo_logico/@entidades.4">
+      <entradas nombre="customer_id" tipo_logico="referencia" obligatorio="true" descripcion="Identificador del registro de customer."/>
+      <precondiciones texto="No requiere condiciones previas." ocl="true"/>
+      <postcondiciones texto="Se devuelve el customer pedido." ocl="result = self"/>
+    </operaciones>
+  </modelo_logico>
+  <seguridad mecanismo="token_hmac">
+    <roles identificador="owner" nombre="Dueño"/>
+    <roles identificador="employee" nombre="Empleado del mostrador"/>
+    <permisos key="OP-01" value="owner employee"/>
+    <permisos key="OP-02" value="owner"/>
+    <permisos key="OP-03" value="owner"/>
+    <permisos key="OP-04" value="owner"/>
+    <permisos key="OP-06" value="owner employee"/>
+    <permisos key="OP-07" value="owner employee"/>
+    <permisos key="OP-08" value="owner employee"/>
+    <permisos key="OP-09" value="owner employee"/>
+    <permisos key="OP-10" value="owner employee"/>
+    <permisos key="OP-11" value="owner employee"/>
+    <permisos key="OP-12" value="owner employee"/>
+    <permisos key="OP-13" value="owner employee"/>
+    <permisos key="OP-14" value="owner employee"/>
+    <permisos key="OP-15" value="owner employee"/>
+    <permisos key="OP-16" value="owner employee"/>
+    <permisos key="OP-17" value="owner employee"/>
+    <permisos key="OP-18" value="owner employee"/>
+    <permisos key="OP-19" value="owner employee"/>
+    <permisos key="OP-20" value="owner employee"/>
+    <permisos key="OP-21" value="owner employee"/>
+    <permisos key="OP-22" value="owner employee"/>
+    <permisos key="OP-23" value="owner employee"/>
+    <permisos key="OP-24" value="owner employee"/>
+    <permisos key="OP-25" value="owner employee"/>
+    <permisos key="OP-26" value="owner employee"/>
+    <permisos key="OP-27" value="owner employee"/>
+    <permisos key="OP-28" value="owner employee"/>
+    <permisos key="OP-29" value="owner employee"/>
+    <permisos key="OP-30" value="owner employee"/>
+    <permisos key="OP-31" value="owner employee"/>
+    <permisos key="OP-32" value="owner employee"/>
+    <permisos key="OP-33" value="owner employee"/>
+    <permisos key="OP-34" value="owner employee"/>
+    <duenos key="owner">
+      <value entidad="user" tabla="users" columna="username">
+        <entradas key="OP-03" value="user_id"/>
+        <entradas key="OP-04" value="user_id"/>
+      </value>
+    </duenos>
+    <duenos key="employee">
+      <value entidad="user" tabla="users" columna="username"/>
+    </duenos>
+  </seguridad>
+  <presentacion dominio="gestión de ventas, inventario y compras para una farmacia pequeña en Ecuador" resumen="La farmacia necesita una aplicación web donde el dueño y los empleados del mostrador, cada uno con su propio usuario y clave, atiendan el día a día: registrar las ventas de medicamentos y emitir e imprimir la factura correspondiente (a consumidor final o con los datos del cliente), registrar las compras a proveedores con su lote, fecha de caducidad, costo y cantidad, y mantener la existencia de cada medicamento por lote, descontando siempre del lote que caduca antes e impidiendo vender lo que no hay o lo que está caducado. Además debe permitir consultar reportes básicos de ventas por rango de fechas y del estado del inventario con su valor. Solo el dueño administra los usuarios de los empleados; en todo lo demás ambos roles tienen las mismas funciones.">
+    <etiquetas key="user" value="Usuario"/>
+    <etiquetas key="product" value="Medicamento"/>
+    <etiquetas key="batch" value="Lote"/>
+    <etiquetas key="supplier" value="Proveedor"/>
+    <etiquetas key="customer" value="Cliente"/>
+    <etiquetas key="purchase" value="Compra"/>
+    <etiquetas key="sale" value="Venta"/>
+    <etiquetas key="sale_line" value="Línea de venta"/>
+    <etiquetas key="invoice" value="Factura"/>
+  </presentacion>
+  <tacticas rnf="RNF-01" categoria="capacidad_de_interaccion" tactica="mensajes_del_negocio" realizacion="plataforma" descripcion="Un rechazo responde con el texto de la regla del negocio que se incumplió." elementos="app/main.py"/>
+  <tacticas rnf="RNF-02" categoria="eficiencia_de_desempeno" tactica="indices_de_consulta" realizacion="derivada" descripcion="Índices sobre las columnas por las que las operaciones buscan y sobre las claves foráneas." elementos="ix_products_presentation ix_batches_expiry_date ix_batches_product_id ix_purchases_batch_id ix_purchases_product_id ix_purchases_supplier_id ix_sales_sale_datetime ix_sale_lines_product_id ix_sale_lines_sale_id ix_invoices_customer_id"/>
+  <tacticas rnf="RNF-03" categoria="seguridad" tactica="control_de_acceso" realizacion="plataforma" descripcion="Inicio de sesión con token firmado y permisos por rol en cada ruta (401 y 403).">
+    <elementos>app/core/seguridad.py</elementos>
+    <elementos>Macro-QA: permisos</elementos>
+  </tacticas>
+  <tacticas rnf="RNF-03" categoria="seguridad" tactica="claves_cifradas" realizacion="plataforma" descripcion="Las claves se guardan con PBKDF2 y sal, nunca en claro." elementos="app/core/seguridad.py"/>
+  <tacticas rnf="RNF-03" categoria="seguridad" tactica="bitacora_de_auditoria" realizacion="derivada" descripcion="Cada escritura queda registrada con su usuario, rol, ruta, momento y resultado." elementos="app_bitacora app/core/bitacora.py"/>
+  <tacticas rnf="RNF-04" categoria="fiabilidad" tactica="transaccion_por_operacion" realizacion="plataforma" descripcion="Cada operación confirma sus cambios de una vez; si una regla falla, no queda nada a medias." elementos="app/services/"/>
+  <tacticas rnf="RNF-04" categoria="fiabilidad" tactica="validacion_de_entradas" realizacion="plataforma" descripcion="Los datos se validan en la entrada (tipos y precondiciones) y en la base (CHECK, UNIQUE, claves)." elementos="app/schemas/ sql/schema.sql"/>
+  <tacticas rnf="RNF-05" categoria="compatibilidad" tactica="contrato_openapi" realizacion="plataforma" descripcion="La API publica su contrato OpenAPI, que otros sistemas pueden leer." elementos="/openapi.json /docs"/>
+</psm:PSMArtifact>

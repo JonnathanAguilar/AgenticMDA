@@ -1,0 +1,95 @@
+% Vista de componentes y conectores de Agentic MDA (solo para la revisión experta del ATAM).
+% Fuentes verificadas: api/main.py, api/ejecuciones.py (ThreadPool y cupo max_concurrent_runs;
+% CapacidadAgotada -> 429 en api/routes.py; una ejecución en pausa sale de las activas),
+% api/routes.py (REST y SSE), graph/*.py, agents/*.py (base.validate_candidate),
+% config/llm_factory.py, services/modelos_por_capa.py, schemas/layers/*.py, services/ocl,
+% services/transformaciones, services/m2t_service.py + templates/, agents/qa_agent.py
+% (plan con aceptacion_agent, render y escritura en disco), services/docker_service.py
+% (proyecto compose mda-<run_id>), services/oraculo.py, services/reparacion_en_ejecucion.py,
+% services/*_repository.py, graph/checkpointer.py — tag plataforma-oe4-final.
+% Versión anterior: vista_componentes_v1.tex.bak.
+\documentclass[border=0pt]{standalone}
+\input{estilo.tex}
+\newcommand{\paq}[1]{{\fontsize{6.5}{7.5}\selectfont\ttfamily #1}}
+\begin{document}
+\sincortes
+\begin{tikzpicture}[estilo, x=1mm, y=1mm,
+  comp/.style={caja, minimum width=23mm, text width=21.5mm, minimum height=#1, inner sep=1pt, align=center},
+  comp/.default=27mm,
+  ext/.style={caja neutro, minimum width=23mm, text width=21.5mm, minimum height=13mm, inner sep=1pt, align=center},
+  conector/.style={rotulo, font=\fontsize{6.5}{7.5}\selectfont, fill=white, inner sep=0.6pt, align=center},
+  ea/.style={rotulo, font=\fontsize{6.5}{7.5}\selectfont\itshape}]
+\useasboundingbox (0,0) rectangle (159,130);
+
+% Columnas de la fila de componentes (23 mm de ancho, 9,75 mm de separación)
+\def\ca{13.5} \def\cb{46.25} \def\cc{79} \def\cd{111.75} \def\ce{144.5}
+
+% ---- Fila superior: interfaz, API, persistencia y Atlas ----------------------
+\node[comp=19mm, minimum width=24mm, text width=22mm, fill=humanoT, draw=humano] (ui) at (14,118)
+  {\textbf{Consola web}\\\paq{mda\_ui/} (Next.js)\\ejecuciones, revisión y chat};
+\node[comp=21mm, minimum width=42mm, text width=40mm, fill=detT, draw=bordeDet] (api) at (58,118)
+  {\textbf{API} \paq{api/} (FastAPI)\\gestor de ejecuciones: hasta \paq{max\_concurrent\_runs} a la vez (1 por defecto); sin cupo responde 429; una ejecución en pausa no ocupa cupo};
+\node[comp=19mm, minimum width=30mm, text width=28mm, fill=detT, draw=bordeDet] (per) at (104,118)
+  {\textbf{Persistencia}\\repositorios (runs, events, prompts, casos) y checkpointer};
+\node[ext, minimum width=24mm, text width=22mm, minimum height=19mm] (mongo) at (144,118) {\guillemotleft externo\guillemotright\\\textbf{MongoDB Atlas}};
+
+\draw[flujo] (ui) -- node[conector] {REST\\SSE} (api);
+\draw[flujo] (api) -- node[conector] {registra\\y lee} (per);
+\draw[flujo] (per) -- node[conector] {TLS} (mongo);
+
+% ---- Orquestador -------------------------------------------------------------------
+\node[caja det, minimum width=154mm, minimum height=9mm, align=center] (graph) at (79.5,95)
+  {\textbf{Orquestador} \paq{graph/} (LangGraph): capas en orden; nodos agente, Micro-QA y revisión; router con cota de intentos; aborto};
+\node[ea, anchor=north] at ($(graph.south -| 29.9,0)+(0,-0.2)$) {EA-4, EA-5};
+\draw[flujo] (api.south) -- node[conector, right=1pt] {lanza y reanuda} (api.south |- graph.north);
+\draw[flujo] (graph.north -| per.south) -- node[conector, right=1pt] {estado y eventos} (per.south);
+
+% ---- Fila media: componentes del pipeline ---------------------------------------
+\node[comp, fill=detT, draw=bordeDet] (m2m) at (\ca,66)
+  {\textbf{M2M}\\\paq{transformaciones/}\\CRUD del PIM y derivación del PSM};
+\node[comp, fill=detT, draw=bordeDet] (sch) at (\cb,66)
+  {\textbf{Metamodelos}\\\paq{schemas/}\\Pydantic = Micro-QA; OCL con Lark};
+\node[comp, fill=llmT, draw=llm] (age) at (\cc,66)
+  {\textbf{Agentes}\\\paq{agents/}\\por capa, aceptación y chat; reparación con el error};
+\node[comp, fill=detT, draw=bordeDet] (mqa) at (\cd,66)
+  {\textbf{Macro-QA}\\\paq{qa\_agent, oraculo}\\Docker, sondas HTTP, oráculo OCL, reparación en ejecución};
+\node[comp, fill=detT, draw=bordeDet] (m2t) at (\ce,66)
+  {\textbf{M2T}\\\paq{m2t\_service, templates/}\\Jinja2 por pila y estilo, más el frontend};
+\foreach \n in {m2m, sch, age, mqa, m2t} \draw[flujo] (graph.south -| \n.north) -- (\n.north);
+\node[ea, anchor=north] at (m2m.south) {EA-1};
+\node[ea, anchor=north] at (sch.south) {EA-2, EA-3};
+\node[ea, anchor=north] at (age.south) {EA-1, EA-9};
+\node[ea, anchor=north] at (mqa.south) {EA-7};
+\node[ea, anchor=north] at (m2t.south) {EA-6, EA-8};
+
+% Dependencias entre vecinos: todas cortas
+\draw[flujo] (m2m) -- node[conector, above=1pt] {valida} (sch);
+\draw[flujo] (age) -- node[conector, above=1pt] {valida} (sch);
+\draw[flujo] (mqa) -- node[conector, above=1pt] {pide el\\plan} (age);
+\draw[flujo] (mqa) -- node[conector, above=1pt] {genera y\\escribe} (m2t);
+
+% ---- Fila inferior: adaptador de modelos y sistemas externos -----------------
+\node[comp=15mm, fill=detT, draw=bordeDet] (llm) at (\cc,36)
+  {\textbf{Fábrica de modelos}\\\paq{llm\_factory}\\un modelo por capa};
+\node[ea, anchor=north] at (llm.south) {EA-9};
+\draw[flujo] ($(age.south)+(0,-3)$) -- node[conector, right=1pt] {pide el\\cliente} (llm.north);
+
+\node[ext] (prov) at (\cc,8.5) {\guillemotleft externo\guillemotright\\\textbf{API de LLM}\\DeepSeek, OpenAI, Anthropic};
+\draw[flujo] ($(llm.south)+(0,-3)$) -- node[conector, right=1pt] {HTTPS} (prov);
+
+\node[ext, minimum height=19mm] (dock) at (\cd,32) {\guillemotleft externo\guillemotright\\\textbf{Docker Engine}\\un proyecto compose por ejecución: Postgres, app y nginx};
+\draw[flujo] ($(mqa.south)+(0,-3)$) -- node[conector, right=1pt] {CLI} (dock.north);
+
+\node[ext] (fs) at (\ce,35) {\guillemotleft externo\guillemotright\\\textbf{Disco}\\código generado y proyecto};
+\draw[flujo] ($(m2t.south)+(0,-3)$) -- node[conector, right=1pt] {escribe} (fs.north);
+
+% ---- Leyenda -----------------------------------------------------------------------
+\node[rotulo, anchor=north west, align=left] at (1,40)
+  {\tikz[baseline=-0.6ex]\draw[flujo](0,0)--(6mm,0); A depende de B\\[1.5pt]
+   \tikz[baseline=-0.6ex]\draw[caja llm](0,-1mm) rectangle (4mm,1.5mm); invoca un LLM\\[1.5pt]
+   \tikz[baseline=-0.6ex]\draw[caja det](0,-1mm) rectangle (4mm,1.5mm); no invoca un LLM\\[1.5pt]
+   \tikz[baseline=-0.6ex]\draw[caja humano](0,-1mm) rectangle (4mm,1.5mm); interfaz de usuario\\[1.5pt]
+   \tikz[baseline=-0.6ex]\draw[caja neutro](0,-1mm) rectangle (4mm,1.5mm); sistema externo\\[1.5pt]
+   \textit{EA-n}: enfoque del Cap. 4};
+\end{tikzpicture}
+\end{document}

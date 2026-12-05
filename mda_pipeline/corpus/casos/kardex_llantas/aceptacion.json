@@ -1,0 +1,92 @@
+{
+  "caso": "kardex_llantas",
+  "version": 1,
+  "estado": "congelado",
+  "texto": "mda_pipeline/corpus/casos/kardex_llantas/texto.md",
+  "texto_sha256": "ce57ccca5cf03e465777ee91843c0d79a86d67488eab768b62ac96b40247749b",
+  "aclaraciones": "mda_pipeline/corpus/casos/kardex_llantas/aclaraciones.json",
+  "aclaraciones_sha256": "ae73a831694b3b1eed6f3d5f745219d0afca8cc27c717f45b409d679680d1451",
+  "congelado_el": "2026-10-17",
+  "sha256": "7ec0c34e910ba38fe935bece81c6580c28ab3f58b2447d3279a36a04e0fbe2b5",
+  "nota": "Criterios fijos del caso, derivados solo del texto (campo origen). Reglas de medición comunes: (1) montos con 2 decimales y tolerancia de ±0,01; (2) los valores de prueba se eligen lejos de los bordes salvo que el criterio pruebe un borde; (3) 'se rechaza' significa que la API responde con error 4xx y que al consultar después el estado no cambió; (4) cuando un criterio dice 'no se puede', cuenta como cumplido tanto un rechazo como la ausencia de una ruta para hacerlo, siempre que al consultar los datos sigan iguales; (5) lo que el agente declare no verificable cuenta como no cumplido, pero se reporta aparte. Se congela con scripts/congelar_aceptacion.py, que guarda el hash del texto y el de los criterios. Los criterios salen del texto y de las respuestas del autor (aclaraciones.json; el origen indica la PA). Valores monetarios del kárdex con 2 decimales y tolerancia de ±0,01. Los permisos (solo el dueño crea usuarios y registra ajustes; los vendedores registran ventas y compras y consultan el kárdex) no van aquí: los miden las sondas de permisos por rol de la Macro-QA. El costo con que entra un ajuste de entrada no está dicho: los criterios de ajuste solo miden cantidades. Los 2 o 3 usuarios a la vez y los ~200 productos son requisitos de calidad que ningún criterio de API mide. Fuera de alcance: la contabilidad (asientos, balances) y el trámite de importación.",
+  "criterios": [
+    {
+      "identificador": "CA-01",
+      "funcionalidad": "inventario",
+      "texto": "Se registra un producto con su código, marca, descripción, medida, modelo y precio de venta, y al consultarlo tiene esos datos.",
+      "origen": "códigos para cada producto; PA-02: Código, marca, descripción, medida, modelo, precio de compra y precio de venta"
+    },
+    {
+      "identificador": "CA-02",
+      "funcionalidad": "inventario",
+      "texto": "Registrar un producto con un código que ya existe se rechaza, y al consultar sigue habiendo un solo producto con ese código.",
+      "origen": "códigos para cada producto"
+    },
+    {
+      "identificador": "CA-03",
+      "funcionalidad": "compras",
+      "texto": "Al registrar una compra de n unidades de un producto que tiene m, con su costo unitario, su existencia pasa a m+n.",
+      "origen": "controlo qué es lo que entra; PA-04: en cada compra se digita el costo unitario"
+    },
+    {
+      "identificador": "CA-04",
+      "funcionalidad": "compras",
+      "texto": "Después de registrar una compra, el precio de compra del producto es el costo unitario de esa compra, la última registrada.",
+      "origen": "PA-02: El precio de compra del producto es el costo de la última compra registrada"
+    },
+    {
+      "identificador": "CA-05",
+      "funcionalidad": "ventas",
+      "texto": "Al registrar una venta de n unidades de un producto que tiene m (con n menor que m), su existencia pasa a m-n.",
+      "origen": "lo que sale"
+    },
+    {
+      "identificador": "CA-06",
+      "funcionalidad": "ventas",
+      "texto": "Una venta o salida por una cantidad mayor que la existencia del producto se rechaza y la existencia no cambia.",
+      "origen": "PA-03: El sistema debe impedir registrar una venta o salida de mercadería por una cantidad mayor a la que está en existencia"
+    },
+    {
+      "identificador": "CA-07",
+      "funcionalidad": "inventario",
+      "texto": "El costo promedio de un producto se pondera por la cantidad: n1 unidades compradas a x y n2 a y dan (n1·x + n2·y) / (n1 + n2). La prueba usa n1 distinto de n2 y x distinto de y.",
+      "origen": "PA-04: El inventario se valora por costo promedio ponderado"
+    },
+    {
+      "identificador": "CA-08",
+      "funcionalidad": "ventas",
+      "texto": "Una venta sale al costo promedio vigente: en el kárdex, la salida lleva como costo unitario el costo promedio del producto antes de la venta, y el costo promedio no cambia por la venta.",
+      "origen": "PA-04: las ventas salen al costo promedio vigente"
+    },
+    {
+      "identificador": "CA-09",
+      "funcionalidad": "inventario",
+      "texto": "El kárdex de un producto muestra sus movimientos en orden de fecha, cada uno con su tipo, la cantidad, el costo unitario y el saldo en cantidad y en valor después del movimiento, y no muestra movimientos de otros productos.",
+      "origen": "implementar un Kardex de inventario; PA-04: el saldo en cantidad y en valor después de cada movimiento"
+    },
+    {
+      "identificador": "CA-10",
+      "funcionalidad": "inventario",
+      "texto": "El saldo en cantidad del último movimiento del kárdex es igual a la existencia del producto, y su saldo en valor es esa existencia por el costo promedio vigente.",
+      "origen": "PA-04: el saldo en cantidad y en valor después de cada movimiento"
+    },
+    {
+      "identificador": "CA-11",
+      "funcionalidad": "inventario",
+      "texto": "Se registra un ajuste con su motivo: un ajuste de entrada sube la existencia y uno de salida la baja en su cantidad, y el ajuste aparece en el kárdex con su motivo.",
+      "origen": "PA-05: Se registra un ajuste que lo compensa, indicando el motivo"
+    },
+    {
+      "identificador": "CA-12",
+      "funcionalidad": "inventario",
+      "texto": "Un ajuste de salida por una cantidad mayor que la existencia se rechaza y la existencia no cambia.",
+      "origen": "PA-05: Un ajuste de salida tampoco puede dejar la existencia en negativo"
+    },
+    {
+      "identificador": "CA-13",
+      "funcionalidad": "inventario",
+      "texto": "No se puede editar ni borrar un movimiento ya registrado: después del intento sigue igual en el kárdex y la existencia del producto no cambia.",
+      "origen": "PA-05: Los movimientos ya registrados no se editan ni se borran"
+    }
+  ]
+}

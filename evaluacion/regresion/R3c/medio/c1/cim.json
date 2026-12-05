@@ -1,0 +1,679 @@
+{
+  "dominio": "facturación y control de ventas e inventario para una tienda de abarrotes",
+  "resumen": "La tienda necesita registrar sus ventas en el momento en que el cliente compra, indicando los productos y las cantidades que se lleva, y que el sistema calcule el subtotal, el IVA del 15% y el total, aplicando cuando corresponda un descuento de hasta el 10% antes del IVA. Cada venta genera una factura electrónica con número único en el formato del SRI, fecha de emisión, subtotal, IVA y total, a nombre del cliente cuando se dan sus datos o de consumidor final cuando no. La factura emitida no se puede modificar: si hay un error se anula, queda guardada y se emite una nueva, devolviendo la mercadería a la existencia y excluyéndola de lo vendido del día. El inventario se lleva por producto con su precio, existencia y cantidad mínima de aviso; la existencia baja al vender, no se puede vender lo que no hay y se avisa de los productos por debajo del mínimo. Al final del día el dueño consulta el total vendido, el número de facturas y los productos más vendidos. Solo el dueño anula facturas y cambia precios; los cajeros atienden la caja. El envío al SRI queda fuera del sistema.",
+  "glosario": [
+    {
+      "termino": "Producto",
+      "identificador": "product",
+      "definicion": "Artículo de abarrotes que la tienda vende; se identifica por su nombre y tiene un precio, una cantidad en existencia y una cantidad mínima de aviso para volver a pedirlo.",
+      "sinonimos": [
+        "artículo",
+        "mercadería",
+        "ítem"
+      ]
+    },
+    {
+      "termino": "Cliente",
+      "identificador": "customer",
+      "definicion": "Persona que compra en la tienda y que, cuando pide factura con sus datos, se identifica con nombre, cédula o RUC, teléfono y dirección.",
+      "sinonimos": [
+        "comprador"
+      ]
+    },
+    {
+      "termino": "Consumidor final",
+      "identificador": "final_consumer",
+      "definicion": "Denominación con la que sale la factura cuando el cliente no entrega sus datos de identificación.",
+      "sinonimos": [
+        "consumidor ocasional"
+      ]
+    },
+    {
+      "termino": "Venta",
+      "identificador": "sale",
+      "definicion": "Operación en la que un cliente se lleva uno o varios productos en ciertas cantidades; de ella se derivan el subtotal, el descuento, el IVA y el total.",
+      "sinonimos": [
+        "compra del cliente"
+      ]
+    },
+    {
+      "termino": "Línea de venta",
+      "identificador": "sale_line",
+      "definicion": "Cada producto incluido en una venta con la cantidad que se lleva el cliente y el precio con el que se vendió.",
+      "sinonimos": [
+        "detalle de la venta",
+        "renglón"
+      ]
+    },
+    {
+      "termino": "Factura",
+      "identificador": "invoice",
+      "definicion": "Documento electrónico que respalda una venta, con número único en el formato del SRI, fecha de emisión, subtotal sin IVA, valor del IVA y total; una vez emitida no se modifica.",
+      "sinonimos": [
+        "factura electrónica",
+        "comprobante"
+      ]
+    },
+    {
+      "termino": "Número de factura",
+      "identificador": "invoice_number",
+      "definicion": "Identificación única de la factura compuesta por el establecimiento, el punto de emisión y un secuencial, por ejemplo 001-001-000000123; lo asigna el sistema siguiendo el secuencial.",
+      "sinonimos": [
+        "número de comprobante"
+      ]
+    },
+    {
+      "termino": "Anulación de factura",
+      "identificador": "invoice_void",
+      "definicion": "Acción por la cual una factura emitida con error deja de contar en lo vendido del día, queda guardada marcada como anulada y habilita la emisión de una factura nueva.",
+      "sinonimos": [
+        "anular factura"
+      ]
+    },
+    {
+      "termino": "Descuento",
+      "identificador": "discount",
+      "definicion": "Rebaja de hasta el 10% sobre el valor de la venta que se aplica antes de calcular el IVA, otorgada a los clientes que compran seguido.",
+      "sinonimos": [
+        "rebaja"
+      ]
+    },
+    {
+      "termino": "Subtotal",
+      "identificador": "subtotal",
+      "definicion": "Valor de la venta antes del IVA, ya descontado el descuento cuando lo hay.",
+      "sinonimos": [
+        "base imponible"
+      ]
+    },
+    {
+      "termino": "IVA",
+      "identificador": "vat",
+      "definicion": "Impuesto del 15% que se calcula sobre el subtotal de la venta y se suma para obtener el total.",
+      "sinonimos": [
+        "impuesto al valor agregado"
+      ]
+    },
+    {
+      "termino": "Total",
+      "identificador": "total",
+      "definicion": "Valor final que paga el cliente: el subtotal más el IVA.",
+      "sinonimos": [
+        "total a pagar"
+      ]
+    },
+    {
+      "termino": "Existencia",
+      "identificador": "stock",
+      "definicion": "Cantidad de unidades de un producto que la tienda tiene disponibles para vender; baja al vender y vuelve a subir cuando se anula una factura.",
+      "sinonimos": [
+        "cantidad disponible",
+        "stock"
+      ]
+    },
+    {
+      "termino": "Cantidad mínima de aviso",
+      "identificador": "minimum_stock",
+      "definicion": "Cantidad de referencia de un producto por debajo de la cual el sistema avisa que hay que volver a pedirlo.",
+      "sinonimos": [
+        "mínimo",
+        "punto de pedido"
+      ]
+    },
+    {
+      "termino": "Aviso de productos por pedir",
+      "identificador": "restock_alert",
+      "definicion": "Lista de los productos cuya existencia quedó por debajo de su cantidad mínima de aviso.",
+      "sinonimos": [
+        "aviso de reposición",
+        "alerta de mínimo"
+      ]
+    },
+    {
+      "termino": "Resumen del día",
+      "identificador": "daily_summary",
+      "definicion": "Informe de cierre del día con el total vendido, la cantidad de facturas emitidas y los productos más vendidos, sin contar las facturas anuladas.",
+      "sinonimos": [
+        "cierre del día",
+        "reporte diario"
+      ]
+    },
+    {
+      "termino": "Precio",
+      "identificador": "price",
+      "definicion": "Valor unitario al que se vende un producto; solo el dueño puede cambiarlo y las ventas ya emitidas conservan el precio con el que se vendieron.",
+      "sinonimos": [
+        "precio de venta"
+      ]
+    }
+  ],
+  "actores": [
+    {
+      "identificador": "owner",
+      "nombre": "Dueño",
+      "descripcion": "Propietario de la tienda; atiende la caja cuando hace falta y es el único que puede anular facturas y cambiar precios de productos.",
+      "responsabilidades": [
+        "Registrar ventas y emitir facturas",
+        "Anular facturas emitidas con error",
+        "Cambiar el precio de los productos",
+        "Consultar el resumen del día"
+      ],
+      "registrado_como": null
+    },
+    {
+      "identificador": "cashier",
+      "nombre": "Cajero",
+      "descripcion": "Empleado que atiende la caja y registra las ventas de los clientes; no puede anular facturas ni cambiar precios.",
+      "responsabilidades": [
+        "Registrar ventas y emitir facturas",
+        "Indicar los datos del cliente cuando los entrega",
+        "Aplicar el descuento que corresponde a la venta"
+      ],
+      "registrado_como": null
+    },
+    {
+      "identificador": "warehouse_clerk",
+      "nombre": "Bodeguero",
+      "descripcion": "Personal de bodega y despacho que mantiene al día la información de los productos y revisa qué hay que reponer.",
+      "responsabilidades": [
+        "Registrar y actualizar los productos con su precio, existencia y cantidad mínima de aviso",
+        "Consultar el aviso de productos por pedir"
+      ],
+      "registrado_como": null
+    }
+  ],
+  "historias_usuario": [
+    {
+      "identificador": "HU-01",
+      "actor": "warehouse_clerk",
+      "otros_actores": [
+        "owner"
+      ],
+      "necesidad": "Registrar los productos de la tienda con su nombre, precio, cantidad en existencia y cantidad mínima de aviso, y poder consultarlos, corregirlos o darlos de baja.",
+      "beneficio": "Tener el catálogo de productos al día para poder vender y saber qué reponer.",
+      "criterios_aceptacion": [
+        "Al registrar un producto con su nombre, precio, existencia y cantidad mínima, el producto aparece en la lista de productos con esos datos.",
+        "Al modificar el precio de un producto, la lista muestra el precio nuevo y las ventas ya emitidas conservan el precio con el que se vendieron.",
+        "Al dar de baja un producto, deja de aparecer como disponible para vender.",
+        "El producto registrado puede consultarse después con todos sus datos."
+      ]
+    },
+    {
+      "identificador": "HU-02",
+      "actor": "cashier",
+      "otros_actores": [
+        "owner"
+      ],
+      "necesidad": "Registrar los datos de un cliente que pide factura con su nombre, cédula o RUC, teléfono y dirección, y consultarlos o corregirlos cuando haga falta.",
+      "beneficio": "Emitir la factura a nombre del cliente sin volver a pedirle los datos cada vez.",
+      "criterios_aceptacion": [
+        "Al registrar un cliente con su nombre, cédula o RUC, teléfono y dirección, el cliente aparece en la lista de clientes con esos datos.",
+        "Si se intenta registrar un cliente con una cédula o RUC que ya existe, el registro se rechaza y se informa el motivo.",
+        "Los datos del cliente registrado pueden consultarse y corregirse."
+      ]
+    },
+    {
+      "identificador": "HU-03",
+      "actor": "cashier",
+      "otros_actores": [
+        "owner"
+      ],
+      "necesidad": "Registrar la venta indicando los productos que se lleva el cliente y cuántos de cada uno, y que el sistema calcule el subtotal, el IVA del 15% y el total.",
+      "beneficio": "Cobrar rápido y sin errores de cálculo, dejando la venta registrada en el sistema.",
+      "criterios_aceptacion": [
+        "Al registrar una venta con productos y cantidades, el sistema muestra el subtotal, el IVA del 15% sobre el subtotal y el total.",
+        "Si la venta no tiene ningún producto, la venta no se registra y se informa el motivo.",
+        "Cada línea de la venta guarda el producto, la cantidad y el precio con el que se vendió."
+      ]
+    },
+    {
+      "identificador": "HU-04",
+      "actor": "cashier",
+      "otros_actores": [
+        "owner"
+      ],
+      "necesidad": "Aplicar a la venta el descuento que le corresponde al cliente frecuente, sin pasar del 10% y antes de calcular el IVA.",
+      "beneficio": "Premiar a los clientes que compran seguido sin equivocarse en el cálculo del impuesto.",
+      "criterios_aceptacion": [
+        "Al aplicar un descuento del 10% a una venta, el IVA se calcula sobre el valor de la venta ya descontado y el total refleja ese descuento.",
+        "Si se intenta aplicar un descuento mayor al 10%, la venta se rechaza y se informa que el descuento máximo es del 10%.",
+        "Si la venta no lleva descuento, el subtotal, el IVA y el total se calculan sin descuento."
+      ]
+    },
+    {
+      "identificador": "HU-05",
+      "actor": "cashier",
+      "otros_actores": [
+        "owner"
+      ],
+      "necesidad": "Que el sistema no me deje vender más unidades de un producto de las que hay en existencia.",
+      "beneficio": "No comprometer mercadería que no se tiene y evitar reclamos al cliente.",
+      "criterios_aceptacion": [
+        "Si se pide una cantidad mayor a la existencia del producto, la venta se rechaza y se informa que no hay existencia suficiente.",
+        "Si la cantidad pedida es igual a la existencia disponible, la venta se registra y el producto queda con existencia cero."
+      ]
+    },
+    {
+      "identificador": "HU-06",
+      "actor": "cashier",
+      "otros_actores": [
+        "owner"
+      ],
+      "necesidad": "Que al registrar la venta el sistema descuente solo la cantidad vendida de cada producto.",
+      "beneficio": "Tener la existencia siempre al día sin llevar la cuenta a mano.",
+      "criterios_aceptacion": [
+        "Al registrar una venta de tres unidades de un producto, su existencia baja en tres unidades.",
+        "Al anular una factura, la cantidad de sus productos vuelve a la existencia."
+      ]
+    },
+    {
+      "identificador": "HU-07",
+      "actor": "warehouse_clerk",
+      "otros_actores": [
+        "owner"
+      ],
+      "necesidad": "Ver en una lista los productos que quedaron por debajo de su cantidad mínima de aviso para volver a pedirlos.",
+      "beneficio": "Reponer a tiempo y no quedarse sin los productos que más se venden.",
+      "criterios_aceptacion": [
+        "Cuando la existencia de un producto queda por debajo de su cantidad mínima, el producto aparece en el aviso de productos por pedir.",
+        "Cuando la existencia de un producto es igual o mayor a su cantidad mínima, el producto no aparece en el aviso de productos por pedir."
+      ]
+    },
+    {
+      "identificador": "HU-08",
+      "actor": "cashier",
+      "otros_actores": [
+        "owner"
+      ],
+      "necesidad": "Que cada venta quede respaldada por una factura con número único en el formato del SRI, con la fecha de emisión, el subtotal sin IVA, el valor del IVA y el total.",
+      "beneficio": "Cumplir con la facturación electrónica sin escribir las facturas a mano en un cuaderno.",
+      "criterios_aceptacion": [
+        "Al registrar una venta, la factura emitida muestra un número con el formato 001-001-000000123 y el secuencial siguiente al de la última factura emitida.",
+        "Dos facturas nunca llevan el mismo número.",
+        "La factura emitida muestra la fecha de emisión, el subtotal sin IVA, el valor del IVA y el total de la venta."
+      ]
+    },
+    {
+      "identificador": "HU-09",
+      "actor": "cashier",
+      "otros_actores": [
+        "owner"
+      ],
+      "necesidad": "Emitir la factura con los datos del cliente cuando los entrega y a nombre de consumidor final cuando no los da.",
+      "beneficio": "Entregar al cliente una factura correcta según lo que pida, sin detener la caja.",
+      "criterios_aceptacion": [
+        "Si en la venta se indica el nombre, la cédula o RUC, el teléfono y la dirección del cliente, la factura muestra esos datos.",
+        "Si en la venta no se indican datos del cliente, la factura sale a nombre de consumidor final."
+      ]
+    },
+    {
+      "identificador": "HU-10",
+      "actor": "owner",
+      "otros_actores": [],
+      "necesidad": "Anular una factura emitida con error, dejándola guardada como anulada, y emitir una factura nueva que la corrija.",
+      "beneficio": "Corregir los errores sin alterar comprobantes ya emitidos y sin que el contador reclame.",
+      "criterios_aceptacion": [
+        "Al intentar cambiar los datos de una factura ya emitida, el cambio se rechaza y se informa que la factura no se puede modificar.",
+        "Al anular una factura, esta queda guardada y marcada como anulada, y deja de contar en lo vendido del día.",
+        "Al anular una factura, el sistema permite emitir una factura nueva para corregir el error.",
+        "La factura anulada conserva sus datos y el motivo de la anulación queda registrado."
+      ]
+    },
+    {
+      "identificador": "HU-11",
+      "actor": "owner",
+      "otros_actores": [],
+      "necesidad": "Ver al final del día cuánto vendí, cuántas facturas hice y cuáles fueron los productos que más salieron.",
+      "beneficio": "Saber qué comprar más y controlar el resultado del día.",
+      "criterios_aceptacion": [
+        "El resumen del día muestra el total vendido y la cantidad de facturas emitidas, sin contar las facturas anuladas.",
+        "El resumen del día muestra los productos más vendidos ordenados de mayor a menor cantidad vendida."
+      ]
+    },
+    {
+      "identificador": "HU-12",
+      "actor": "owner",
+      "otros_actores": [],
+      "necesidad": "Que solo yo pueda anular facturas y cambiar precios, mientras los cajeros atienden la caja sin poder hacerlo.",
+      "beneficio": "Proteger los comprobantes y los precios de cambios indebidos.",
+      "criterios_aceptacion": [
+        "Si un cajero intenta anular una factura, la anulación se rechaza y se informa que no tiene permiso.",
+        "Si un cajero intenta cambiar el precio de un producto, el cambio se rechaza y se informa que no tiene permiso.",
+        "El dueño puede anular una factura y cambiar el precio de un producto."
+      ]
+    }
+  ],
+  "reglas_negocio": [
+    {
+      "identificador": "RN-01",
+      "enunciado": "El IVA de toda venta es del 15% y se calcula sobre el subtotal, es decir, sobre el valor de la venta ya descontado el descuento cuando lo hay.",
+      "tipo": "calculo",
+      "terminos_glosario": [
+        "vat",
+        "subtotal",
+        "sale"
+      ]
+    },
+    {
+      "identificador": "RN-02",
+      "enunciado": "El total de la venta es el subtotal más el IVA.",
+      "tipo": "calculo",
+      "terminos_glosario": [
+        "total",
+        "subtotal",
+        "vat"
+      ]
+    },
+    {
+      "identificador": "RN-03",
+      "enunciado": "El descuento de una venta nunca puede superar el 10% del valor de la venta; si se intenta aplicar uno mayor, la venta se rechaza.",
+      "tipo": "restriccion",
+      "terminos_glosario": [
+        "discount",
+        "sale"
+      ]
+    },
+    {
+      "identificador": "RN-04",
+      "enunciado": "El descuento se aplica antes de calcular el IVA, de modo que el impuesto se calcula sobre el valor ya descontado.",
+      "tipo": "derivacion",
+      "terminos_glosario": [
+        "discount",
+        "vat",
+        "subtotal"
+      ]
+    },
+    {
+      "identificador": "RN-05",
+      "enunciado": "No se puede vender una cantidad de un producto mayor a su existencia disponible; si la cantidad pedida es igual a la existencia, la venta se acepta y la existencia queda en cero.",
+      "tipo": "validacion",
+      "terminos_glosario": [
+        "stock",
+        "sale_line",
+        "product"
+      ]
+    },
+    {
+      "identificador": "RN-06",
+      "enunciado": "Al registrar una venta, la existencia de cada producto baja en la cantidad vendida; al anular una factura, la cantidad de sus productos vuelve a la existencia.",
+      "tipo": "derivacion",
+      "terminos_glosario": [
+        "stock",
+        "sale_line",
+        "invoice_void"
+      ]
+    },
+    {
+      "identificador": "RN-07",
+      "enunciado": "Un producto aparece en el aviso de productos por pedir cuando su existencia queda por debajo de su cantidad mínima de aviso, y deja de aparecer cuando la existencia es igual o mayor a esa cantidad mínima.",
+      "tipo": "derivacion",
+      "terminos_glosario": [
+        "restock_alert",
+        "minimum_stock",
+        "stock"
+      ]
+    },
+    {
+      "identificador": "RN-08",
+      "enunciado": "El número de factura es único y se asigna solo, con el formato de establecimiento, punto de emisión y secuencial (001-001-000000123), tomando el secuencial siguiente al de la última factura emitida.",
+      "tipo": "derivacion",
+      "terminos_glosario": [
+        "invoice_number",
+        "invoice"
+      ]
+    },
+    {
+      "identificador": "RN-09",
+      "enunciado": "Una factura emitida no se puede modificar; si hubo un error se anula, la factura anulada se conserva guardada y se emite una nueva.",
+      "tipo": "restriccion",
+      "terminos_glosario": [
+        "invoice",
+        "invoice_void"
+      ]
+    },
+    {
+      "identificador": "RN-10",
+      "enunciado": "Las facturas anuladas no cuentan en el total vendido del día ni en la cantidad de facturas emitidas del resumen del día.",
+      "tipo": "derivacion",
+      "terminos_glosario": [
+        "invoice_void",
+        "daily_summary"
+      ]
+    },
+    {
+      "identificador": "RN-11",
+      "enunciado": "La factura sale a nombre del cliente con su nombre, cédula o RUC, teléfono y dirección cuando esos datos se indican; si no se indican, sale a nombre de consumidor final.",
+      "tipo": "validacion",
+      "terminos_glosario": [
+        "invoice",
+        "customer",
+        "final_consumer"
+      ]
+    },
+    {
+      "identificador": "RN-12",
+      "enunciado": "Una venta debe tener al menos un producto; si no tiene ninguno, no se registra.",
+      "tipo": "validacion",
+      "terminos_glosario": [
+        "sale",
+        "sale_line"
+      ]
+    },
+    {
+      "identificador": "RN-13",
+      "enunciado": "Solo el dueño puede anular facturas y cambiar el precio de los productos; los cajeros atienden la caja y sus intentos de hacerlo se rechazan.",
+      "tipo": "restriccion",
+      "terminos_glosario": [
+        "invoice_void",
+        "price"
+      ]
+    },
+    {
+      "identificador": "RN-14",
+      "enunciado": "La cédula o RUC de un cliente es única: no puede registrarse dos veces el mismo documento.",
+      "tipo": "restriccion",
+      "terminos_glosario": [
+        "customer"
+      ]
+    },
+    {
+      "identificador": "RN-15",
+      "enunciado": "Las ventas ya emitidas conservan el precio con el que se vendió cada producto, aunque después se cambie el precio del producto.",
+      "tipo": "derivacion",
+      "terminos_glosario": [
+        "sale_line",
+        "price",
+        "product"
+      ]
+    },
+    {
+      "identificador": "RN-16",
+      "enunciado": "Un producto dado de baja deja de estar disponible para vender.",
+      "tipo": "restriccion",
+      "terminos_glosario": [
+        "product",
+        "sale_line"
+      ]
+    }
+  ],
+  "requisitos_funcionales": [
+    {
+      "identificador": "RF-01",
+      "enunciado": "El sistema debe permitir registrar, consultar, modificar y dar de baja los productos, con su nombre, precio, cantidad en existencia y cantidad mínima de aviso.",
+      "criterios_aceptacion": [
+        "Al registrar un producto con su nombre, precio, existencia y cantidad mínima, el producto aparece en la lista de productos con esos datos.",
+        "Al modificar el precio de un producto, la lista muestra el precio nuevo y las ventas ya emitidas conservan el precio con el que se vendieron.",
+        "Al dar de baja un producto, deja de aparecer como disponible para vender."
+      ],
+      "historias": [
+        "HU-01"
+      ]
+    },
+    {
+      "identificador": "RF-02",
+      "enunciado": "El sistema debe permitir registrar, consultar, modificar y dar de baja los clientes, con su nombre, cédula o RUC, teléfono y dirección.",
+      "criterios_aceptacion": [
+        "Al registrar un cliente con su nombre, cédula o RUC, teléfono y dirección, el cliente aparece en la lista de clientes con esos datos.",
+        "Si se intenta registrar un cliente con una cédula o RUC que ya existe, el registro se rechaza y se informa el motivo."
+      ],
+      "historias": [
+        "HU-02"
+      ]
+    },
+    {
+      "identificador": "RF-03",
+      "enunciado": "El sistema debe permitir registrar una venta indicando los productos y la cantidad de cada uno, y calcular el subtotal, el IVA del 15% y el total.",
+      "criterios_aceptacion": [
+        "Al registrar una venta con productos y cantidades, el sistema muestra el subtotal, el IVA del 15% sobre el subtotal y el total.",
+        "Si la venta no tiene ningún producto, la venta no se registra y se informa el motivo."
+      ],
+      "historias": [
+        "HU-03"
+      ]
+    },
+    {
+      "identificador": "RF-04",
+      "enunciado": "El sistema debe aplicar a la venta un descuento de hasta el 10% sobre el valor de la venta, antes de calcular el IVA.",
+      "criterios_aceptacion": [
+        "Al aplicar un descuento del 10% a una venta, el IVA se calcula sobre el valor de la venta ya descontado y el total refleja ese descuento.",
+        "Si se intenta aplicar un descuento mayor al 10%, la venta se rechaza y se informa que el descuento máximo es del 10%.",
+        "Si la venta no lleva descuento, el subtotal, el IVA y el total se calculan sin descuento."
+      ],
+      "historias": [
+        "HU-04"
+      ]
+    },
+    {
+      "identificador": "RF-05",
+      "enunciado": "El sistema debe impedir vender un producto cuando la cantidad pedida supera la existencia disponible.",
+      "criterios_aceptacion": [
+        "Si se pide una cantidad mayor a la existencia del producto, la venta se rechaza y se informa que no hay existencia suficiente.",
+        "Si la cantidad pedida es igual a la existencia disponible, la venta se registra y el producto queda con existencia cero."
+      ],
+      "historias": [
+        "HU-05"
+      ]
+    },
+    {
+      "identificador": "RF-06",
+      "enunciado": "El sistema debe descontar automáticamente de la existencia la cantidad vendida de cada producto al registrar la venta.",
+      "criterios_aceptacion": [
+        "Al registrar una venta de tres unidades de un producto, su existencia baja en tres unidades.",
+        "Al anular una factura, la cantidad de sus productos vuelve a la existencia."
+      ],
+      "historias": [
+        "HU-06"
+      ]
+    },
+    {
+      "identificador": "RF-07",
+      "enunciado": "El sistema debe avisar cuáles productos están por debajo de su cantidad mínima de aviso.",
+      "criterios_aceptacion": [
+        "Cuando la existencia de un producto queda por debajo de su cantidad mínima, el producto aparece en el aviso de productos por pedir.",
+        "Cuando la existencia de un producto es igual o mayor a su cantidad mínima, el producto no aparece en el aviso de productos por pedir."
+      ],
+      "historias": [
+        "HU-07"
+      ]
+    },
+    {
+      "identificador": "RF-08",
+      "enunciado": "El sistema debe emitir la factura de cada venta con un número único que asigna solo, con el formato del SRI de establecimiento, punto de emisión y secuencial (por ejemplo 001-001-000000123), y con la fecha de emisión, el subtotal sin IVA, el valor del IVA y el total.",
+      "criterios_aceptacion": [
+        "Al registrar una venta, la factura emitida muestra un número con el formato 001-001-000000123 y el secuencial siguiente al de la última factura emitida.",
+        "Dos facturas nunca llevan el mismo número.",
+        "La factura emitida muestra la fecha de emisión, el subtotal sin IVA, el valor del IVA y el total de la venta."
+      ],
+      "historias": [
+        "HU-08"
+      ]
+    },
+    {
+      "identificador": "RF-09",
+      "enunciado": "El sistema debe emitir la factura con los datos del cliente cuando se indiquen, y a nombre de consumidor final cuando no se indiquen.",
+      "criterios_aceptacion": [
+        "Si en la venta se indica el nombre, la cédula o RUC, el teléfono y la dirección del cliente, la factura muestra esos datos.",
+        "Si en la venta no se indican datos del cliente, la factura sale a nombre de consumidor final."
+      ],
+      "historias": [
+        "HU-09"
+      ]
+    },
+    {
+      "identificador": "RF-10",
+      "enunciado": "El sistema debe impedir modificar una factura ya emitida y permitir anularla, conservándola guardada, para que se emita una nueva.",
+      "criterios_aceptacion": [
+        "Al intentar cambiar los datos de una factura ya emitida, el cambio se rechaza y se informa que la factura no se puede modificar.",
+        "Al anular una factura, esta queda guardada y marcada como anulada, y deja de contar en lo vendido del día.",
+        "Al anular una factura, el sistema permite emitir una factura nueva para corregir el error."
+      ],
+      "historias": [
+        "HU-10"
+      ]
+    },
+    {
+      "identificador": "RF-11",
+      "enunciado": "El sistema debe mostrar al final del día el total vendido, la cantidad de facturas emitidas y los productos más vendidos.",
+      "criterios_aceptacion": [
+        "El resumen del día muestra el total vendido y la cantidad de facturas emitidas, sin contar las facturas anuladas.",
+        "El resumen del día muestra los productos más vendidos ordenados de mayor a menor cantidad vendida."
+      ],
+      "historias": [
+        "HU-11"
+      ]
+    },
+    {
+      "identificador": "RF-12",
+      "enunciado": "El sistema debe permitir que solo el dueño anule facturas y cambie precios de productos, y que los cajeros atiendan la caja sin poder hacerlo.",
+      "criterios_aceptacion": [
+        "Si un cajero intenta anular una factura, la anulación se rechaza y se informa que no tiene permiso.",
+        "Si un cajero intenta cambiar el precio de un producto, el cambio se rechaza y se informa que no tiene permiso.",
+        "El dueño puede anular una factura y cambiar el precio de un producto."
+      ],
+      "historias": [
+        "HU-12"
+      ]
+    }
+  ],
+  "requisitos_no_funcionales": [
+    {
+      "identificador": "RNF-01",
+      "categoria": "seguridad",
+      "enunciado": "El sistema debe exigir que cada persona entre con su propio usuario y solo pueda hacer lo que le corresponde: el dueño anula facturas y cambia precios, los cajeros atienden la caja.",
+      "criterio_medible": null
+    },
+    {
+      "identificador": "RNF-02",
+      "categoria": "capacidad_de_interaccion",
+      "enunciado": "El sistema debe ser fácil de usar para los cajeros y el personal de bodega, que no tienen formación técnica, con mensajes claros cuando una venta se rechaza.",
+      "criterio_medible": null
+    },
+    {
+      "identificador": "RNF-03",
+      "categoria": "fiabilidad",
+      "enunciado": "El sistema no debe perder ninguna venta ni factura emitida, ni dejar una venta a medias, aunque se interrumpa la operación.",
+      "criterio_medible": null
+    },
+    {
+      "identificador": "RNF-04",
+      "categoria": "seguridad",
+      "enunciado": "El sistema debe impedir que se altere o borre una factura ya emitida, dejando constancia de quién la anuló.",
+      "criterio_medible": null
+    },
+    {
+      "identificador": "RNF-05",
+      "categoria": "eficiencia_de_desempeno",
+      "enunciado": "El sistema debe responder con rapidez al registrar una venta y calcular el total, con varias cajas atendiendo a la vez.",
+      "criterio_medible": null
+    }
+  ],
+  "fuera_de_alcance": [
+    {
+      "identificador": "FA-01",
+      "cita": "El envío al SRI lo hace el programa de mi contador",
+      "categoria": "integracion_externa",
+      "motivo": "Enviar la factura al SRI y obtener su autorización es una conexión con un servicio externo que este sistema no hace.",
+      "alternativa": "La factura queda completa y guardada en el sistema con todos sus datos; el envío y la autorización en el SRI los hace el programa del contador."
+    }
+  ]
+}

@@ -1,0 +1,31 @@
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: app
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d app"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 5s
+
+  app:
+    build: .
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql+psycopg://postgres:postgres@db:5432/app
+      SECRET_KEY: ${SECRET_KEY:-reina-del-cisne-clave-local-cambiar-en-produccion}
+      TOKEN_MINUTOS: ${TOKEN_MINUTOS:-720}
+      ZONA_HORARIA: ${ZONA_HORARIA:-America/Guayaquil}
+    ports:
+      - "127.0.0.1:${PUERTO_API:-8000}:8000"
+
+volumes:
+  pgdata:

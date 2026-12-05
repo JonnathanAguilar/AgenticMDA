@@ -1,0 +1,35 @@
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: app
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d app"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 5s
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+
+  app:
+    build: .
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql+psycopg://postgres:postgres@db:5432/app
+      SECRET_KEY: ${SECRET_KEY:-ferreteria-clave-secreta-cambiar-en-produccion}
+      TOKEN_MINUTOS: ${TOKEN_MINUTOS:-720}
+      TZ_OFFSET_HORAS: "${TZ_OFFSET_HORAS:--5}"
+      EMPRESA_NOMBRE: ${EMPRESA_NOMBRE:-Ferretería}
+      EMPRESA_RUC: ${EMPRESA_RUC:-9999999999999}
+      EMPRESA_DIRECCION: ${EMPRESA_DIRECCION:-Dirección del local}
+      EMPRESA_OBLIGADO_CONTABILIDAD: ${EMPRESA_OBLIGADO_CONTABILIDAD:-NO}
+    ports:
+      - "127.0.0.1:${PUERTO_API:-8000}:8000"
+
+volumes:
+  pgdata:

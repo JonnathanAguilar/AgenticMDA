@@ -1,0 +1,58 @@
+{
+ "estilo_recomendado": "hexagonal",
+ "justificacion": "Recomiendo la arquitectura hexagonal porque, aunque el sistema cubre las tareas habituales de una ferretería, sus reglas no son solo altas y consultas: las ventas aplican descuentos e impuestos, controlan existencias; las compras y los préstamos modifican el inventario; y el cierre mensual calcula la utilidad excluyendo las compras de mercadería. Con 14 entidades, 38 operaciones y 15 reglas, aislar esos procesos facilitaría probarlos sin depender de la base de datos. No se han indicado otros canales de entrada ni cambios previstos de persistencia, así que la ventaja principal sería proteger y probar las reglas, no preparar una expansión ya confirmada. Elegir por capas reduciría archivos e indirecciones y sería más directo de construir, pero dejaría las reglas más cerca del acceso a datos y haría menos sencillo probarlas por separado.",
+ "factores": [
+  {
+   "referencia": "RN-06",
+   "observacion": "La validación de que una venta no supere las existencias, incluso cuando se considera mercadería prestada, es una regla central que conviene probar separada del acceso a datos.",
+   "favorece": "hexagonal"
+  },
+  {
+   "referencia": "RN-10",
+   "observacion": "Registrar préstamos y reponerlos en una sola entrega modifica el inventario en sentidos distintos; aislar este caso de uso ayuda a verificar que se descuente la cantidad total correcta.",
+   "favorece": "hexagonal"
+  },
+  {
+   "referencia": "RN-13",
+   "observacion": "El cálculo de utilidad excluye las compras de mercadería de los gastos; probar esta regla de negocio de forma aislada reduce el riesgo de un cierre mensual incorrecto.",
+   "favorece": "hexagonal"
+  },
+  {
+   "referencia": "RNF-03",
+   "observacion": "Hasta cuatro personas pueden operar al mismo tiempo. La arquitectura hexagonal facilita probar los casos de uso que actualizan existencias, aunque la protección efectiva ante cambios simultáneos también requiere transacciones en la persistencia.",
+   "favorece": "hexagonal"
+  },
+  {
+   "referencia": "RNF-01",
+   "observacion": "El sistema debe ser sencillo para la familia. Una estructura por capas implica menos archivos e indirecciones y permite concentrar el esfuerzo de implementación en una interacción clara; por sí sola, ninguna de las dos arquitecturas garantiza la facilidad de uso.",
+   "favorece": "por_capas"
+  }
+ ],
+ "evaluaciones": [
+  {
+   "estilo": "por_capas",
+   "adecuacion": "media",
+   "ventajas": [
+    "Las operaciones de catálogo descritas en HU-01 a HU-03 se implementarían de forma directa, con poca estructura adicional.",
+    "Evita añadir puertos y adaptadores para un sistema que no declara otros canales de entrada ni cambios de persistencia."
+   ],
+   "desventajas": [
+    "Las reglas de venta, inventario y préstamos pueden quedar mezcladas con el acceso a datos, haciendo menos directas las pruebas aisladas de RN-06 y RN-10.",
+    "El cálculo mensual de RN-13 podría depender más de cómo se consultan y almacenan compras, ingresos y gastos."
+   ]
+  },
+  {
+   "estilo": "hexagonal",
+   "adecuacion": "alta",
+   "ventajas": [
+    "Permite probar por separado el descuento de ventas de RN-04, el control de existencias de RN-06 y el cálculo mensual de RN-13.",
+    "Los casos de uso de compras, préstamos y reposiciones pueden aplicar sus cambios de inventario sin depender directamente de la base de datos."
+   ],
+   "desventajas": [
+    "Añade interfaces, adaptadores y archivos a un sistema para el que solo se describe un canal de entrada.",
+    "Para las operaciones CRUD de productos, clientes y proveedores, esa separación aporta poco y puede hacer más lenta la implementación inicial."
+   ]
+  }
+ ],
+ "estilo_elegido": "hexagonal"
+}

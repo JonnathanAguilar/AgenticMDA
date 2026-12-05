@@ -1,0 +1,650 @@
+{
+  "resumen": "Sistema de agendamiento de citas para consultorio odontológico que gestiona la reserva de espacios en unidades dentales con doctoras específicas, asignando tratamientos con duraciones predefinidas. Controla la disponibilidad de doctoras y unidades, gestiona estados de citas, registra inasistencias para identificar pacientes morosos, y proporciona reportes semanales de desempeño clínico. Garantiza que no haya conflictos de disponibilidad y que solo las doctoras accedan a información médica sensible de pacientes.",
+  "entidades": [
+    {
+      "identificador": "patient",
+      "descripcion": "Persona que recibe atención odontológica en el consultorio, identificada por cédula con información de contacto, antecedentes médicos y registro de inasistencias.",
+      "atributos": [
+        {
+          "nombre": "patient_id",
+          "tipo_logico": "texto",
+          "obligatorio": true,
+          "descripcion": "Identificador único del paciente, basado en su número de cédula",
+          "valores_admitidos": []
+        },
+        {
+          "nombre": "full_name",
+          "tipo_logico": "texto",
+          "obligatorio": true,
+          "descripcion": "Nombre completo del paciente",
+          "valores_admitidos": []
+        },
+        {
+          "nombre": "cedula",
+          "tipo_logico": "texto",
+          "obligatorio": true,
+          "descripcion": "Número de cédula de identidad del paciente",
+          "valores_admitidos": []
+        },
+        {
+          "nombre": "phone",
+          "tipo_logico": "texto",
+          "obligatorio": true,
+          "descripcion": "Número de teléfono de contacto del paciente",
+          "valores_admitidos": []
+        },
+        {
+          "nombre": "birth_date",
+          "tipo_logico": "fecha",
+          "obligatorio": true,
+          "descripcion": "Fecha de nacimiento del paciente",
+          "valores_admitidos": []
+        },
+        {
+          "nombre": "allergies",
+          "tipo_logico": "texto",
+          "obligatorio": false,
+          "descripcion": "Descripción de alergias del paciente, información sensible solo visible para doctoras",
+          "valores_admitidos": []
+        },
+        {
+          "nombre": "medical_conditions",
+          "tipo_logico": "texto",
+          "obligatorio": false,
+          "descripcion": "Descripción de condiciones médicas del paciente, información sensible solo visible para doctoras",
+          "valores_admitidos": []
+        },
+        {
+          "nombre": "no_show_count",
+          "tipo_logico": "entero",
+          "obligatorio": true,
+          "descripcion": "Número acumulado de inasistencias del paciente",
+          "valores_admitidos": []
+        }
+      ],
+      "identificador_natural": [
+        "cedula"
+      ]
+    },
+    {
+      "identificador": "dentist",
+      "descripcion": "Profesional odontológica que atiende pacientes en el consultorio. Puede ser la propietaria o una colega, con capacidad de autorizar cambios de emergencia y acceder a información médica sensible.",
+      "atributos": [
+        {
+          "nombre": "dentist_id",
+          "tipo_logico": "texto",
+          "obligatorio": true,
+          "descripcion": "Identificador único de la doctora",
+          "valores_admitidos": []
+        },
+        {
+          "nombre": "full_name",
+          "tipo_logico": "texto",
+          "obligatorio": true,
+          "descripcion": "Nombre completo de la doctora",
+          "valores_admitidos": []
+        },
+        {
+          "nombre": "professional_license",
+          "tipo_logico": "texto",
+          "obligatorio": true,
+          "descripcion": "Número de cédula profesional de la doctora",
+          "valores_admitidos": []
+        }
+      ],
+      "identificador_natural": [
+        "professional_license"
+      ]
+    },
+    {
+      "identificador": "treatment",
+      "descripcion": "Procedimiento odontológico que se realiza al paciente, con una duración específica predefinida en minutos.",
+      "atributos": [
+        {
+          "nombre": "treatment_id",
+          "tipo_logico": "texto",
+          "obligatorio": true,
+          "descripcion": "Identificador único del tratamiento",
+          "valores_admitidos": []
+        },
+        {
+          "nombre": "name",
+          "tipo_logico": "texto",
+          "obligatorio": true,
+          "descripcion": "Nombre del tratamiento odontológico",
+          "valores_admitidos": []
+        },
+        {
+          "nombre": "duration_minutes",
+          "tipo_logico": "entero",
+          "obligatorio": true,
+          "descripcion": "Duración del tratamiento en minutos",
+          "valores_admitidos": []
+        }
+      ],
+      "identificador_natural": [
+        "name"
+      ]
+    },
+    {
+      "identificador": "dental_unit",
+      "descripcion": "Espacio físico equipado en el consultorio donde se atienden pacientes. El consultorio dispone de dos unidades.",
+      "atributos": [
+        {
+          "nombre": "dental_unit_id",
+          "tipo_logico": "texto",
+          "obligatorio": true,
+          "descripcion": "Identificador único de la unidad dental",
+          "valores_admitidos": []
+        },
+        {
+          "nombre": "unit_number",
+          "tipo_logico": "entero",
+          "obligatorio": true,
+          "descripcion": "Número de la unidad dental en el consultorio",
+          "valores_admitidos": []
+        }
+      ],
+      "identificador_natural": [
+        "unit_number"
+      ]
+    },
+    {
+      "identificador": "appointment",
+      "descripcion": "Reserva de tiempo en una unidad dental con una doctora específica para atender a un paciente con un tratamiento determinado, con control de estado y autorización de cambios de emergencia.",
+      "atributos": [
+        {
+          "nombre": "appointment_id",
+          "tipo_logico": "texto",
+          "obligatorio": true,
+          "descripcion": "Identificador único de la cita",
+          "valores_admitidos": []
+        },
+        {
+          "nombre": "scheduled_datetime",
+          "tipo_logico": "fecha_hora",
+          "obligatorio": true,
+          "descripcion": "Fecha y hora en que está agendada la cita",
+          "valores_admitidos": []
+        },
+        {
+          "nombre": "duration_minutes",
+          "tipo_logico": "entero",
+          "obligatorio": true,
+          "descripcion": "Duración de la cita en minutos, determinada por el tratamiento",
+          "valores_admitidos": []
+        },
+        {
+          "nombre": "status",
+          "tipo_logico": "enumeracion",
+          "obligatorio": true,
+          "descripcion": "Estado actual de la cita en su ciclo de vida",
+          "valores_admitidos": [
+            "agendada",
+            "confirmada",
+            "atendida",
+            "no_asistio"
+          ]
+        },
+        {
+          "nombre": "emergency_authorized",
+          "tipo_logico": "booleano",
+          "obligatorio": true,
+          "descripcion": "Indica si un cambio o cancelación fue autorizado por la doctora como emergencia",
+          "valores_admitidos": []
+        }
+      ],
+      "identificador_natural": []
+    },
+    {
+      "identificador": "weekly_report",
+      "descripcion": "Resumen estadístico de citas atendidas, no asistidas y tratamientos realizados durante una semana, filtrable por doctora.",
+      "atributos": [
+        {
+          "nombre": "report_id",
+          "tipo_logico": "texto",
+          "obligatorio": true,
+          "descripcion": "Identificador único del reporte semanal",
+          "valores_admitidos": []
+        },
+        {
+          "nombre": "week_start_date",
+          "tipo_logico": "fecha",
+          "obligatorio": true,
+          "descripcion": "Fecha de inicio de la semana del reporte",
+          "valores_admitidos": []
+        },
+        {
+          "nombre": "week_end_date",
+          "tipo_logico": "fecha",
+          "obligatorio": true,
+          "descripcion": "Fecha de fin de la semana del reporte",
+          "valores_admitidos": []
+        },
+        {
+          "nombre": "total_attended",
+          "tipo_logico": "entero",
+          "obligatorio": true,
+          "descripcion": "Total de citas atendidas durante la semana",
+          "valores_admitidos": []
+        },
+        {
+          "nombre": "total_no_show",
+          "tipo_logico": "entero",
+          "obligatorio": true,
+          "descripcion": "Total de citas donde el paciente no asistió durante la semana",
+          "valores_admitidos": []
+        },
+        {
+          "nombre": "treatment_breakdown",
+          "tipo_logico": "texto",
+          "obligatorio": true,
+          "descripcion": "Desglose de tratamientos realizados y su frecuencia durante la semana",
+          "valores_admitidos": []
+        }
+      ],
+      "identificador_natural": []
+    }
+  ],
+  "relaciones": [
+    {
+      "identificador": "REL-01",
+      "origen": "appointment",
+      "destino": "patient",
+      "cardinalidad": "muchos_a_uno",
+      "obligatoria": true,
+      "descripcion": "Una cita está asociada a un paciente específico que recibe la atención"
+    },
+    {
+      "identificador": "REL-02",
+      "origen": "appointment",
+      "destino": "dentist",
+      "cardinalidad": "muchos_a_uno",
+      "obligatoria": true,
+      "descripcion": "Una cita es atendida por una doctora específica"
+    },
+    {
+      "identificador": "REL-03",
+      "origen": "appointment",
+      "destino": "treatment",
+      "cardinalidad": "muchos_a_uno",
+      "obligatoria": true,
+      "descripcion": "Una cita corresponde a un tratamiento específico que determina su duración"
+    },
+    {
+      "identificador": "REL-04",
+      "origen": "appointment",
+      "destino": "dental_unit",
+      "cardinalidad": "muchos_a_uno",
+      "obligatoria": true,
+      "descripcion": "Una cita se realiza en una unidad dental específica"
+    },
+    {
+      "identificador": "REL-05",
+      "origen": "weekly_report",
+      "destino": "dentist",
+      "cardinalidad": "muchos_a_uno",
+      "obligatoria": true,
+      "descripcion": "Un reporte semanal corresponde a una doctora específica y resume su desempeño"
+    }
+  ],
+  "operaciones": [
+    {
+      "identificador": "OP-01",
+      "nombre": "view_available_slots",
+      "origen_cim": "HU-01",
+      "entidad_propietaria": "dentist",
+      "descripcion": "Consultar los horarios disponibles de una doctora y unidades dentales dentro del horario de atención, reflejando las citas ya agendadas y sus duraciones",
+      "entradas": [
+        {
+          "nombre": "dentist_id",
+          "tipo_logico": "texto",
+          "tipo_elemento": null,
+          "obligatorio": false,
+          "descripcion": "Identificador de la doctora para filtrar disponibilidad; si no se proporciona, se muestran todas las doctoras"
+        },
+        {
+          "nombre": "date",
+          "tipo_logico": "fecha",
+          "tipo_elemento": null,
+          "obligatorio": true,
+          "descripcion": "Fecha para la cual se desea consultar los horarios disponibles"
+        }
+      ],
+      "salida": "Lista de franjas horarias disponibles con información de doctora, unidad dental, hora de inicio y duración máxima disponible",
+      "salida_es_coleccion": true,
+      "precondiciones": [
+        "La fecha solicitada debe ser un día dentro del horario de atención del consultorio",
+        "El usuario debe tener permisos de asistente para acceder a esta información"
+      ],
+      "postcondiciones": [
+        "Se devuelven todas las franjas disponibles que no solapan con citas existentes",
+        "Las franjas respetan los horarios de atención: lunes a viernes 8:00-13:00 y 14:00-18:00, sábados 8:00-13:00",
+        "Cada franja disponible indica la duración máxima que puede ocuparse"
+      ]
+    },
+    {
+      "identificador": "OP-02",
+      "nombre": "create_appointment",
+      "origen_cim": "HU-02",
+      "entidad_propietaria": "appointment",
+      "descripcion": "Agendar una cita nueva seleccionando el paciente, la doctora, el tipo de tratamiento y la hora, creando automáticamente el registro con duración según el tratamiento",
+      "entradas": [
+        {
+          "nombre": "patient_id",
+          "tipo_logico": "texto",
+          "tipo_elemento": null,
+          "obligatorio": false,
+          "descripcion": "Identificador del paciente existente; si no se proporciona, se crea uno nuevo"
+        },
+        {
+          "nombre": "patient_data",
+          "tipo_logico": "referencia",
+          "tipo_elemento": null,
+          "obligatorio": false,
+          "descripcion": "Datos del nuevo paciente si no existe: nombre, cédula, teléfono, fecha de nacimiento, alergias y condiciones médicas"
+        },
+        {
+          "nombre": "dentist_id",
+          "tipo_logico": "texto",
+          "tipo_elemento": null,
+          "obligatorio": true,
+          "descripcion": "Identificador de la doctora que atenderá la cita"
+        },
+        {
+          "nombre": "treatment_id",
+          "tipo_logico": "texto",
+          "tipo_elemento": null,
+          "obligatorio": true,
+          "descripcion": "Identificador del tratamiento a realizar"
+        },
+        {
+          "nombre": "scheduled_datetime",
+          "tipo_logico": "fecha_hora",
+          "tipo_elemento": null,
+          "obligatorio": true,
+          "descripcion": "Fecha y hora en que se desea agendar la cita"
+        },
+        {
+          "nombre": "dental_unit_id",
+          "tipo_logico": "texto",
+          "tipo_elemento": null,
+          "obligatorio": true,
+          "descripcion": "Identificador de la unidad dental donde se realizará la cita"
+        }
+      ],
+      "salida": "Cita creada con identificador único, estado 'agendada', duración automática según tratamiento, y confirmación de reserva",
+      "salida_es_coleccion": false,
+      "precondiciones": [
+        "El paciente debe existir o se deben proporcionar datos válidos para crear uno nuevo",
+        "La doctora debe existir en el sistema",
+        "El tratamiento debe existir en el sistema",
+        "La unidad dental debe existir en el sistema",
+        "La fecha y hora deben estar dentro del horario de atención del consultorio",
+        "No debe haber conflicto de disponibilidad: la doctora no debe tener otra cita en ese horario",
+        "No debe haber conflicto de disponibilidad: la unidad dental no debe tener otra cita en ese horario",
+        "Si el paciente tiene tres o más inasistencias, debe haber comprobante de pago por adelantado"
+      ],
+      "postcondiciones": [
+        "La cita se crea en estado 'agendada'",
+        "La duración se asigna automáticamente según el tratamiento",
+        "El espacio en la doctora y unidad dental queda reservado para el horario de la cita",
+        "Se registra la relación entre cita, paciente, doctora, tratamiento y unidad dental"
+      ]
+    },
+    {
+      "identificador": "OP-03",
+      "nombre": "reschedule_appointment",
+      "origen_cim": "HU-03",
+      "entidad_propietaria": "appointment",
+      "descripcion": "Cambiar una cita de hora cuando el paciente lo solicita, validando que haya al menos veinticuatro horas de anticipación o autorización de emergencia de la doctora",
+      "entradas": [
+        {
+          "nombre": "appointment_id",
+          "tipo_logico": "texto",
+          "tipo_elemento": null,
+          "obligatorio": true,
+          "descripcion": "Identificador de la cita a cambiar"
+        },
+        {
+          "nombre": "new_scheduled_datetime",
+          "tipo_logico": "fecha_hora",
+          "tipo_elemento": null,
+          "obligatorio": true,
+          "descripcion": "Nueva fecha y hora para la cita"
+        },
+        {
+          "nombre": "new_dental_unit_id",
+          "tipo_logico": "texto",
+          "tipo_elemento": null,
+          "obligatorio": true,
+          "descripcion": "Identificador de la unidad dental para la nueva cita"
+        },
+        {
+          "nombre": "emergency_authorization",
+          "tipo_logico": "booleano",
+          "tipo_elemento": null,
+          "obligatorio": false,
+          "descripcion": "Indica si la doctora ha autorizado el cambio como emergencia cuando hay menos de veinticuatro horas"
+        }
+      ],
+      "salida": "Cita actualizada con nueva fecha, hora y unidad dental, con el espacio anterior liberado",
+      "salida_es_coleccion": false,
+      "precondiciones": [
+        "La cita debe existir y estar en estado 'agendada' o 'confirmada'",
+        "La nueva fecha y hora deben estar dentro del horario de atención",
+        "Si hay menos de veinticuatro horas hasta la cita original, debe haber autorización de emergencia de la doctora asignada",
+        "No debe haber conflicto de disponibilidad en la nueva fecha y hora para la doctora",
+        "No debe haber conflicto de disponibilidad en la nueva fecha y hora para la unidad dental"
+      ],
+      "postcondiciones": [
+        "La cita se actualiza con la nueva fecha, hora y unidad dental",
+        "El espacio anterior en la doctora y unidad dental se libera",
+        "El nuevo espacio se reserva para la doctora y unidad dental",
+        "Si fue autorizado como emergencia, se registra el flag 'emergency_authorized' como verdadero",
+        "El estado de la cita se mantiene en 'agendada' o 'confirmada'"
+      ]
+    },
+    {
+      "identificador": "OP-04",
+      "nombre": "cancel_appointment",
+      "origen_cim": "HU-03",
+      "entidad_propietaria": "appointment",
+      "descripcion": "Cancelar una cita cuando el paciente lo solicita, validando que haya al menos veinticuatro horas de anticipación o autorización de emergencia de la doctora",
+      "entradas": [
+        {
+          "nombre": "appointment_id",
+          "tipo_logico": "texto",
+          "tipo_elemento": null,
+          "obligatorio": true,
+          "descripcion": "Identificador de la cita a cancelar"
+        },
+        {
+          "nombre": "emergency_authorization",
+          "tipo_logico": "booleano",
+          "tipo_elemento": null,
+          "obligatorio": false,
+          "descripcion": "Indica si la doctora ha autorizado la cancelación como emergencia cuando hay menos de veinticuatro horas"
+        }
+      ],
+      "salida": "Confirmación de cancelación de cita y liberación del espacio",
+      "salida_es_coleccion": false,
+      "precondiciones": [
+        "La cita debe existir y estar en estado 'agendada' o 'confirmada'",
+        "Si hay menos de veinticuatro horas hasta la cita, debe haber autorización de emergencia de la doctora asignada"
+      ],
+      "postcondiciones": [
+        "La cita se elimina o marca como cancelada",
+        "El espacio en la doctora y unidad dental se libera",
+        "La cita ya no aparece en los horarios disponibles"
+      ]
+    },
+    {
+      "identificador": "OP-05",
+      "nombre": "confirm_appointment",
+      "origen_cim": "HU-04",
+      "entidad_propietaria": "appointment",
+      "descripcion": "Confirmar con el paciente un día antes de la cita que asistirá, marcando la cita como confirmada después de contactarlo",
+      "entradas": [
+        {
+          "nombre": "appointment_id",
+          "tipo_logico": "texto",
+          "tipo_elemento": null,
+          "obligatorio": true,
+          "descripcion": "Identificador de la cita a confirmar"
+        },
+        {
+          "nombre": "patient_confirmed",
+          "tipo_logico": "booleano",
+          "tipo_elemento": null,
+          "obligatorio": true,
+          "descripcion": "Indica si el paciente confirmó su asistencia"
+        }
+      ],
+      "salida": "Cita actualizada con estado 'confirmada' si el paciente confirmó, o se mantiene en 'agendada' si no confirmó",
+      "salida_es_coleccion": false,
+      "precondiciones": [
+        "La cita debe existir y estar en estado 'agendada'",
+        "La cita debe ser dentro de las próximas veinticuatro horas"
+      ],
+      "postcondiciones": [
+        "Si el paciente confirmó, el estado de la cita cambia a 'confirmada'",
+        "Si el paciente no confirmó, la cita se mantiene en estado 'agendada'",
+        "Se registra el resultado del contacto con el paciente"
+      ]
+    },
+    {
+      "identificador": "OP-06",
+      "nombre": "record_appointment_outcome",
+      "origen_cim": "HU-05",
+      "entidad_propietaria": "appointment",
+      "descripcion": "Registrar si un paciente asistió o no a la cita después de que se atienda, actualizando el estado y el contador de inasistencias",
+      "entradas": [
+        {
+          "nombre": "appointment_id",
+          "tipo_logico": "texto",
+          "tipo_elemento": null,
+          "obligatorio": true,
+          "descripcion": "Identificador de la cita"
+        },
+        {
+          "nombre": "attended",
+          "tipo_logico": "booleano",
+          "tipo_elemento": null,
+          "obligatorio": true,
+          "descripcion": "Indica si el paciente asistió a la cita"
+        }
+      ],
+      "salida": "Cita actualizada con estado 'atendida' o 'no_asistio', y contador de inasistencias del paciente actualizado si aplica",
+      "salida_es_coleccion": false,
+      "precondiciones": [
+        "La cita debe existir y estar en estado 'agendada' o 'confirmada'",
+        "La fecha y hora de la cita debe ser en el pasado o ser el día actual"
+      ],
+      "postcondiciones": [
+        "Si el paciente asistió, el estado cambia a 'atendida'",
+        "Si el paciente no asistió, el estado cambia a 'no_asistio' y se incrementa el contador de inasistencias del paciente",
+        "El registro de inasistencia queda disponible para futuras restricciones de agendamiento"
+      ]
+    },
+    {
+      "identificador": "OP-07",
+      "nombre": "view_patient_medical_info",
+      "origen_cim": "HU-06",
+      "entidad_propietaria": "patient",
+      "descripcion": "Consultar información médica sensible del paciente, como alergias y condiciones de salud, con acceso restringido solo a doctoras",
+      "entradas": [
+        {
+          "nombre": "patient_id",
+          "tipo_logico": "texto",
+          "tipo_elemento": null,
+          "obligatorio": true,
+          "descripcion": "Identificador del paciente cuya información médica se desea consultar"
+        }
+      ],
+      "salida": "Información médica sensible del paciente incluyendo alergias y condiciones de salud",
+      "salida_es_coleccion": false,
+      "precondiciones": [
+        "El paciente debe existir en el sistema",
+        "El usuario debe ser una doctora autenticada",
+        "La doctora debe tener una cita agendada con el paciente o tener permisos administrativos"
+      ],
+      "postcondiciones": [
+        "Se devuelven los campos 'allergies' y 'medical_conditions' del paciente",
+        "Se registra el acceso a información sensible para auditoría"
+      ]
+    },
+    {
+      "identificador": "OP-08",
+      "nombre": "authorize_emergency_change",
+      "origen_cim": "HU-07",
+      "entidad_propietaria": "appointment",
+      "descripcion": "Autorizar un cambio o cancelación de cita con menos de veinticuatro horas como emergencia, permitiendo flexibilidad en situaciones urgentes",
+      "entradas": [
+        {
+          "nombre": "appointment_id",
+          "tipo_logico": "texto",
+          "tipo_elemento": null,
+          "obligatorio": true,
+          "descripcion": "Identificador de la cita cuyo cambio o cancelación se autoriza"
+        },
+        {
+          "nombre": "change_type",
+          "tipo_logico": "enumeracion",
+          "tipo_elemento": null,
+          "obligatorio": true,
+          "descripcion": "Tipo de cambio autorizado: reschedule o cancel"
+        }
+      ],
+      "salida": "Autorización registrada en la cita, permitiendo que se proceda con el cambio o cancelación",
+      "salida_es_coleccion": false,
+      "precondiciones": [
+        "La cita debe existir y estar en estado 'agendada' o 'confirmada'",
+        "Debe haber menos de veinticuatro horas hasta la cita",
+        "El usuario debe ser la doctora asignada a la cita",
+        "La cita debe ser del mismo día o del siguiente"
+      ],
+      "postcondiciones": [
+        "Se registra la autorización de emergencia en la cita",
+        "El flag 'emergency_authorized' se establece como verdadero",
+        "Se permite proceder con el cambio o cancelación sin restricción de tiempo"
+      ]
+    },
+    {
+      "identificador": "OP-09",
+      "nombre": "generate_weekly_report",
+      "origen_cim": "HU-08",
+      "entidad_propietaria": "weekly_report",
+      "descripcion": "Generar un reporte semanal con el número de citas atendidas, no asistidas y desglose de tratamientos realizados, filtrable por semana y doctora",
+      "entradas": [
+        {
+          "nombre": "week_start_date",
+          "tipo_logico": "fecha",
+          "tipo_elemento": null,
+          "obligatorio": true,
+          "descripcion": "Fecha de inicio de la semana para la cual se genera el reporte"
+        },
+        {
+          "nombre": "dentist_id",
+          "tipo_logico": "texto",
+          "tipo_elemento": null,
+          "obligatorio": false,
+          "descripcion": "Identificador de la doctora para filtrar el reporte; si no se proporciona, se incluyen todas las doctoras"
+        }
+      ],
+      "salida": "Reporte semanal con total de citas atendidas, total de no asistencias, desglose de tratamientos realizados y su frecuencia",
+      "salida_es_coleccion": false,
+      "precondiciones": [
+        "La fecha de inicio debe ser un lunes",
+        "El usuario debe ser una doctora autenticada",
+        "Si se filtra por doctora, debe ser la doctora autenticada o tener permisos administrativos"
+      ],
+      "postcondiciones": [
+        "Se crea un registro de reporte semanal con los datos calculados",
+        "El reporte incluye todas las citas en estado 'atendida' o 'no_asistio' durante la semana",
+        "El desglose de tratamientos muestra cada tipo de tratamiento y cuántas veces se realizó",
+        "El reporte es persistente y puede ser consultado posteriormente"
+      ]
+    }
+  ]
+}

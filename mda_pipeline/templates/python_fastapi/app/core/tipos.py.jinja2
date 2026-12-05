@@ -1,0 +1,26 @@
+"""Tipos de dato del dominio que Python no trae (generado por Agentic MDA)."""
+
+import re
+from datetime import date
+from typing import Annotated, Any
+
+from pydantic import BeforeValidator, PlainSerializer
+
+
+def _primer_dia_del_mes(valor: Any) -> date:
+    """'2026-10' (o una fecha de ese mes) -> el 1 de octubre de 2026."""
+    if isinstance(valor, date):
+        return valor.replace(day=1)
+    coincide = re.fullmatch(r"(\d{4})-(0[1-9]|1[0-2])(-\d{2})?", str(valor).strip())
+    if coincide is None:
+        raise ValueError("debe ser un mes AAAA-MM, p. ej. 2026-10")
+    return date(int(coincide.group(1)), int(coincide.group(2)), 1)
+
+
+# Un mes calendario: se recibe y se devuelve como AAAA-MM, y en el codigo es la fecha
+# del primer dia del mes (tiene .year y .month, como cualquier fecha).
+Mes = Annotated[
+    date,
+    BeforeValidator(_primer_dia_del_mes),
+    PlainSerializer(lambda mes: mes.strftime("%Y-%m"), return_type=str),
+]

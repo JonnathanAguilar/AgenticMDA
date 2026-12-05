@@ -1,0 +1,81 @@
+"""Rutas de la entidad '{{ entidad }}'.
+
+Generado automaticamente desde el PSM. Cada ruta delega en la funcion de servicio de
+su operacion de dominio y no contiene logica de negocio. No editar a mano.
+"""
+
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, Query
+{% if acceso %}
+
+from app.core.seguridad import instancia_de_la_sesion, requiere
+{% endif %}
+from sqlalchemy.orm import Session
+
+from app.core.database import get_session
+from app.schemas.{{ entidad }} import (
+{% for contrato in contratos %}
+    {{ contrato.clase_entrada }},
+    {{ contrato.clase_salida }},
+{% endfor %}
+)
+{% for contrato in contratos %}
+from app.services.{{ contrato.operacion.nombre }} import {{ contrato.operacion.nombre }}
+{% endfor %}
+
+# Sin prefijo: la ruta es literalmente la del PSM.
+router = APIRouter(tags=["{{ entidad }}"])
+
+{% for contrato in contratos %}
+{% set de_la_sesion = (acceso.de_la_sesion.get(contrato.operacion.identificador) if acceso else none) or {} %}
+
+@router.{{ contrato.ruta.metodo | lower }}(
+    "{{ contrato.ruta.ruta }}",
+    response_model={% if contrato.operacion.get('salida_es_coleccion') %}list[{{ contrato.clase_salida }}]{% else %}{{ contrato.clase_salida }}{% endif %},
+    status_code={{ contrato.ruta.codigo_exito }},
+{% if acceso and not de_la_sesion %}
+    # Quien puede ejecutarla sale del actor de su historia en el CIM (C5).
+    dependencies=[Depends(requiere("{{ contrato.operacion.identificador }}"))],
+{% endif %}
+    summary={{ contrato.ruta.descripcion | tojson }},
+)
+def {{ contrato.operacion.nombre }}_endpoint(
+{% for parametro in contrato.parametros_ruta %}
+    {{ parametro.nombre }}: {{ parametro.anotacion }},
+{% endfor %}
+{% if contrato.entradas and contrato.por_query %}
+    # Consulta: las entradas viajan en la URL, porque un navegador no envia cuerpo en GET.
+    datos: Annotated[{{ contrato.clase_entrada }}, Query()],
+{% elif contrato.entradas %}
+    datos: {{ contrato.clase_entrada }},
+{% endif %}
+    session: Session = Depends(get_session),
+{% if de_la_sesion %}
+    # P4 (M6g): el rol que es dueno de su registro actua sobre el suyo; la sesion pone la referencia.
+    usuario: dict = Depends(requiere("{{ contrato.operacion.identificador }}")),
+{% endif %}) -> {% if contrato.operacion.get('salida_es_coleccion') %}list[{{ contrato.clase_salida }}]{% else %}{{ contrato.clase_salida }}{% endif %}:
+    """{{ contrato.operacion.identificador }} <- {{ contrato.operacion.origen_cim }}. {{ contrato.ruta.descripcion | texto_docstring }}"""
+    resultado = {{ contrato.operacion.nombre }}(
+        session=session,
+{% for entrada in contrato.operacion.entradas %}
+{% if entrada.nombre in contrato.en_ruta %}
+        {{ entrada.nombre }}={{ entrada.nombre }},
+{% elif entrada.nombre in contrato.listas_de_entidad %}
+        {{ entrada.nombre }}=[elemento.model_dump() for elemento in datos.{{ entrada.nombre }}] if datos.{{ entrada.nombre }} is not None else None,
+{% elif entrada.nombre in de_la_sesion %}
+        {{ entrada.nombre }}=instancia_de_la_sesion(usuario, "{{ de_la_sesion[entrada.nombre] }}", {% if entrada.nombre in contrato.ruta.esquema_entrada %}datos.{{ entrada.nombre }}{% else %}None{% endif %}),
+{% elif entrada.nombre in contrato.ruta.esquema_entrada %}
+        {{ entrada.nombre }}=datos.{{ entrada.nombre }},
+{% else %}
+        {{ entrada.nombre }}=None,
+{% endif %}
+{% endfor %}
+    )
+{% if contrato.operacion.get('salida_es_coleccion') %}
+    return [{{ contrato.clase_salida }}(**elemento) for elemento in resultado]
+{% else %}
+    return {{ contrato.clase_salida }}(**resultado)
+{% endif %}
+
+{% endfor %}

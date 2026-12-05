@@ -1,0 +1,117 @@
+classDiagram
+  direction LR
+  class user {
+    <<entity>>
+    +full_name: texto [1]
+    +username: texto [1]
+    +role: enumeracion [1]
+    +status: enumeracion [1] = activo
+    +create_user(full_name: texto, username: texto, role: enumeracion) user
+    +list_users() lista~user~
+    +update_user(user_id: referencia, full_name: texto, username: texto, role: enumeracion) user
+    +deactivate_user(user_id: referencia) user
+  }
+  class product {
+    <<entity>>
+    +name: texto [1]
+    +presentation: texto [1]
+    +sale_price: decimal [1]
+    +status: enumeracion [1] = activo
+    +create_product(name: texto, presentation: texto, sale_price: decimal) product
+    +list_products() lista~product~
+    +update_product(product_id: referencia, name: texto, presentation: texto, sale_price: decimal) product
+    +deactivate_product(product_id: referencia) product
+    +get_inventory_report() lista~resultado~
+    +get_inventory_summary() resultado
+  }
+  class batch {
+    <<entity>>
+    +batch_number: texto [1]
+    +expiry_date: fecha [1]
+    +purchase_cost: decimal [1]
+    +stock_quantity: entero [1] = 0
+    +get_product_stock_by_batch(product_id: referencia) lista~resultado~
+    +register_batch(batch_number: texto, expiry_date: fecha, purchase_cost: decimal, product_id: referencia) batch
+    +get_batch(batch_id: referencia) batch
+    +update_batch(batch_id: referencia, batch_number: texto, expiry_date: fecha, purchase_cost: decimal, product_id: referencia) batch
+    +delete_batch(batch_id: referencia) batch
+  }
+  class supplier {
+    <<entity>>
+    +name: texto [1]
+    +tax_id: texto [1]
+    +status: enumeracion [1] = activo
+    +create_supplier(name: texto, tax_id: texto) supplier
+    +list_suppliers() lista~supplier~
+    +update_supplier(supplier_id: referencia, name: texto, tax_id: texto) supplier
+    +deactivate_supplier(supplier_id: referencia) supplier
+    +get_supplier(supplier_id: referencia) supplier
+  }
+  class customer {
+    <<entity>>
+    +name: texto [1]
+    +tax_id: texto [1]
+    +phone: texto [0..1]
+    +address: texto [0..1]
+    +status: enumeracion [1] = activo
+    +create_customer(name: texto, tax_id: texto, phone: texto, address: texto) customer
+    +list_customers() lista~customer~
+    +update_customer(customer_id: referencia, name: texto, tax_id: texto, phone: texto, address: texto) customer
+    +deactivate_customer(customer_id: referencia) customer
+    +get_customer(customer_id: referencia) customer
+  }
+  class purchase {
+    <<entity>>
+    +purchase_datetime: fecha_hora [1] = ahora
+    +batch_number: texto [1]
+    +expiry_date: fecha [1]
+    +unit_cost: decimal [1]
+    +quantity: entero [1]
+    +total: decimal [1]
+    +register_purchase(supplier_id: referencia, product_id: referencia, batch_number: texto, expiry_date: fecha, unit_cost: decimal, quantity: entero) purchase
+    +list_purchases() lista~purchase~
+  }
+  class sale {
+    <<entity>>
+    +sale_datetime: fecha_hora [1] = ahora
+    +total: decimal [1] = 0
+    +register_sale(lines: lista~sale_line~) sale
+    +list_sales() lista~sale~
+    +get_sales_report(start_date: fecha, end_date: fecha) resultado
+    +list_sales_by_date_range(start_date: fecha, end_date: fecha) lista~sale~
+  }
+  class sale_line {
+    <<entity>>
+    +quantity: entero [1]
+    +unit_price: decimal [1]
+    +line_amount: decimal [1]
+  }
+  class invoice {
+    <<entity>>
+    +invoice_number: texto [1]
+    +issue_datetime: fecha_hora [1] = ahora
+    +invoice_type: enumeracion [1]
+    +customer_name: texto [0..1]
+    +customer_tax_id: texto [0..1]
+    +total: decimal [1]
+    +status: enumeracion [1] = emitida
+    +issue_invoice(sale_id: referencia, invoice_number: texto, invoice_type: enumeracion, customer_id: referencia) invoice
+    +print_invoice(invoice_id: referencia) resultado
+  }
+  batch "*" --> "1" product : REL-01
+  purchase "*" --> "1" supplier : REL-02
+  purchase "*" --> "1" product : REL-03
+  purchase "*" --> "1" batch : REL-04
+  sale_line "*" --> "1" sale : REL-05
+  sale_line "*" --> "1" product : REL-06
+  invoice "0..1" --> "1" sale : REL-07
+  invoice "*" --> "0..1" customer : REL-08
+  note for user "inv RN-02: user.allInstances()->isUnique(u | u.username)"
+  note for product "inv RN-14: self.sale_price > 0"
+  note for batch "inv RN-08: self.stock_quantity >= 0\ninv RN-07: self.purchase_cost > 0"
+  note for supplier "inv RN-04: supplier.allInstances()->isUnique(s | s.tax_id)"
+  note for customer "inv RN-05: customer.allInstances()->isUnique(c | c.tax_id)\ninv RN-06: self.name <> '' and self.tax_id <> ''"
+  note for purchase "inv RN-07: self.quantity > 0 and self.unit_cost > 0 and self.batch_number <> ''\ninv RN-08: self.total = self.unit_cost * self.quantity"
+  note for sale "inv RN-14: self.total = self.sale_line->collect(l | l.line_amount)->sum()"
+  note for sale_line "inv RN-14: self.line_amount = self.unit_price * self.quantity\ninv RN-11: self.quantity > 0"
+  note for invoice "inv RN-15: self.invoice_type = 'cliente' implies (self.customer_name <> '' and self.customer_tax_id <> '')\ninv RN-16: invoice.allInstances()->isUnique(i | i.invoice_number)"

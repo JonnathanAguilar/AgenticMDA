@@ -1,0 +1,908 @@
+{
+  "pila": "fastapi_postgresql",
+  "estilo_arquitectonico": "por_capas",
+  "justificacion_pila": "El mapeo físico se ajusta a FastAPI con PostgreSQL porque: (1) Los identificadores únicos de entidades (product_id, customer_id, invoice_id, etc.) se materializan como UUID con gen_random_uuid() para garantizar unicidad distribuida y evitar colisiones en un sistema de tienda. (2) Los montos monetarios (unit_price, subtotal, discount_amount, tax_amount, total_amount) se mapean a NUMERIC con precisión 12,2 para evitar errores de redondeo en cálculos financieros, nunca decimales flotantes. (3) Las enumeraciones (status en invoice) se implementan como VARCHAR con restricción CHECK para validar solo valores permitidos ('emitida', 'anulada'). (4) Las relaciones muchos-a-muchos (invoice-product) se materializan en tabla de unión (invoice_items) con claves foráneas y restricciones de integridad referencial. (5) Las relaciones uno-a-uno (inventory-product) se implementan con clave foránea única en inventory hacia product. (6) Los cálculos derivados (subtotal, taxable_amount, tax_amount, total_amount) se almacenan desnormalizados en invoice para garantizar consistencia histórica de facturas anuladas. (7) Las fechas se mapean a DATE (report_date) o TIMESTAMP (issue_date, last_updated, generated_at) según precisión requerida. (8) Las restricciones de negocio (descuento máximo 10%, IVA 15%, cantidad positiva) se implementan como CHECK constraints con origen_cim para trazabilidad. (9) El comportamiento CASCADE en claves foráneas permite restaurar inventario al anular facturas de forma automática.",
+  "tablas": [
+    {
+      "nombre": "products",
+      "origen_pim": "product",
+      "columnas": [
+        {
+          "nombre": "product_id",
+          "tipo_sql": "UUID",
+          "longitud": null,
+          "precision": null,
+          "nulable": false,
+          "clave_primaria": true,
+          "valor_por_defecto": {
+            "clase": "funcion",
+            "valor": "gen_random_uuid()"
+          },
+          "descripcion": "Identificador único del producto"
+        },
+        {
+          "nombre": "name",
+          "tipo_sql": "VARCHAR",
+          "longitud": 255,
+          "precision": null,
+          "nulable": false,
+          "clave_primaria": false,
+          "valor_por_defecto": null,
+          "descripcion": "Nombre del producto de abarrotes"
+        },
+        {
+          "nombre": "unit_price",
+          "tipo_sql": "NUMERIC",
+          "longitud": null,
+          "precision": "12,2",
+          "nulable": false,
+          "clave_primaria": false,
+          "valor_por_defecto": null,
+          "descripcion": "Precio unitario del producto en la moneda de la tienda"
+        },
+        {
+          "nombre": "available_quantity",
+          "tipo_sql": "INTEGER",
+          "longitud": null,
+          "precision": null,
+          "nulable": false,
+          "clave_primaria": false,
+          "valor_por_defecto": {
+            "clase": "literal",
+            "valor": "0"
+          },
+          "descripcion": "Cantidad disponible del producto en el inventario actual"
+        },
+        {
+          "nombre": "low_stock_threshold",
+          "tipo_sql": "INTEGER",
+          "longitud": null,
+          "precision": null,
+          "nulable": true,
+          "clave_primaria": false,
+          "valor_por_defecto": null,
+          "descripcion": "Cantidad mínima de producto que genera alerta de bajo stock"
+        }
+      ],
+      "claves_foraneas": [],
+      "restricciones": [
+        {
+          "nombre": "unit_price_positive",
+          "tipo": "verificacion",
+          "expresion": "unit_price > 0",
+          "origen_cim": null
+        },
+        {
+          "nombre": "available_quantity_non_negative",
+          "tipo": "verificacion",
+          "expresion": "available_quantity >= 0",
+          "origen_cim": null
+        }
+      ]
+    },
+    {
+      "nombre": "customers",
+      "origen_pim": "customer",
+      "columnas": [
+        {
+          "nombre": "customer_id",
+          "tipo_sql": "UUID",
+          "longitud": null,
+          "precision": null,
+          "nulable": false,
+          "clave_primaria": true,
+          "valor_por_defecto": {
+            "clase": "funcion",
+            "valor": "gen_random_uuid()"
+          },
+          "descripcion": "Identificador único del cliente"
+        },
+        {
+          "nombre": "name",
+          "tipo_sql": "VARCHAR",
+          "longitud": 255,
+          "precision": null,
+          "nulable": true,
+          "clave_primaria": false,
+          "valor_por_defecto": null,
+          "descripcion": "Nombre completo del cliente"
+        },
+        {
+          "nombre": "id_document",
+          "tipo_sql": "VARCHAR",
+          "longitud": 50,
+          "precision": null,
+          "nulable": true,
+          "clave_primaria": false,
+          "valor_por_defecto": null,
+          "descripcion": "Documento de identificación personal del cliente (cédula de identidad o RUC)"
+        },
+        {
+          "nombre": "phone",
+          "tipo_sql": "VARCHAR",
+          "longitud": 20,
+          "precision": null,
+          "nulable": true,
+          "clave_primaria": false,
+          "valor_por_defecto": null,
+          "descripcion": "Número de teléfono del cliente"
+        },
+        {
+          "nombre": "address",
+          "tipo_sql": "TEXT",
+          "longitud": null,
+          "precision": null,
+          "nulable": true,
+          "clave_primaria": false,
+          "valor_por_defecto": null,
+          "descripcion": "Dirección de domicilio del cliente"
+        }
+      ],
+      "claves_foraneas": [],
+      "restricciones": []
+    },
+    {
+      "nombre": "invoices",
+      "origen_pim": "invoice",
+      "columnas": [
+        {
+          "nombre": "invoice_id",
+          "tipo_sql": "UUID",
+          "longitud": null,
+          "precision": null,
+          "nulable": false,
+          "clave_primaria": true,
+          "valor_por_defecto": {
+            "clase": "funcion",
+            "valor": "gen_random_uuid()"
+          },
+          "descripcion": "Identificador único de la factura"
+        },
+        {
+          "nombre": "invoice_number",
+          "tipo_sql": "VARCHAR",
+          "longitud": 50,
+          "precision": null,
+          "nulable": false,
+          "clave_primaria": false,
+          "valor_por_defecto": null,
+          "descripcion": "Número único y secuencial asignado a cada factura"
+        },
+        {
+          "nombre": "customer_id",
+          "tipo_sql": "UUID",
+          "longitud": null,
+          "precision": null,
+          "nulable": true,
+          "clave_primaria": false,
+          "valor_por_defecto": null,
+          "descripcion": "Referencia al cliente, nulo si es ticket sin datos"
+        },
+        {
+          "nombre": "issue_date",
+          "tipo_sql": "TIMESTAMP",
+          "longitud": null,
+          "precision": null,
+          "nulable": false,
+          "clave_primaria": false,
+          "valor_por_defecto": {
+            "clase": "funcion",
+            "valor": "CURRENT_TIMESTAMP"
+          },
+          "descripcion": "Fecha y hora en que se emitió la factura"
+        },
+        {
+          "nombre": "subtotal",
+          "tipo_sql": "NUMERIC",
+          "longitud": null,
+          "precision": "12,2",
+          "nulable": false,
+          "clave_primaria": false,
+          "valor_por_defecto": null,
+          "descripcion": "Suma del precio de todos los productos sin descuentos ni impuestos"
+        },
+        {
+          "nombre": "discount_percentage",
+          "tipo_sql": "NUMERIC",
+          "longitud": null,
+          "precision": "5,2",
+          "nulable": true,
+          "clave_primaria": false,
+          "valor_por_defecto": null,
+          "descripcion": "Porcentaje de descuento aplicado a la venta"
+        },
+        {
+          "nombre": "discount_amount",
+          "tipo_sql": "NUMERIC",
+          "longitud": null,
+          "precision": "12,2",
+          "nulable": true,
+          "clave_primaria": false,
+          "valor_por_defecto": null,
+          "descripcion": "Monto en dinero del descuento aplicado"
+        },
+        {
+          "nombre": "taxable_amount",
+          "tipo_sql": "NUMERIC",
+          "longitud": null,
+          "precision": "12,2",
+          "nulable": false,
+          "clave_primaria": false,
+          "valor_por_defecto": null,
+          "descripcion": "Monto sobre el cual se calcula el IVA, después de aplicar descuentos"
+        },
+        {
+          "nombre": "tax_amount",
+          "tipo_sql": "NUMERIC",
+          "longitud": null,
+          "precision": "12,2",
+          "nulable": false,
+          "clave_primaria": false,
+          "valor_por_defecto": null,
+          "descripcion": "Monto del IVA calculado como el 15% del monto gravable"
+        },
+        {
+          "nombre": "total_amount",
+          "tipo_sql": "NUMERIC",
+          "longitud": null,
+          "precision": "12,2",
+          "nulable": false,
+          "clave_primaria": false,
+          "valor_por_defecto": null,
+          "descripcion": "Monto total de la factura incluyendo impuestos"
+        },
+        {
+          "nombre": "status",
+          "tipo_sql": "VARCHAR",
+          "longitud": 20,
+          "precision": null,
+          "nulable": false,
+          "clave_primaria": false,
+          "valor_por_defecto": {
+            "clase": "literal",
+            "valor": "emitida"
+          },
+          "descripcion": "Estado actual de la factura"
+        },
+        {
+          "nombre": "is_ticket",
+          "tipo_sql": "BOOLEAN",
+          "longitud": null,
+          "precision": null,
+          "nulable": false,
+          "clave_primaria": false,
+          "valor_por_defecto": {
+            "clase": "literal",
+            "valor": "false"
+          },
+          "descripcion": "Indica si la factura se emitió como ticket sin datos del cliente"
+        },
+        {
+          "nombre": "tax_id",
+          "tipo_sql": "UUID",
+          "longitud": null,
+          "precision": null,
+          "nulable": false,
+          "clave_primaria": false,
+          "valor_por_defecto": null,
+          "descripcion": "Referencia al impuesto IVA aplicado"
+        }
+      ],
+      "claves_foraneas": [
+        {
+          "columna": "customer_id",
+          "tabla_referenciada": "customers",
+          "columna_referenciada": "customer_id",
+          "al_borrar": "SET NULL"
+        },
+        {
+          "columna": "tax_id",
+          "tabla_referenciada": "taxes",
+          "columna_referenciada": "tax_id",
+          "al_borrar": "RESTRICT"
+        }
+      ],
+      "restricciones": [
+        {
+          "nombre": "invoice_number_unique",
+          "tipo": "unica",
+          "expresion": "invoice_number",
+          "origen_cim": null
+        },
+        {
+          "nombre": "status_valid",
+          "tipo": "verificacion",
+          "expresion": "status IN ('emitida', 'anulada')",
+          "origen_cim": null
+        },
+        {
+          "nombre": "discount_percentage_max",
+          "tipo": "verificacion",
+          "expresion": "discount_percentage IS NULL OR (discount_percentage >= 0 AND discount_percentage <= 10)",
+          "origen_cim": "RN-01"
+        },
+        {
+          "nombre": "amounts_non_negative",
+          "tipo": "verificacion",
+          "expresion": "subtotal >= 0 AND taxable_amount >= 0 AND tax_amount >= 0 AND total_amount >= 0",
+          "origen_cim": null
+        }
+      ]
+    },
+    {
+      "nombre": "invoice_items",
+      "origen_pim": "invoice",
+      "columnas": [
+        {
+          "nombre": "invoice_item_id",
+          "tipo_sql": "UUID",
+          "longitud": null,
+          "precision": null,
+          "nulable": false,
+          "clave_primaria": true,
+          "valor_por_defecto": {
+            "clase": "funcion",
+            "valor": "gen_random_uuid()"
+          },
+          "descripcion": "Identificador único del detalle de factura"
+        },
+        {
+          "nombre": "invoice_id",
+          "tipo_sql": "UUID",
+          "longitud": null,
+          "precision": null,
+          "nulable": false,
+          "clave_primaria": false,
+          "valor_por_defecto": null,
+          "descripcion": "Referencia a la factura"
+        },
+        {
+          "nombre": "product_id",
+          "tipo_sql": "UUID",
+          "longitud": null,
+          "precision": null,
+          "nulable": false,
+          "clave_primaria": false,
+          "valor_por_defecto": null,
+          "descripcion": "Referencia al producto vendido"
+        },
+        {
+          "nombre": "quantity",
+          "tipo_sql": "INTEGER",
+          "longitud": null,
+          "precision": null,
+          "nulable": false,
+          "clave_primaria": false,
+          "valor_por_defecto": null,
+          "descripcion": "Cantidad del producto vendido en esta línea"
+        },
+        {
+          "nombre": "unit_price",
+          "tipo_sql": "NUMERIC",
+          "longitud": null,
+          "precision": "12,2",
+          "nulable": false,
+          "clave_primaria": false,
+          "valor_por_defecto": null,
+          "descripcion": "Precio unitario del producto al momento de la venta"
+        },
+        {
+          "nombre": "line_total",
+          "tipo_sql": "NUMERIC",
+          "longitud": null,
+          "precision": "12,2",
+          "nulable": false,
+          "clave_primaria": false,
+          "valor_por_defecto": null,
+          "descripcion": "Total de la línea (cantidad × precio unitario)"
+        }
+      ],
+      "claves_foraneas": [
+        {
+          "columna": "invoice_id",
+          "tabla_referenciada": "invoices",
+          "columna_referenciada": "invoice_id",
+          "al_borrar": "CASCADE"
+        },
+        {
+          "columna": "product_id",
+          "tabla_referenciada": "products",
+          "columna_referenciada": "product_id",
+          "al_borrar": "RESTRICT"
+        }
+      ],
+      "restricciones": [
+        {
+          "nombre": "quantity_positive",
+          "tipo": "verificacion",
+          "expresion": "quantity > 0",
+          "origen_cim": null
+        },
+        {
+          "nombre": "unit_price_positive",
+          "tipo": "verificacion",
+          "expresion": "unit_price > 0",
+          "origen_cim": null
+        }
+      ]
+    },
+    {
+      "nombre": "inventories",
+      "origen_pim": "inventory",
+      "columnas": [
+        {
+          "nombre": "inventory_id",
+          "tipo_sql": "UUID",
+          "longitud": null,
+          "precision": null,
+          "nulable": false,
+          "clave_primaria": true,
+          "valor_por_defecto": {
+            "clase": "funcion",
+            "valor": "gen_random_uuid()"
+          },
+          "descripcion": "Identificador único del registro de inventario"
+        },
+        {
+          "nombre": "product_id",
+          "tipo_sql": "UUID",
+          "longitud": null,
+          "precision": null,
+          "nulable": false,
+          "clave_primaria": false,
+          "valor_por_defecto": null,
+          "descripcion": "Referencia única al producto"
+        },
+        {
+          "nombre": "quantity_available",
+          "tipo_sql": "INTEGER",
+          "longitud": null,
+          "precision": null,
+          "nulable": false,
+          "clave_primaria": false,
+          "valor_por_defecto": null,
+          "descripcion": "Cantidad actual disponible del producto"
+        },
+        {
+          "nombre": "last_updated",
+          "tipo_sql": "TIMESTAMP",
+          "longitud": null,
+          "precision": null,
+          "nulable": false,
+          "clave_primaria": false,
+          "valor_por_defecto": {
+            "clase": "funcion",
+            "valor": "CURRENT_TIMESTAMP"
+          },
+          "descripcion": "Fecha y hora de la última actualización del inventario"
+        }
+      ],
+      "claves_foraneas": [
+        {
+          "columna": "product_id",
+          "tabla_referenciada": "products",
+          "columna_referenciada": "product_id",
+          "al_borrar": "CASCADE"
+        }
+      ],
+      "restricciones": [
+        {
+          "nombre": "product_id_unique",
+          "tipo": "unica",
+          "expresion": "product_id",
+          "origen_cim": null
+        },
+        {
+          "nombre": "quantity_non_negative",
+          "tipo": "verificacion",
+          "expresion": "quantity_available >= 0",
+          "origen_cim": null
+        }
+      ]
+    },
+    {
+      "nombre": "discounts",
+      "origen_pim": "discount",
+      "columnas": [
+        {
+          "nombre": "discount_id",
+          "tipo_sql": "UUID",
+          "longitud": null,
+          "precision": null,
+          "nulable": false,
+          "clave_primaria": true,
+          "valor_por_defecto": {
+            "clase": "funcion",
+            "valor": "gen_random_uuid()"
+          },
+          "descripcion": "Identificador único del descuento"
+        },
+        {
+          "nombre": "percentage",
+          "tipo_sql": "NUMERIC",
+          "longitud": null,
+          "precision": "5,2",
+          "nulable": false,
+          "clave_primaria": false,
+          "valor_por_defecto": null,
+          "descripcion": "Porcentaje de descuento, máximo 10%"
+        },
+        {
+          "nombre": "description",
+          "tipo_sql": "VARCHAR",
+          "longitud": 255,
+          "precision": null,
+          "nulable": true,
+          "clave_primaria": false,
+          "valor_por_defecto": null,
+          "descripcion": "Descripción del motivo o tipo de descuento"
+        }
+      ],
+      "claves_foraneas": [],
+      "restricciones": [
+        {
+          "nombre": "percentage_valid",
+          "tipo": "verificacion",
+          "expresion": "percentage > 0 AND percentage <= 10",
+          "origen_cim": "RN-01"
+        }
+      ]
+    },
+    {
+      "nombre": "taxes",
+      "origen_pim": "tax",
+      "columnas": [
+        {
+          "nombre": "tax_id",
+          "tipo_sql": "UUID",
+          "longitud": null,
+          "precision": null,
+          "nulable": false,
+          "clave_primaria": true,
+          "valor_por_defecto": {
+            "clase": "funcion",
+            "valor": "gen_random_uuid()"
+          },
+          "descripcion": "Identificador único del impuesto"
+        },
+        {
+          "nombre": "rate",
+          "tipo_sql": "NUMERIC",
+          "longitud": null,
+          "precision": "5,2",
+          "nulable": false,
+          "clave_primaria": false,
+          "valor_por_defecto": null,
+          "descripcion": "Tasa del impuesto, fija en 15% para IVA"
+        },
+        {
+          "nombre": "tax_type",
+          "tipo_sql": "VARCHAR",
+          "longitud": 50,
+          "precision": null,
+          "nulable": false,
+          "clave_primaria": false,
+          "valor_por_defecto": null,
+          "descripcion": "Tipo de impuesto, en este caso IVA"
+        }
+      ],
+      "claves_foraneas": [],
+      "restricciones": [
+        {
+          "nombre": "rate_valid",
+          "tipo": "verificacion",
+          "expresion": "rate = 15",
+          "origen_cim": "RN-02"
+        }
+      ]
+    },
+    {
+      "nombre": "sales_reports",
+      "origen_pim": "sales_report",
+      "columnas": [
+        {
+          "nombre": "report_id",
+          "tipo_sql": "UUID",
+          "longitud": null,
+          "precision": null,
+          "nulable": false,
+          "clave_primaria": true,
+          "valor_por_defecto": {
+            "clase": "funcion",
+            "valor": "gen_random_uuid()"
+          },
+          "descripcion": "Identificador único del reporte"
+        },
+        {
+          "nombre": "report_date",
+          "tipo_sql": "DATE",
+          "longitud": null,
+          "precision": null,
+          "nulable": false,
+          "clave_primaria": false,
+          "valor_por_defecto": null,
+          "descripcion": "Fecha del día para el cual se genera el reporte"
+        },
+        {
+          "nombre": "total_sales",
+          "tipo_sql": "NUMERIC",
+          "longitud": null,
+          "precision": "12,2",
+          "nulable": false,
+          "clave_primaria": false,
+          "valor_por_defecto": null,
+          "descripcion": "Total de ventas del día en dinero"
+        },
+        {
+          "nombre": "invoice_count",
+          "tipo_sql": "INTEGER",
+          "longitud": null,
+          "precision": null,
+          "nulable": false,
+          "clave_primaria": false,
+          "valor_por_defecto": null,
+          "descripcion": "Cantidad de facturas emitidas durante el día"
+        },
+        {
+          "nombre": "generated_at",
+          "tipo_sql": "TIMESTAMP",
+          "longitud": null,
+          "precision": null,
+          "nulable": false,
+          "clave_primaria": false,
+          "valor_por_defecto": {
+            "clase": "funcion",
+            "valor": "CURRENT_TIMESTAMP"
+          },
+          "descripcion": "Fecha y hora en que se generó el reporte"
+        }
+      ],
+      "claves_foraneas": [],
+      "restricciones": [
+        {
+          "nombre": "report_date_unique",
+          "tipo": "unica",
+          "expresion": "report_date",
+          "origen_cim": null
+        }
+      ]
+    }
+  ],
+  "rutas": [
+    {
+      "metodo": "POST",
+      "ruta": "/products",
+      "origen_pim": "OP-01",
+      "descripcion": "Registra un nuevo producto en el catálogo con nombre, precio unitario e inventario inicial",
+      "esquema_entrada": [
+        "name",
+        "unit_price",
+        "initial_quantity",
+        "low_stock_threshold"
+      ],
+      "esquema_salida": [
+        "product_id",
+        "name",
+        "unit_price",
+        "available_quantity",
+        "low_stock_threshold"
+      ],
+      "campos_derivados": [],
+      "codigo_exito": 201
+    },
+    {
+      "metodo": "PUT",
+      "ruta": "/products/{product_id}/price",
+      "origen_pim": "OP-02",
+      "descripcion": "Modifica el precio unitario de un producto existente",
+      "esquema_entrada": [
+        "product_id",
+        "new_unit_price"
+      ],
+      "esquema_salida": [
+        "product_id",
+        "unit_price"
+      ],
+      "campos_derivados": [],
+      "codigo_exito": 200
+    },
+    {
+      "metodo": "POST",
+      "ruta": "/invoices",
+      "origen_pim": "OP-03",
+      "descripcion": "Registra una venta con productos, cantidades y datos del cliente, calculando automáticamente descuentos e impuestos",
+      "esquema_entrada": [
+        "sale_items",
+        "customer_name",
+        "customer_id_document",
+        "customer_phone",
+        "customer_address",
+        "discount_percentage"
+      ],
+      "esquema_salida": [
+        "invoice_id",
+        "invoice_number",
+        "issue_date",
+        "subtotal",
+        "discount_percentage",
+        "discount_amount",
+        "taxable_amount",
+        "tax_amount",
+        "total_amount",
+        "status",
+        "is_ticket"
+      ],
+      "campos_derivados": [],
+      "codigo_exito": 201
+    },
+    {
+      "metodo": "DELETE",
+      "ruta": "/invoices/{invoice_number}",
+      "origen_pim": "OP-04",
+      "descripcion": "Anula una factura emitida por error, restaurando el inventario de los productos vendidos",
+      "esquema_entrada": [
+        "invoice_number"
+      ],
+      "esquema_salida": [
+        "invoice_id",
+        "invoice_number",
+        "status"
+      ],
+      "campos_derivados": [],
+      "codigo_exito": 200
+    },
+    {
+      "metodo": "POST",
+      "ruta": "/discounts",
+      "origen_pim": "OP-05",
+      "descripcion": "Valida un descuento porcentual antes de aplicarlo a una venta",
+      "esquema_entrada": [
+        "discount_percentage"
+      ],
+      "esquema_salida": [
+        "discount_id",
+        "percentage",
+        "description"
+      ],
+      "campos_derivados": [
+        {
+          "nombre": "is_valid",
+          "tipo_logico": "booleano",
+          "descripcion": "Indica si el descuento cumple con las reglas de negocio (máximo 10%)"
+        }
+      ],
+      "codigo_exito": 201
+    },
+    {
+      "metodo": "GET",
+      "ruta": "/products/{product_id}/stock-alert",
+      "origen_pim": "OP-06",
+      "descripcion": "Verifica y genera alertas cuando la cantidad de un producto está por debajo del umbral establecido",
+      "esquema_entrada": [
+        "product_id"
+      ],
+      "esquema_salida": [
+        "product_id",
+        "available_quantity",
+        "low_stock_threshold"
+      ],
+      "campos_derivados": [
+        {
+          "nombre": "has_alert",
+          "tipo_logico": "booleano",
+          "descripcion": "Indica si la cantidad disponible está por debajo del umbral configurado"
+        }
+      ],
+      "codigo_exito": 200
+    },
+    {
+      "metodo": "POST",
+      "ruta": "/sales-reports",
+      "origen_pim": "OP-07",
+      "descripcion": "Genera un reporte diario con el total de ventas, cantidad de facturas emitidas y productos más vendidos",
+      "esquema_entrada": [
+        "report_date"
+      ],
+      "esquema_salida": [
+        "report_id",
+        "report_date",
+        "total_sales",
+        "invoice_count",
+        "generated_at"
+      ],
+      "campos_derivados": [],
+      "codigo_exito": 201
+    },
+    {
+      "metodo": "POST",
+      "ruta": "/invoices/cashier",
+      "origen_pim": "OP-08",
+      "descripcion": "Registra una venta durante el turno del cajero, emitiendo una factura con cálculo automático de IVA",
+      "esquema_entrada": [
+        "sale_items",
+        "customer_name",
+        "customer_id_document"
+      ],
+      "esquema_salida": [
+        "invoice_id",
+        "invoice_number",
+        "issue_date",
+        "subtotal",
+        "taxable_amount",
+        "tax_amount",
+        "total_amount",
+        "status"
+      ],
+      "campos_derivados": [],
+      "codigo_exito": 201
+    },
+    {
+      "metodo": "GET",
+      "ruta": "/products/{product_id}/availability",
+      "origen_pim": "OP-09",
+      "descripcion": "Consulta la disponibilidad de un producto antes de vender, impidiendo vender más de lo disponible",
+      "esquema_entrada": [
+        "product_id",
+        "requested_quantity"
+      ],
+      "esquema_salida": [
+        "product_id",
+        "available_quantity"
+      ],
+      "campos_derivados": [
+        {
+          "nombre": "is_available",
+          "tipo_logico": "booleano",
+          "descripcion": "Indica si la cantidad solicitada está disponible en inventario"
+        }
+      ],
+      "codigo_exito": 200
+    }
+  ],
+  "estructura_directorios": [
+    "app/__init__.py",
+    "app/main.py",
+    "app/config.py",
+    "app/models/__init__.py",
+    "app/models/product.py",
+    "app/models/customer.py",
+    "app/models/invoice.py",
+    "app/models/inventory.py",
+    "app/models/discount.py",
+    "app/models/tax.py",
+    "app/models/sales_report.py",
+    "app/schemas/__init__.py",
+    "app/schemas/product_schema.py",
+    "app/schemas/customer_schema.py",
+    "app/schemas/invoice_schema.py",
+    "app/schemas/inventory_schema.py",
+    "app/schemas/discount_schema.py",
+    "app/schemas/tax_schema.py",
+    "app/schemas/sales_report_schema.py",
+    "app/repositories/__init__.py",
+    "app/repositories/product_repository.py",
+    "app/repositories/customer_repository.py",
+    "app/repositories/invoice_repository.py",
+    "app/repositories/inventory_repository.py",
+    "app/repositories/discount_repository.py",
+    "app/repositories/tax_repository.py",
+    "app/repositories/sales_report_repository.py",
+    "app/services/__init__.py",
+    "app/services/product_service.py",
+    "app/services/customer_service.py",
+    "app/services/invoice_service.py",
+    "app/services/inventory_service.py",
+    "app/services/discount_service.py",
+    "app/services/tax_service.py",
+    "app/services/sales_report_service.py",
+    "app/routers/__init__.py",
+    "app/routers/products.py",
+    "app/routers/customers.py",
+    "app/routers/invoices.py",
+    "app/routers/discounts.py",
+    "app/routers/sales_reports.py",
+    "app/database.py",
+    "requirements.txt",
+    "README.md"
+  ]
+}

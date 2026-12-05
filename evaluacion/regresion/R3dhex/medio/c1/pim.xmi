@@ -1,0 +1,222 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<pim:PIMCompleto xmlns:xmi="http://www.omg.org/XMI" xmlns:pim="http://ucuenca.edu.ec/agenticmda/pim" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" dominio="facturación y control de ventas para una tienda de abarrotes" resumen_negocio="La tienda de abarrotes necesita dejar el cuaderno y registrar sus ventas en el sistema: el cajero arma la venta con los productos y cantidades que se lleva el cliente, aplica como máximo un 10% de descuento antes del IVA, y el sistema calcula subtotal, IVA del 15% y total, descuenta la existencia y emite la factura electrónica con número único del SRI. La factura emitida no se puede modificar; solo el dueño puede anularla, y la anulada queda guardada, devuelve las cantidades a la existencia y no cuenta en lo vendido del día. El dueño administra productos y precios, recibe el aviso de productos por debajo de su cantidad mínima y consulta al final del día el total vendido, cuántas facturas se hicieron y los productos más vendidos. El envío al SRI queda fuera del sistema." resumen="Modelo lógico de la facturación de la tienda de abarrotes. El catálogo se compone de productos (nombre, precio, existencia y cantidad mínima de aviso) y de clientes identificados por su cédula o RUC. El cajero arma una venta con sus líneas de venta (producto, cantidad y precio de venta), aplica como máximo un 10% de descuento antes del IVA y el sistema deriva subtotal, IVA del 15% y total. De la venta nace una factura con número único del SRI, fecha de emisión y datos del cliente o, en su defecto, a nombre de consumidor final; la factura emitida no se modifica y solo puede anularse, conservándose marcada como anulada, devolviendo las cantidades a la existencia y quedando fuera del total vendido. El dueño consulta el aviso de productos por debajo de su mínimo y el resumen del día con el total vendido, el número de facturas y los productos más vendidos." xmi:version="2.0" xsi:schemaLocation="http://ucuenca.edu.ec/agenticmda/pim pim.ecore">
+  <terminos key="product" value="Producto"/>
+  <terminos key="sale" value="Venta"/>
+  <terminos key="sale_line" value="Línea de venta"/>
+  <terminos key="invoice" value="Factura"/>
+  <terminos key="customer" value="Cliente"/>
+  <acceso>
+    <roles identificador="owner" nombre="Dueño"/>
+    <roles identificador="cashier" nombre="Cajero"/>
+    <roles identificador="warehouse_clerk" nombre="Bodeguero"/>
+    <permisos key="OP-01" value="owner warehouse_clerk"/>
+    <permisos key="OP-02" value="owner warehouse_clerk"/>
+    <permisos key="OP-03" value="owner warehouse_clerk"/>
+    <permisos key="OP-04" value="owner warehouse_clerk"/>
+    <permisos key="OP-05" value="owner"/>
+    <permisos key="OP-06" value="owner cashier"/>
+    <permisos key="OP-07" value="owner cashier"/>
+    <permisos key="OP-08" value="owner cashier"/>
+    <permisos key="OP-09" value="owner cashier"/>
+    <permisos key="OP-10" value="owner cashier"/>
+    <permisos key="OP-11" value="owner cashier"/>
+    <permisos key="OP-12" value="owner"/>
+    <permisos key="OP-13" value="owner warehouse_clerk"/>
+    <permisos key="OP-14" value="owner"/>
+    <permisos key="OP-15" value="owner"/>
+    <permisos key="OP-16" value="owner warehouse_clerk"/>
+    <permisos key="OP-17" value="owner cashier"/>
+  </acceso>
+  <entidades identificador="product" descripcion="Artículo de abarrotes que la tienda vende, con su precio, su existencia y su cantidad mínima de aviso." identificador_natural="product_name">
+    <atributos nombre="product_name" tipo_logico="texto" obligatorio="true" descripcion="Nombre con el que se conoce el artículo en la tienda."/>
+    <atributos nombre="unit_price" tipo_logico="decimal" obligatorio="true" descripcion="Precio unitario vigente de venta del producto."/>
+    <atributos nombre="stock" tipo_logico="entero" obligatorio="true" descripcion="Cantidad de unidades disponibles del producto." valor_inicial="0"/>
+    <atributos nombre="minimum_stock" tipo_logico="entero" obligatorio="true" descripcion="Cantidad mínima de aviso: por debajo de ella el producto entra en el aviso de reposición."/>
+    <atributos nombre="is_active" tipo_logico="booleano" obligatorio="true" descripcion="Indica si el producto está disponible para vender; al darlo de baja queda inactivo." valor_inicial="true"/>
+    <invariantes origen_cim="RN-04" texto="La existencia de un producto nunca puede ser negativa." ocl="self.stock &gt;= 0"/>
+    <invariantes origen_cim="RN-02" texto="El precio de venta de un producto debe ser mayor que cero." ocl="self.unit_price &gt; 0"/>
+  </entidades>
+  <entidades identificador="customer" descripcion="Persona que compra en la tienda y que pide factura con sus datos de identificación." identificador_natural="identification_number">
+    <atributos nombre="customer_name" tipo_logico="texto" obligatorio="true" descripcion="Nombre completo del cliente."/>
+    <atributos nombre="identification_number" tipo_logico="texto" obligatorio="true" descripcion="Cédula o RUC del cliente; no se repite entre clientes." longitud_minima="10" longitud_maxima="13"/>
+    <atributos nombre="phone" tipo_logico="texto" obligatorio="true" descripcion="Teléfono de contacto del cliente."/>
+    <atributos nombre="address" tipo_logico="texto" obligatorio="true" descripcion="Dirección del cliente para la factura."/>
+    <atributos nombre="is_active" tipo_logico="booleano" obligatorio="true" descripcion="Indica si el cliente sigue vigente; al darlo de baja queda inactivo." valor_inicial="true"/>
+    <invariantes origen_cim="RN-12" texto="La cédula o RUC de un cliente no se puede repetir." ocl="customer.allInstances()-&gt;isUnique(c | c.identification_number)"/>
+  </entidades>
+  <entidades identificador="sale" descripcion="Operación de caja en la que un cliente se lleva uno o varios productos en ciertas cantidades, con su valor, descuento, subtotal, IVA y total.">
+    <atributos nombre="sale_datetime" tipo_logico="fecha_hora" obligatorio="true" descripcion="Fecha y hora en que se registra la venta." valor_inicial="ahora"/>
+    <atributos nombre="sale_amount" tipo_logico="decimal" obligatorio="true" descripcion="Valor de la venta antes del descuento, suma de los importes de sus líneas."/>
+    <atributos nombre="discount_percentage" tipo_logico="decimal" obligatorio="true" descripcion="Porcentaje de descuento de cliente frecuente aplicado a la venta; nunca supera el 10%." valor_inicial="0"/>
+    <atributos nombre="discount_amount" tipo_logico="decimal" obligatorio="true" descripcion="Valor del descuento aplicado sobre el valor de la venta." valor_inicial="0"/>
+    <atributos nombre="subtotal" tipo_logico="decimal" obligatorio="true" descripcion="Valor de la venta menos el descuento, sin IVA."/>
+    <atributos nombre="vat_amount" tipo_logico="decimal" obligatorio="true" descripcion="IVA del 15% calculado sobre el subtotal ya descontado."/>
+    <atributos nombre="total" tipo_logico="decimal" obligatorio="true" descripcion="Total a cobrar: subtotal más IVA."/>
+    <invariantes origen_cim="RN-02" texto="El descuento de una venta no puede superar el 10%." ocl="self.discount_percentage &gt;= 0 and self.discount_percentage &lt;= 10"/>
+    <invariantes origen_cim="RN-01" texto="El IVA de la venta es el 15% del subtotal ya descontado." ocl="self.vat_amount = self.subtotal * 0.15"/>
+    <invariantes origen_cim="RN-03" texto="El subtotal es el valor de la venta menos el descuento, y el total es el subtotal más el IVA." ocl="self.subtotal = self.sale_amount - self.discount_amount and self.total = self.subtotal + self.vat_amount"/>
+    <invariantes origen_cim="RN-02" texto="El valor del descuento corresponde al porcentaje aplicado sobre el valor de la venta." ocl="self.discount_amount = self.sale_amount * self.discount_percentage / 100"/>
+  </entidades>
+  <entidades identificador="sale_line" descripcion="Renglón de una venta que une un producto con la cantidad que se lleva el cliente y el precio con el que se vendió.">
+    <atributos nombre="quantity" tipo_logico="entero" obligatorio="true" descripcion="Cantidad de unidades del producto que se lleva el cliente."/>
+    <atributos nombre="unit_price" tipo_logico="decimal" obligatorio="true" descripcion="Precio unitario con el que se vendió el producto en esta línea."/>
+    <atributos nombre="line_amount" tipo_logico="decimal" obligatorio="true" descripcion="Importe de la línea: cantidad por precio unitario."/>
+    <invariantes origen_cim="RN-04" texto="La cantidad vendida en una línea es mayor que cero." ocl="self.quantity &gt; 0"/>
+    <invariantes origen_cim="RN-03" texto="El importe de la línea es la cantidad por el precio unitario." ocl="self.line_amount = self.quantity * self.unit_price"/>
+  </entidades>
+  <entidades identificador="invoice" descripcion="Documento electrónico que respalda una venta, con número único del SRI, fecha de emisión, importes y datos del cliente o consumidor final." identificador_natural="invoice_number">
+    <atributos nombre="invoice_number" tipo_logico="texto" obligatorio="true" descripcion="Número único de la factura con formato del SRI: establecimiento, punto de emisión y secuencial."/>
+    <atributos nombre="issue_datetime" tipo_logico="fecha_hora" obligatorio="true" descripcion="Fecha y hora de emisión de la factura." valor_inicial="ahora"/>
+    <atributos nombre="buyer_name" tipo_logico="texto" obligatorio="true" descripcion="Nombre del comprador que figura en la factura, o 'Consumidor final' si no se dieron datos."/>
+    <atributos nombre="buyer_identification" tipo_logico="texto" obligatorio="false" descripcion="Cédula o RUC del comprador que figura en la factura; vacío cuando es consumidor final."/>
+    <atributos nombre="buyer_phone" tipo_logico="texto" obligatorio="false" descripcion="Teléfono del comprador que figura en la factura."/>
+    <atributos nombre="buyer_address" tipo_logico="texto" obligatorio="false" descripcion="Dirección del comprador que figura en la factura."/>
+    <atributos nombre="subtotal" tipo_logico="decimal" obligatorio="true" descripcion="Subtotal sin IVA que respalda la factura."/>
+    <atributos nombre="vat_amount" tipo_logico="decimal" obligatorio="true" descripcion="Valor del IVA que respalda la factura."/>
+    <atributos nombre="total" tipo_logico="decimal" obligatorio="true" descripcion="Total de la factura: subtotal más IVA."/>
+    <atributos nombre="status" tipo_logico="enumeracion" obligatorio="true" descripcion="Situación de la factura: emitida o anulada." valores_admitidos="emitida anulada" valor_inicial="emitida"/>
+    <atributos nombre="void_datetime" tipo_logico="fecha_hora" obligatorio="false" descripcion="Fecha y hora en que se anuló la factura; vacía mientras está emitida."/>
+    <invariantes origen_cim="RN-07" texto="El número de factura no se repite entre facturas." ocl="invoice.allInstances()-&gt;isUnique(i | i.invoice_number)"/>
+    <invariantes origen_cim="RN-03" texto="El total de la factura es su subtotal más su IVA." ocl="self.total = self.subtotal + self.vat_amount"/>
+    <invariantes origen_cim="RN-08" texto="Una factura anulada conserva la fecha en que se anuló y una emitida no la tiene." ocl="self.status = 'anulada' implies self.void_datetime &lt;&gt; null"/>
+  </entidades>
+  <relaciones identificador="REL-01" cardinalidad="uno_a_muchos" obligatoria="true" descripcion="Una venta se compone de una o varias líneas de venta." origen="//@entidades.2" destino="//@entidades.3"/>
+  <relaciones identificador="REL-02" cardinalidad="muchos_a_uno" obligatoria="true" descripcion="Cada línea de venta corresponde a un producto del catálogo." origen="//@entidades.3" destino="//@entidades.0"/>
+  <relaciones identificador="REL-03" cardinalidad="uno_a_uno" obligatoria="true" descripcion="Cada factura respalda exactamente una venta." origen="//@entidades.4" destino="//@entidades.2"/>
+  <relaciones identificador="REL-04" cardinalidad="muchos_a_uno" obligatoria="false" descripcion="La factura puede llevar los datos de un cliente registrado; si no los lleva, sale a nombre de consumidor final." origen="//@entidades.4" destino="//@entidades.1"/>
+  <operaciones identificador="OP-01" nombre="register_product" origen_cim="HU-01" descripcion="Da de alta un producto del catálogo con su nombre, precio, existencia y cantidad mínima de aviso." salida="El producto registrado con todos sus datos." salida_es_coleccion="false" naturaleza="creacion" entidad_propietaria="//@entidades.0">
+    <entradas nombre="product_name" tipo_logico="texto" obligatorio="true" descripcion="Nombre del artículo."/>
+    <entradas nombre="unit_price" tipo_logico="decimal" obligatorio="true" descripcion="Precio unitario de venta."/>
+    <entradas nombre="stock" tipo_logico="entero" obligatorio="true" descripcion="Cantidad de unidades en existencia."/>
+    <entradas nombre="minimum_stock" tipo_logico="entero" obligatorio="true" descripcion="Cantidad mínima de aviso para reposición."/>
+    <precondiciones texto="El precio del producto debe ser mayor que cero." ocl="unit_price &gt; 0"/>
+    <precondiciones texto="La existencia y la cantidad mínima de aviso no pueden ser negativas." ocl="stock &gt;= 0 and minimum_stock &gt;= 0"/>
+    <precondiciones texto="No puede existir otro producto con el mismo nombre." ocl="product.allInstances()-&gt;forAll(p | p.product_name &lt;&gt; product_name)"/>
+    <postcondiciones texto="El producto queda registrado con el nombre, precio, existencia y cantidad mínima indicados." ocl="self.product_name = product_name and self.unit_price = unit_price and self.stock = stock and self.minimum_stock = minimum_stock"/>
+    <postcondiciones texto="El producto nace disponible para vender." ocl="self.is_active = true"/>
+  </operaciones>
+  <operaciones identificador="OP-02" nombre="list_products" origen_cim="HU-01" descripcion="Lista los productos del catálogo con su nombre, precio, existencia y cantidad mínima de aviso." salida="La lista de productos con sus datos." salida_es_coleccion="true" naturaleza="listado" entidad_propietaria="//@entidades.0">
+    <entradas nombre="product_name" tipo_logico="texto" obligatorio="false" descripcion="Nombre o parte del nombre del producto buscado." coincidencia="contiene"/>
+    <precondiciones texto="No requiere condiciones previas." ocl="true"/>
+    <postcondiciones texto="Se devuelven los productos del catálogo." ocl="true"/>
+  </operaciones>
+  <operaciones identificador="OP-03" nombre="update_product" origen_cim="HU-01" descripcion="Corrige los datos de un producto: nombre, existencia y cantidad mínima de aviso." salida="El producto actualizado." salida_es_coleccion="false" naturaleza="actualizacion" entidad_propietaria="//@entidades.0">
+    <entradas nombre="product_id" tipo_logico="referencia" obligatorio="true" descripcion="Identificador del producto que se corrige."/>
+    <entradas nombre="product_name" tipo_logico="texto" obligatorio="true" descripcion="Nombre corregido del artículo."/>
+    <entradas nombre="stock" tipo_logico="entero" obligatorio="true" descripcion="Existencia corregida del producto."/>
+    <entradas nombre="minimum_stock" tipo_logico="entero" obligatorio="true" descripcion="Cantidad mínima de aviso corregida."/>
+    <precondiciones texto="El producto debe existir en el catálogo." ocl="product.allInstances()-&gt;exists(p | p = product_id)"/>
+    <precondiciones texto="La existencia y la cantidad mínima de aviso no pueden ser negativas." ocl="stock &gt;= 0 and minimum_stock &gt;= 0"/>
+    <postcondiciones texto="El producto queda con el nombre, la existencia y la cantidad mínima indicados." ocl="self.product_name = product_name and self.stock = stock and self.minimum_stock = minimum_stock"/>
+  </operaciones>
+  <operaciones identificador="OP-04" nombre="deactivate_product" origen_cim="HU-01" descripcion="Da de baja un producto para que deje de estar disponible para vender." salida="El producto dado de baja." salida_es_coleccion="false" naturaleza="eliminacion" entidad_propietaria="//@entidades.0">
+    <entradas nombre="product_id" tipo_logico="referencia" obligatorio="true" descripcion="Identificador del producto que se da de baja."/>
+    <precondiciones texto="El producto debe existir en el catálogo." ocl="product.allInstances()-&gt;exists(p | p = product_id)"/>
+    <precondiciones texto="Ningun registro de sale_line usa este product." ocl="sale_line.allInstances()-&gt;select(x | x.product = self)-&gt;isEmpty()"/>
+    <postcondiciones texto="El producto queda inactivo y deja de aparecer como disponible para vender." ocl="self.is_active = false"/>
+  </operaciones>
+  <operaciones identificador="OP-05" nombre="change_product_price" origen_cim="HU-07" descripcion="Cambia el precio vigente de un producto; las ventas siguientes usan el precio nuevo." salida="El producto con el precio actualizado." salida_es_coleccion="false" naturaleza="actualizacion" entidad_propietaria="//@entidades.0">
+    <entradas nombre="product_id" tipo_logico="referencia" obligatorio="true" descripcion="Identificador del producto cuyo precio cambia."/>
+    <entradas nombre="unit_price" tipo_logico="decimal" obligatorio="true" descripcion="Precio unitario nuevo del producto."/>
+    <precondiciones texto="El producto debe existir en el catálogo." ocl="product.allInstances()-&gt;exists(p | p = product_id)"/>
+    <precondiciones texto="El precio nuevo debe ser mayor que cero." ocl="unit_price &gt; 0"/>
+    <postcondiciones texto="El producto queda con el precio nuevo." ocl="self.unit_price = unit_price"/>
+  </operaciones>
+  <operaciones identificador="OP-06" nombre="register_customer" origen_cim="HU-02" descripcion="Registra un cliente que pide factura con sus datos: nombre, cédula o RUC, teléfono y dirección." salida="El cliente registrado con todos sus datos." salida_es_coleccion="false" naturaleza="creacion" entidad_propietaria="//@entidades.1">
+    <entradas nombre="customer_name" tipo_logico="texto" obligatorio="true" descripcion="Nombre completo del cliente."/>
+    <entradas nombre="identification_number" tipo_logico="texto" obligatorio="true" descripcion="Cédula o RUC del cliente."/>
+    <entradas nombre="phone" tipo_logico="texto" obligatorio="true" descripcion="Teléfono de contacto."/>
+    <entradas nombre="address" tipo_logico="texto" obligatorio="true" descripcion="Dirección del cliente."/>
+    <precondiciones texto="No puede existir otro cliente con la misma cédula o RUC." ocl="customer.allInstances()-&gt;forAll(c | c.identification_number &lt;&gt; identification_number)"/>
+    <postcondiciones texto="El cliente queda registrado con su nombre, cédula o RUC, teléfono y dirección." ocl="self.customer_name = customer_name and self.identification_number = identification_number and self.phone = phone and self.address = address"/>
+    <postcondiciones texto="El cliente nace vigente." ocl="self.is_active = true"/>
+  </operaciones>
+  <operaciones identificador="OP-07" nombre="list_customers" origen_cim="HU-02" descripcion="Lista los clientes registrados con sus datos de identificación y contacto." salida="La lista de clientes con sus datos." salida_es_coleccion="true" naturaleza="listado" entidad_propietaria="//@entidades.1">
+    <entradas nombre="identification_number" tipo_logico="texto" obligatorio="false" descripcion="Cédula o RUC del cliente buscado." coincidencia="exacta"/>
+    <precondiciones texto="No requiere condiciones previas." ocl="true"/>
+    <postcondiciones texto="Se devuelven los clientes registrados." ocl="true"/>
+  </operaciones>
+  <operaciones identificador="OP-08" nombre="update_customer" origen_cim="HU-02" descripcion="Corrige los datos de un cliente registrado." salida="El cliente actualizado." salida_es_coleccion="false" naturaleza="actualizacion" entidad_propietaria="//@entidades.1">
+    <entradas nombre="customer_id" tipo_logico="referencia" obligatorio="true" descripcion="Identificador del cliente que se corrige."/>
+    <entradas nombre="customer_name" tipo_logico="texto" obligatorio="true" descripcion="Nombre corregido del cliente."/>
+    <entradas nombre="identification_number" tipo_logico="texto" obligatorio="true" descripcion="Cédula o RUC corregido del cliente."/>
+    <entradas nombre="phone" tipo_logico="texto" obligatorio="true" descripcion="Teléfono corregido."/>
+    <entradas nombre="address" tipo_logico="texto" obligatorio="true" descripcion="Dirección corregida."/>
+    <precondiciones texto="El cliente debe existir." ocl="customer.allInstances()-&gt;exists(c | c = customer_id)"/>
+    <precondiciones texto="La cédula o RUC no puede estar usada por otro cliente." ocl="customer.allInstances()-&gt;forAll(c | c = customer_id or c.identification_number &lt;&gt; identification_number)"/>
+    <postcondiciones texto="El cliente queda con los datos corregidos." ocl="self.customer_name = customer_name and self.identification_number = identification_number and self.phone = phone and self.address = address"/>
+  </operaciones>
+  <operaciones identificador="OP-09" nombre="deactivate_customer" origen_cim="HU-02" descripcion="Da de baja un cliente que ya no se usa." salida="El cliente dado de baja." salida_es_coleccion="false" naturaleza="eliminacion" entidad_propietaria="//@entidades.1">
+    <entradas nombre="customer_id" tipo_logico="referencia" obligatorio="true" descripcion="Identificador del cliente que se da de baja."/>
+    <precondiciones texto="El cliente debe existir." ocl="customer.allInstances()-&gt;exists(c | c = customer_id)"/>
+    <precondiciones texto="Ningun registro de invoice usa este customer." ocl="invoice.allInstances()-&gt;select(x | x.customer = self)-&gt;isEmpty()"/>
+    <postcondiciones texto="El cliente queda inactivo." ocl="self.is_active = false"/>
+  </operaciones>
+  <operaciones identificador="OP-10" nombre="register_sale" origen_cim="HU-03" otras_historias="HU-04" descripcion="Registra la venta con los productos y cantidades que se lleva el cliente, aplica el descuento permitido y calcula valor, subtotal, IVA y total, descontando la existencia." salida="La venta registrada con su valor, descuento, subtotal, IVA y total." salida_es_coleccion="false" naturaleza="creacion" entidad_propietaria="//@entidades.2">
+    <entradas nombre="lines" tipo_logico="lista" tipo_elemento="sale_line" obligatorio="true" descripcion="Líneas de la venta: producto, cantidad y precio de venta de cada renglón."/>
+    <entradas nombre="discount_percentage" tipo_logico="decimal" obligatorio="true" descripcion="Porcentaje de descuento de cliente frecuente, de 0 a 10."/>
+    <precondiciones texto="La venta debe tener al menos un producto." ocl="lines-&gt;size() &gt; 0"/>
+    <precondiciones texto="Cada línea debe llevar una cantidad mayor que cero." ocl="lines-&gt;forAll(l | l.quantity &gt; 0)"/>
+    <precondiciones texto="No se puede vender de un producto una cantidad mayor a su existencia disponible." ocl="lines-&gt;forAll(l | product.allInstances()-&gt;any(p | p = l.product).stock &gt;= l.quantity)"/>
+    <precondiciones texto="El descuento no puede superar el 10%." ocl="discount_percentage &gt;= 0 and discount_percentage &lt;= 10"/>
+    <postcondiciones texto="La venta queda registrada con el porcentaje de descuento indicado." ocl="self.discount_percentage = discount_percentage"/>
+    <postcondiciones texto="El valor de la venta es la suma de los importes de sus líneas." ocl="self.sale_amount = lines-&gt;collect(l | l.line_amount)-&gt;sum()"/>
+    <postcondiciones texto="El valor del descuento es el porcentaje aplicado sobre el valor de la venta." ocl="self.discount_amount = self.sale_amount * discount_percentage / 100"/>
+    <postcondiciones texto="El subtotal es el valor de la venta menos el descuento." ocl="self.subtotal = self.sale_amount - self.discount_amount"/>
+    <postcondiciones texto="El IVA es el 15% del subtotal ya descontado." ocl="self.vat_amount = self.subtotal * 0.15"/>
+    <postcondiciones texto="El total es el subtotal más el IVA." ocl="self.total = self.subtotal + self.vat_amount"/>
+    <postcondiciones texto="La existencia de cada producto vendido disminuye en la cantidad de su línea." ocl="lines-&gt;forAll(l | product.allInstances()-&gt;any(p | p = l.product).stock = product.allInstances()-&gt;any(p | p = l.product).stock@pre - l.quantity)"/>
+  </operaciones>
+  <operaciones identificador="OP-11" nombre="issue_invoice" origen_cim="HU-05" descripcion="Emite la factura de una venta con número único del SRI, fecha de emisión, importes y datos del cliente o a nombre de consumidor final." salida="La factura emitida con su número, fecha, importes y datos del comprador." salida_es_coleccion="false" naturaleza="creacion" entidad_propietaria="//@entidades.4">
+    <entradas nombre="sale_id" tipo_logico="referencia" obligatorio="true" descripcion="Identificador de la venta que la factura respalda."/>
+    <entradas nombre="customer_id" tipo_logico="referencia" obligatorio="false" descripcion="Identificador del cliente cuyos datos lleva la factura; vacío si es consumidor final."/>
+    <entradas nombre="invoice_number" tipo_logico="texto" obligatorio="true" descripcion="Número de la factura con formato del SRI (establecimiento, punto de emisión y secuencial), asignado siguiendo el secuencial."/>
+    <precondiciones texto="La venta debe existir." ocl="sale.allInstances()-&gt;exists(s | s = sale_id)"/>
+    <precondiciones texto="La venta no debe tener ya una factura emitida." ocl="invoice.allInstances()-&gt;forAll(i | i.sale &lt;&gt; sale_id)"/>
+    <precondiciones texto="Si se indican datos del cliente, el cliente debe existir y estar vigente." ocl="customer_id &lt;&gt; null implies customer.allInstances()-&gt;exists(c | c = customer_id and c.is_active = true)"/>
+    <precondiciones texto="El número de factura no puede repetirse con ninguna factura anterior." ocl="invoice.allInstances()-&gt;forAll(i | i.invoice_number &lt;&gt; invoice_number)"/>
+    <postcondiciones texto="La factura lleva el número asignado según el secuencial." ocl="self.invoice_number = invoice_number"/>
+    <postcondiciones texto="La factura respalda la venta indicada." ocl="self.sale = sale_id"/>
+    <postcondiciones texto="La factura toma de la venta el subtotal sin IVA, el IVA y el total." ocl="self.subtotal = sale.allInstances()-&gt;any(s | s = sale_id).subtotal and self.vat_amount = sale.allInstances()-&gt;any(s | s = sale_id).vat_amount and self.total = sale.allInstances()-&gt;any(s | s = sale_id).total"/>
+    <postcondiciones texto="Si se dieron los datos del cliente, la factura lleva su nombre, cédula o RUC, teléfono y dirección." ocl="customer_id &lt;&gt; null implies self.buyer_name = customer.allInstances()-&gt;any(c | c = customer_id).customer_name and self.buyer_identification = customer.allInstances()-&gt;any(c | c = customer_id).identification_number and self.buyer_phone = customer.allInstances()-&gt;any(c | c = customer_id).phone and self.buyer_address = customer.allInstances()-&gt;any(c | c = customer_id).address"/>
+    <postcondiciones texto="Si no se dieron los datos del cliente, la factura sale a nombre de consumidor final." ocl="customer_id = null implies self.buyer_name = 'Consumidor final'"/>
+    <postcondiciones texto="La factura nace emitida y sin fecha de anulación." ocl="self.status = 'emitida' and self.void_datetime = null"/>
+  </operaciones>
+  <operaciones identificador="OP-12" nombre="void_invoice" origen_cim="HU-06" descripcion="Anula una factura emitida por error: la conserva marcada como anulada y devuelve las cantidades de sus productos a la existencia." salida="La factura anulada." salida_es_coleccion="false" naturaleza="accion" entidad_propietaria="//@entidades.4">
+    <entradas nombre="invoice_id" tipo_logico="referencia" obligatorio="true" descripcion="Identificador de la factura que se anula."/>
+    <precondiciones texto="La factura debe existir." ocl="invoice.allInstances()-&gt;exists(i | i = invoice_id)"/>
+    <precondiciones texto="La factura debe estar emitida, no anulada." ocl="self.status = 'emitida'"/>
+    <postcondiciones texto="La factura queda guardada marcada como anulada." ocl="self.status = 'anulada'"/>
+    <postcondiciones texto="La factura conserva la fecha y hora en que se anuló." ocl="self.void_datetime = ahora"/>
+    <postcondiciones texto="Las cantidades de los productos de la venta respaldada vuelven a la existencia." ocl="self.sale.sale_line-&gt;forAll(l | product.allInstances()-&gt;any(p | p = l.product).stock = product.allInstances()-&gt;any(p | p = l.product).stock@pre + l.quantity)"/>
+  </operaciones>
+  <operaciones identificador="OP-13" nombre="list_restock_alerts" origen_cim="HU-08" descripcion="Muestra el aviso de productos por pedir: los productos activos cuya existencia quedó por debajo de su cantidad mínima de aviso." salida="La lista de productos por debajo de su cantidad mínima de aviso, con su existencia y su mínimo." salida_es_coleccion="true" naturaleza="listado" entidad_propietaria="//@entidades.0">
+    <precondiciones texto="No requiere condiciones previas." ocl="true"/>
+    <postcondiciones texto="Solo aparecen los productos activos con existencia por debajo de su cantidad mínima de aviso." ocl="result-&gt;forAll(p | p.is_active = true and p.stock &lt; p.minimum_stock)"/>
+  </operaciones>
+  <operaciones identificador="OP-14" nombre="get_daily_summary" origen_cim="HU-09" descripcion="Consulta el resumen del día: total vendido y cantidad de facturas emitidas, sin contar las anuladas." salida="El total vendido y la cantidad de facturas del día." salida_es_coleccion="false" naturaleza="consulta" entidad_propietaria="//@entidades.4">
+    <entradas nombre="summary_date" tipo_logico="fecha" obligatorio="true" descripcion="Día del que se consulta el cierre."/>
+    <resultado nombre="total_sold" tipo_logico="decimal" descripcion="Suma de los totales de las facturas emitidas ese día, sin contar las anuladas."/>
+    <resultado nombre="invoice_count" tipo_logico="entero" descripcion="Cantidad de facturas emitidas ese día, sin contar las anuladas."/>
+    <precondiciones texto="No requiere condiciones previas." ocl="true"/>
+    <postcondiciones texto="El total vendido es la suma de los totales de las facturas emitidas ese día." ocl="result.total_sold = invoice.allInstances()-&gt;select(i | i.issue_datetime = summary_date and i.status = 'emitida')-&gt;collect(i | i.total)-&gt;sum()"/>
+    <postcondiciones texto="La cantidad de facturas es el número de facturas emitidas ese día, sin contar las anuladas." ocl="result.invoice_count = invoice.allInstances()-&gt;select(i | i.issue_datetime = summary_date and i.status = 'emitida')-&gt;size()"/>
+  </operaciones>
+  <operaciones identificador="OP-15" nombre="list_best_selling_products" origen_cim="HU-09" descripcion="Lista los productos más vendidos del día, sumando las cantidades vendidas en las facturas emitidas y excluyendo las anuladas." salida="La lista de productos vendidos ese día con la cantidad total vendida de cada uno." salida_es_coleccion="true" naturaleza="listado" entidad_propietaria="//@entidades.0">
+    <entradas nombre="summary_date" tipo_logico="fecha" obligatorio="true" descripcion="Día del que se consultan los productos más vendidos."/>
+    <resultado nombre="product_name" tipo_logico="texto" descripcion="Nombre del producto vendido."/>
+    <resultado nombre="sold_quantity" tipo_logico="entero" descripcion="Cantidad total vendida del producto ese día en facturas emitidas."/>
+    <precondiciones texto="No requiere condiciones previas." ocl="true"/>
+    <postcondiciones texto="Cada producto devuelto tiene su cantidad vendida calculada sobre las líneas de las facturas emitidas ese día." ocl="result-&gt;forAll(r | r.sold_quantity = invoice.allInstances()-&gt;select(i | i.issue_datetime = summary_date and i.status = 'emitida')-&gt;collect(i | i.sale.sale_line)-&gt;select(l | l.product.product_name = r.product_name)-&gt;collect(l | l.quantity)-&gt;sum())"/>
+  </operaciones>
+  <operaciones identificador="OP-16" nombre="get_product" origen_cim="HU-01" descripcion="Gestion basica del catalogo (patron P1, derivada): Devuelve un product por su identificador." salida="El product pedido." salida_es_coleccion="false" naturaleza="consulta" entidad_propietaria="//@entidades.0">
+    <entradas nombre="product_id" tipo_logico="referencia" obligatorio="true" descripcion="Identificador del registro de product."/>
+    <precondiciones texto="No requiere condiciones previas." ocl="true"/>
+    <postcondiciones texto="Se devuelve el product pedido." ocl="result = self"/>
+  </operaciones>
+  <operaciones identificador="OP-17" nombre="get_customer" origen_cim="HU-02" descripcion="Gestion basica del catalogo (patron P1, derivada): Devuelve un customer por su identificador." salida="El customer pedido." salida_es_coleccion="false" naturaleza="consulta" entidad_propietaria="//@entidades.1">
+    <entradas nombre="customer_id" tipo_logico="referencia" obligatorio="true" descripcion="Identificador del registro de customer."/>
+    <precondiciones texto="No requiere condiciones previas." ocl="true"/>
+    <postcondiciones texto="Se devuelve el customer pedido." ocl="result = self"/>
+  </operaciones>
+</pim:PIMCompleto>

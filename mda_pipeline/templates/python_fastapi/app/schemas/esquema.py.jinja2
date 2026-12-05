@@ -1,0 +1,114 @@
+"""Contratos de entrada y salida de las rutas de '{{ entidad }}'.
+
+Generado automaticamente desde los campos declarados en el PSM. No editar a mano.
+"""
+{% if importes_python %}
+
+{% for linea in importes_python %}
+{{ linea }}
+{% endfor %}
+{% endif %}
+
+from pydantic import BaseModel
+{% set con_opciones = contratos | map(attribute="entradas") | sum(start=[]) | selectattr("admitidos") | list %}
+{% set con_publicadas = contratos | map(attribute="entradas") | sum(start=[]) | selectattr("publicadas") | list %}
+{% set con_omision = contratos | map(attribute="entradas") | sum(start=[]) | rejectattr("por_omision", "none") | list %}
+{% if con_publicadas or con_omision %}
+from pydantic import Field
+{% endif %}
+{% if con_opciones %}
+from pydantic import field_validator
+import unicodedata
+
+
+def _sin_tildes(texto: str) -> str:
+    return "".join(c for c in unicodedata.normalize("NFD", texto) if unicodedata.category(c) != "Mn").casefold()
+
+
+def _variantes(texto: str) -> set[str]:
+    """La palabra y su singular: «rollos» y «volquetadas» nombran «rollo» y «volquetada»."""
+    variantes = {texto}
+    if texto.endswith("es") and len(texto) > 3:
+        variantes.add(texto[:-2])
+    if texto.endswith("s") and len(texto) > 2:
+        variantes.add(texto[:-1])
+    return variantes
+
+
+def normalizar_opcion(valor: object, admitidos: list[str]) -> object:
+    """El valor admitido que el usuario quiso escribir, sin importar tildes, mayusculas ni plural (OE4, F13)."""
+    if not isinstance(valor, str):
+        return valor
+    buscado = _sin_tildes(valor.strip())
+    exacto = next((a for a in admitidos if _sin_tildes(a) == buscado), None)
+    if exacto is not None:
+        return exacto
+    return next((a for a in admitidos if _sin_tildes(a) in _variantes(buscado)), valor)
+{% endif %}
+
+{% for contrato in contratos %}
+{% for elemento in contrato.elementos %}
+
+class {{ elemento.clase }}(BaseModel):
+    """Cada elemento de una lista de {{ contrato.operacion.identificador }}: un '{{ elemento.entidad }}'."""
+
+{% for campo in elemento.campos %}
+{% if campo.opcional %}
+    {{ campo.nombre }}: {{ campo.anotacion }} | None = None{% if campo.nota %}  # {{ campo.nota }}{% endif %}
+
+{% else %}
+    {{ campo.nombre }}: {{ campo.anotacion }}{% if campo.nota %}  # {{ campo.nota }}{% endif %}
+
+{% endif %}
+{% endfor %}
+
+{% endfor %}
+
+class {{ contrato.clase_entrada }}(BaseModel):
+    """Entrada de {{ contrato.operacion.identificador }} ({{ contrato.ruta.metodo }} {{ contrato.ruta.ruta | texto_docstring }})."""
+{% if contrato.entradas %}
+
+{% for campo in contrato.entradas %}
+{% if campo.publicadas %}
+{# Se publican en el OpenAPI sin validarlas aqui: las hace cumplir el CHECK de la base. #}
+{% if campo.por_omision is not none %}
+    {{ campo.nombre }}: {{ campo.anotacion }} = Field(default={{ campo.por_omision | tojson }}, validate_default=True, json_schema_extra={{ campo.publicadas | tojson }})
+{% elif campo.opcional %}
+    {{ campo.nombre }}: {{ campo.anotacion }} | None = Field(default=None, json_schema_extra={{ campo.publicadas | tojson }})
+{% else %}
+    {{ campo.nombre }}: {{ campo.anotacion }} = Field(json_schema_extra={{ campo.publicadas | tojson }})
+{% endif %}
+{% elif campo.por_omision is not none %}
+    {# R4: la entrada opcional toma el valor_inicial de su atributo; Pydantic lo convierte a su tipo. #}
+    {{ campo.nombre }}: {{ campo.anotacion }} = Field(default={{ campo.por_omision | tojson }}, validate_default=True)
+{% elif campo.opcional %}
+    {{ campo.nombre }}: {{ campo.anotacion }} | None = None
+{% else %}
+    {{ campo.nombre }}: {{ campo.anotacion }}
+{% endif %}
+{% endfor %}
+{% for campo in contrato.entradas if campo.admitidos %}
+
+    @field_validator("{{ campo.nombre }}", mode="before")
+    @classmethod
+    def _{{ campo.nombre }}_admitido(cls, valor: object) -> object:
+        return normalizar_opcion(valor, {{ campo.admitidos | tojson }})
+{% endfor %}
+{% else %}
+
+    # La operacion no declara datos de entrada.
+{% endif %}
+
+
+class {{ contrato.clase_salida }}(BaseModel):
+    """Salida de {{ contrato.operacion.identificador }}: {{ contrato.operacion.salida | texto_docstring }}."""
+
+{% for campo in contrato.salidas %}
+{% if campo.opcional %}
+    {{ campo.nombre }}: {{ campo.anotacion }} | None = None
+{% else %}
+    {{ campo.nombre }}: {{ campo.anotacion }}
+{% endif %}
+{% endfor %}
+
+{% endfor %}

@@ -1,0 +1,86 @@
+# Sistema generado: PostgreSQL, servicio y frontend. No editar a mano.
+# El DDL lo aplica la Macro-QA como etapa propia.
+name: {{ proyecto }}
+
+services:
+  db:
+    image: {{ imagen_postgres }}
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: app
+      # Zona horaria del negocio: CURRENT_TIMESTAMP y CURRENT_DATE en hora local.
+      TZ: {{ zona_horaria }}
+      PGTZ: {{ zona_horaria }}
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d app"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+    volumes:
+      - datos:/var/lib/postgresql/data
+{% if autonomo %}
+      # Proyecto autonomo: el esquema se aplica al crear la base por primera vez.
+      - ./sql/schema.sql:/docker-entrypoint-initdb.d/01_schema.sql:ro
+{% endif %}
+    labels:
+      {{ clave_etiqueta }}: "{{ etiqueta }}"
+
+  app:
+    build: .
+    environment:
+      DATABASE_URL: postgresql+psycopg://postgres:postgres@db:5432/app
+      # Usuarios de prueba (uno por rol): la Macro-QA y la demostracion los usan; el
+      # despliegue normal arranca sin cuentas y la primera visita crea al administrador.
+      USUARIOS_DE_PRUEBA: "{{ 'true' if usuarios_de_prueba else 'false' }}"
+      # La sesion de la base y el reloj del servicio, en la zona del negocio.
+      TZ: {{ zona_horaria }}
+      PGTZ: {{ zona_horaria }}
+    depends_on:
+      db:
+        condition: service_healthy
+    # Puerto de host efimero y solo en loopback: dos Macro-QA simultaneas no
+    # colisionan y el servicio no queda expuesto fuera de la maquina.
+    ports:
+{% if autonomo %}
+      - "127.0.0.1:${PUERTO_API:-8000}:8000"
+{% else %}
+      - "127.0.0.1::8000"
+{% endif %}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=2)"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+      start_period: 5s
+    labels:
+      {{ clave_etiqueta }}: "{{ etiqueta }}"
+
+  # Frontend: la app generica y el modelo de este sistema, con proxy de /api/ al
+  # servicio (ADR-021). Arranca cuando el servicio ya responde.
+  web:
+    build:
+      context: .
+      dockerfile: Dockerfile.web
+    depends_on:
+      app:
+        condition: service_healthy
+    ports:
+{% if autonomo %}
+      - "127.0.0.1:${PUERTO_WEB:-8080}:80"
+{% else %}
+      - "127.0.0.1::80"
+{% endif %}
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1/"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+      start_period: 3s
+    labels:
+      {{ clave_etiqueta }}: "{{ etiqueta }}"
+
+volumes:
+  datos:
+    labels:
+      {{ clave_etiqueta }}: "{{ etiqueta }}"

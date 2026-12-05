@@ -1,0 +1,73 @@
+classDiagram
+  direction LR
+  class product {
+    <<entity>>
+    +name: texto [1]
+    +price: decimal [1]
+    +stock: entero [1] = 0
+    +minimum_stock: entero [1]
+    +is_active: booleano [1] = true
+    +register_product(name: texto, price: decimal, stock: entero, minimum_stock: entero) product
+    +list_products(name: texto) lista~product~
+    +get_product(product_id: referencia) product
+    +update_product(product_id: referencia, name: texto, price: decimal, stock: entero, minimum_stock: entero) product
+    +deactivate_product(product_id: referencia) product
+    +list_restock_alerts() lista~product~
+    +list_top_selling_products(summary_date: fecha) lista~resultado~
+  }
+  class customer {
+    <<entity>>
+    +full_name: texto [1]
+    +document_number: texto [1]
+    +phone: texto [1]
+    +address: texto [1]
+    +register_customer(full_name: texto, document_number: texto, phone: texto, address: texto) customer
+    +list_customers(full_name: texto) lista~customer~
+    +get_customer(customer_id: referencia) customer
+    +update_customer(customer_id: referencia, full_name: texto, document_number: texto, phone: texto, address: texto) customer
+    +delete_customer(customer_id: referencia) customer
+  }
+  class sale {
+    <<entity>>
+    +sale_datetime: fecha_hora [1] = ahora
+    +discount_percentage: decimal [1] = 0
+    +subtotal: decimal [1] = 0
+    +vat_amount: decimal [1] = 0
+    +total: decimal [1] = 0
+    +register_sale(customer_id: referencia, discount_percentage: decimal, lines: lista~sale_line~) sale
+    +get_sale(sale_id: referencia) sale
+  }
+  class sale_line {
+    <<entity>>
+    +quantity: entero [1]
+    +unit_price: decimal [1]
+    +line_amount: decimal [1] = 0
+  }
+  class invoice {
+    <<entity>>
+    +invoice_number: texto [1]
+    +issue_datetime: fecha_hora [1] = ahora
+    +subtotal: decimal [1] = 0
+    +vat_amount: decimal [1] = 0
+    +total: decimal [1] = 0
+    +status: enumeracion [1] = emitida
+    +void_reason: texto [0..1]
+    +void_datetime: fecha_hora [0..1]
+    +buyer_name: texto [1]
+    +buyer_document_number: texto [0..1]
+    +buyer_phone: texto [0..1]
+    +buyer_address: texto [0..1]
+    +get_invoice(invoice_id: referencia) invoice
+    +list_invoices() lista~invoice~
+    +void_invoice(invoice_id: referencia, void_reason: texto) invoice
+    +get_daily_summary(summary_date: fecha) resultado
+  }
+  sale "1" *-- "1..*" sale_line : REL-01
+  sale_line "*" --> "1" product : REL-02
+  invoice "0..1" --> "1" sale : REL-03
+  sale "*" --> "0..1" customer : REL-04
+  note for product "inv RN-05: self.stock >= 0\ninv RN-07: self.minimum_stock >= 0\ninv RN-16: self.is_active = false implies self.stock >= 0"
+  note for customer "inv RN-14: customer.allInstances()->isUnique(c | c.document_number)"
+  note for sale "inv RN-03: self.discount_percentage >= 0 and self.discount_percentage <= 10\ninv RN-01: self.vat_amount = self.subtotal * 0.15\ninv RN-02: self.total = self.subtotal + self.vat_amount"
+  note for sale_line "inv RN-12: self.quantity > 0\ninv RN-15: self.line_amount = self.quantity * self.unit_price"
+  note for invoice "inv RN-08: invoice.allInstances()->isUnique(i | i.invoice_number)\ninv RN-09: self.status = 'anulada' implies self.void_reason <> null\ninv RN-11: self.buyer_document_number = null implies self.buyer_name = 'Consumidor final'"

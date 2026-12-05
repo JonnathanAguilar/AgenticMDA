@@ -1,0 +1,170 @@
+{
+  "caso": "tienda_mascotas",
+  "version": 1,
+  "estado": "congelado",
+  "texto": "mda_pipeline/corpus/casos/tienda_mascotas/texto.md",
+  "texto_sha256": "74e88b2e89ce2957bf448c173c007f2e417c5552be35db9721230c702e6e93f3",
+  "aclaraciones": "mda_pipeline/corpus/casos/tienda_mascotas/aclaraciones.json",
+  "aclaraciones_sha256": "2dce8aae4e33d01b0004d373ff04b9a81a853520e18480d40ede0fa905a77fa6",
+  "congelado_el": "2026-10-17",
+  "sha256": "7bbb3bea33c94bce11850043b765e8b9aebf69410d8141f74216672287256bef",
+  "nota": "Criterios fijos del caso, derivados del texto del cliente y de sus respuestas en aclaraciones.json (campo origen: una frase del texto, o 'PA-xx: ...' cuando sale de una respuesta). Reglas de medición comunes: (1) montos con 2 decimales y tolerancia de ±0,01; (2) los valores de prueba se eligen lejos de los bordes salvo que el criterio pruebe un borde; (3) 'se rechaza' significa que la API responde con error 4xx y que al consultar después el estado no cambió; (4) cuando un criterio dice 'no se puede', cuenta como cumplido tanto un rechazo como la ausencia de una ruta para hacerlo, siempre que al consultar los datos sigan iguales; (5) lo que el agente declare no verificable cuenta como no cumplido, pero se reporta aparte. Se congela con scripts/congelar_aceptacion.py, que guarda el hash del texto, el de las aclaraciones y el de los criterios. Las interpretaciones del borrador quedan confirmadas: la entrada y la devolución suben la existencia y la salida la baja (texto y PA-03), y el reporte de ventas son las salidas (texto y PA-03). CA-03 cambió respecto del borrador: por PA-05 el producto nuevo empieza con existencia cero y la existencia no se fija a mano. Revisión del 17-oct: (a) la administración de usuarios (PA-02: cada uno con su usuario y solo el dueño los crea) no va como criterio, igual que en kardex_llantas y farmacia: la plataforma siembra un usuario por rol y solo expone /auth/login, de modo que crear usuarios desde la aplicación fallaría por la plataforma y no por el pipeline; los permisos por rol los miden las sondas de la Macro-QA. (b) CA-10 mide que solo las salidas cuentan como ventas; el detalle por producto lo mide CA-25. (c) CA-26 mide la desactivación, que CA-18 a CA-20 dan por hecha.",
+  "criterios": [
+    {
+      "identificador": "CA-01",
+      "funcionalidad": "inventario",
+      "texto": "Se registra una categoría con su nombre y después aparece al consultar las categorías.",
+      "origen": "De cada categoría solo necesitamos registrar un nombre único"
+    },
+    {
+      "identificador": "CA-02",
+      "funcionalidad": "inventario",
+      "texto": "Registrar una segunda categoría con un nombre que ya existe se rechaza, y al consultar sigue habiendo una sola categoría con ese nombre.",
+      "origen": "un nombre único"
+    },
+    {
+      "identificador": "CA-03",
+      "funcionalidad": "inventario",
+      "texto": "Se registra un producto con su código, nombre, categoría y precio de venta, y al consultarlo tiene esos datos y su existencia es cero.",
+      "origen": "Para cada producto guardamos un código único, el nombre, la categoría a la que pertenece, el precio de venta y la cantidad disponible en stock; PA-05: un producto nuevo empieza con stock cero"
+    },
+    {
+      "identificador": "CA-04",
+      "funcionalidad": "inventario",
+      "texto": "Registrar un producto con un código que ya existe se rechaza, y al consultar sigue habiendo un solo producto con ese código.",
+      "origen": "un código único"
+    },
+    {
+      "identificador": "CA-05",
+      "funcionalidad": "inventario",
+      "texto": "Al registrar una entrada de n unidades de un producto que tiene m, su existencia pasa a m+n.",
+      "origen": "entrada, cuando recibimos nuevos productos"
+    },
+    {
+      "identificador": "CA-06",
+      "funcionalidad": "ventas",
+      "texto": "Al registrar una salida de n unidades de un producto que tiene m (con n menor que m), su existencia pasa a m-n.",
+      "origen": "salida, cuando realizamos una venta"
+    },
+    {
+      "identificador": "CA-07",
+      "funcionalidad": "inventario",
+      "texto": "Al registrar una devolución de n unidades de un producto que tiene m, su existencia pasa a m+n.",
+      "origen": "devolución, cuando un cliente devuelve un producto en buen estado; PA-03: Una devolución suma la cantidad devuelta al stock"
+    },
+    {
+      "identificador": "CA-08",
+      "funcionalidad": "inventario",
+      "texto": "Al consultar los movimientos de un producto aparecen sus movimientos, cada uno con su tipo, la cantidad y la fecha.",
+      "origen": "indicando el producto, la cantidad, la fecha y el tipo de movimiento"
+    },
+    {
+      "identificador": "CA-09",
+      "funcionalidad": "reportes",
+      "texto": "El reporte del estado del inventario muestra cada producto con su existencia actual, que coincide con los movimientos registrados.",
+      "origen": "conocer el estado del inventario"
+    },
+    {
+      "identificador": "CA-10",
+      "funcionalidad": "reportes",
+      "texto": "El reporte de ventas solo cuenta las salidas: las entradas y los ajustes registrados en el período no aparecen como ventas.",
+      "origen": "salida, cuando realizamos una venta"
+    },
+    {
+      "identificador": "CA-11",
+      "funcionalidad": "ventas",
+      "texto": "Registrar una salida de n unidades de un producto que tiene m, con n mayor que m, se rechaza, y su existencia sigue siendo m.",
+      "origen": "PA-01: No se puede registrar una salida por más unidades de las que hay en stock"
+    },
+    {
+      "identificador": "CA-12",
+      "funcionalidad": "ventas",
+      "texto": "Registrar una salida por exactamente todas las unidades en existencia se acepta y la existencia del producto queda en cero.",
+      "origen": "PA-01: la existencia de un producto nunca puede quedar en negativo"
+    },
+    {
+      "identificador": "CA-13",
+      "funcionalidad": "inventario",
+      "texto": "No se puede cambiar a mano la existencia de un producto al modificar sus datos: después de intentarlo, al consultarlo su existencia sigue igual.",
+      "origen": "PA-05: La cantidad en stock no se edita a mano en la ficha del producto"
+    },
+    {
+      "identificador": "CA-14",
+      "funcionalidad": "inventario",
+      "texto": "Al registrar un ajuste con cantidad contada c para un producto, su existencia pasa a c, y el ajuste aparece en sus movimientos con la cantidad contada, la fecha y el motivo.",
+      "origen": "PA-05: Con un ajuste que deja la cantidad contada. El ajuste es un movimiento más: guarda el producto, la cantidad contada, la fecha y el motivo"
+    },
+    {
+      "identificador": "CA-15",
+      "funcionalidad": "inventario",
+      "texto": "Registrar un ajuste con una cantidad contada negativa se rechaza, y la existencia del producto no cambia.",
+      "origen": "PA-01: la existencia de un producto nunca puede quedar en negativo"
+    },
+    {
+      "identificador": "CA-16",
+      "funcionalidad": "ventas",
+      "texto": "Se registra una salida de n unidades de un producto con precio p; luego se cambia el precio del producto a q. En el reporte de ventas, el monto de esa venta sigue siendo n × p.",
+      "origen": "PA-03: cada venta guarda el precio del producto al momento de vender, para que el monto vendido no cambie aunque después se modifique el precio del producto"
+    },
+    {
+      "identificador": "CA-17",
+      "funcionalidad": "reportes",
+      "texto": "En el reporte de ventas de un período, las devoluciones registradas aparecen aparte de las ventas, y el monto vendido es el mismo que antes de registrarlas.",
+      "origen": "PA-03: en el reporte de ventas se muestra aparte, sin restarse del monto vendido"
+    },
+    {
+      "identificador": "CA-18",
+      "funcionalidad": "inventario",
+      "texto": "Registrar una entrada, una salida, una devolución o un ajuste de un producto inactivo se rechaza en cada caso, y su existencia no cambia.",
+      "origen": "PA-04: A un producto inactivo no se le puede registrar ningún movimiento"
+    },
+    {
+      "identificador": "CA-19",
+      "funcionalidad": "inventario",
+      "texto": "Un producto inactivo que tenía movimientos sigue mostrando su historial de movimientos y aparece en el reporte del estado del inventario.",
+      "origen": "PA-04: pero sí se puede consultar su historial de movimientos y aparece en los reportes"
+    },
+    {
+      "identificador": "CA-20",
+      "funcionalidad": "inventario",
+      "texto": "Al volver a activar un producto inactivo, se le puede registrar una entrada y su existencia sube en esa cantidad.",
+      "origen": "PA-04: Se puede volver a activar"
+    },
+    {
+      "identificador": "CA-21",
+      "funcionalidad": "inventario",
+      "texto": "No se puede borrar un producto: después de intentarlo, el producto sigue apareciendo al consultar los productos.",
+      "origen": "PA-04: Queda guardado pero inactivo"
+    },
+    {
+      "identificador": "CA-22",
+      "funcionalidad": "inventario",
+      "texto": "Borrar una categoría que tiene productos se rechaza, y la categoría sigue apareciendo al consultar las categorías.",
+      "origen": "PA-04: Una categoría que tiene productos no se puede borrar"
+    },
+    {
+      "identificador": "CA-23",
+      "funcionalidad": "reportes",
+      "texto": "El reporte del estado del inventario agrupa los productos por categoría: cada producto aparece en el grupo de su categoría.",
+      "origen": "PA-06: El reporte de inventario muestra la existencia actual de cada producto agrupada por categoría"
+    },
+    {
+      "identificador": "CA-24",
+      "funcionalidad": "reportes",
+      "texto": "El reporte de ventas con un rango de fechas incluye las salidas registradas dentro del rango y excluye las registradas fuera de él.",
+      "origen": "PA-06: El reporte de ventas permite elegir un rango de fechas"
+    },
+    {
+      "identificador": "CA-25",
+      "funcionalidad": "reportes",
+      "texto": "En el reporte de ventas de un período, cada producto muestra la cantidad vendida y el monto vendido, y el total del período es la suma de los montos de los productos.",
+      "origen": "PA-06: muestra, por producto, la cantidad vendida y el monto vendido en ese período, con el total del período"
+    },
+    {
+      "identificador": "CA-26",
+      "funcionalidad": "inventario",
+      "texto": "Un producto se puede desactivar: después de hacerlo, al consultarlo aparece como inactivo y sigue existiendo.",
+      "origen": "PA-04: Queda guardado pero inactivo"
+    }
+  ]
+}

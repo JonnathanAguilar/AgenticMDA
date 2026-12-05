@@ -1,0 +1,718 @@
+{
+  "dominio": "gestión de farmacia minorista (ventas, inventario por lote, compras a proveedores y facturación)",
+  "resumen": "La farmacia necesita una aplicación web sencilla donde el dueño y los empleados del mostrador, cada uno con su propio usuario y clave, registren las ventas de medicamentos y emitan la factura correspondiente (como consumidor final o con los datos del cliente), registren las compras a proveedores con su lote, fecha de caducidad y costo, y consulten en todo momento la existencia por lote y el estado del inventario. La venta solo se permite si hay existencia suficiente en lotes no caducados, y el sistema descuenta primero del lote que caduca antes. Además se consultan reportes de ventas por rango de fechas y el inventario valorizado. Solo el dueño administra los usuarios de los empleados; en todo lo demás ambos roles tienen las mismas funciones.",
+  "glosario": [
+    {
+      "termino": "Medicamento",
+      "identificador": "product",
+      "definicion": "Artículo que la farmacia vende. Se identifica por su nombre y su presentación, y tiene un precio de venta vigente. Su existencia no se guarda en el medicamento sino en sus lotes.",
+      "sinonimos": [
+        "producto",
+        "medicamento de venta"
+      ]
+    },
+    {
+      "termino": "Lote",
+      "identificador": "batch",
+      "definicion": "Partida concreta de un medicamento, identificada por su número de lote y su fecha de caducidad, de la que se lleva la cantidad disponible. Un medicamento puede tener varios lotes y cada lote pertenece a un solo medicamento.",
+      "sinonimos": [
+        "lote del medicamento",
+        "partida"
+      ]
+    },
+    {
+      "termino": "Existencia",
+      "identificador": "stock",
+      "definicion": "Cantidad disponible de un lote en un momento dado. La existencia total de un medicamento es la suma de las cantidades de sus lotes.",
+      "sinonimos": [
+        "cantidad disponible",
+        "stock"
+      ]
+    },
+    {
+      "termino": "Venta",
+      "identificador": "sale",
+      "definicion": "Transacción en la que un cliente se lleva uno o varios medicamentos con sus cantidades. Tiene fecha, total a pagar y una factura asociada.",
+      "sinonimos": [
+        "venta de mostrador"
+      ]
+    },
+    {
+      "termino": "Línea de venta",
+      "identificador": "sale_line",
+      "definicion": "Renglón de una venta que une un medicamento con la cantidad vendida y el precio de venta aplicado, y del que resulta el importe de ese renglón.",
+      "sinonimos": [
+        "detalle de la venta",
+        "renglón de la venta"
+      ]
+    },
+    {
+      "termino": "Compra",
+      "identificador": "purchase",
+      "definicion": "Transacción en la que la farmacia adquiere medicamentos a un proveedor. Registra el proveedor, la fecha y el total de la compra.",
+      "sinonimos": [
+        "compra a proveedor",
+        "adquisición"
+      ]
+    },
+    {
+      "termino": "Línea de compra",
+      "identificador": "purchase_line",
+      "definicion": "Renglón de una compra que une un medicamento con su lote, su fecha de caducidad, el costo de compra y la cantidad comprada; es lo que hace aumentar la existencia de ese lote.",
+      "sinonimos": [
+        "detalle de la compra",
+        "renglón de la compra"
+      ]
+    },
+    {
+      "termino": "Proveedor",
+      "identificador": "supplier",
+      "definicion": "Persona o empresa a la que la farmacia le compra medicamentos. Se identifica por su nombre y su identificación, que no se repite entre proveedores.",
+      "sinonimos": [
+        "distribuidor"
+      ]
+    },
+    {
+      "termino": "Cliente",
+      "identificador": "customer",
+      "definicion": "Persona a la que se le factura una venta con sus datos. Se identifica por su nombre y su cédula o RUC, que no se repite entre clientes; el teléfono y la dirección son opcionales.",
+      "sinonimos": [
+        "comprador",
+        "cliente facturado"
+      ]
+    },
+    {
+      "termino": "Consumidor final",
+      "identificador": "final_consumer",
+      "definicion": "Forma de facturar una venta cuando el cliente no entrega sus datos. La factura se emite a nombre de consumidor final, sin cédula, RUC, teléfono ni dirección.",
+      "sinonimos": [
+        "venta sin datos de cliente"
+      ]
+    },
+    {
+      "termino": "Factura",
+      "identificador": "invoice",
+      "definicion": "Comprobante de una venta que se puede imprimir. Contiene los medicamentos, cantidades y total de la venta y, si la venta se factura con datos de cliente, su nombre y su cédula o RUC y, si se dieron, su teléfono y su dirección. No se envía al SRI desde la aplicación.",
+      "sinonimos": [
+        "comprobante de venta"
+      ]
+    },
+    {
+      "termino": "Usuario",
+      "identificador": "user",
+      "definicion": "Persona que entra al sistema con su nombre, su nombre de usuario y su clave. Puede ser el dueño o un empleado, y esa condición determina si puede administrar usuarios.",
+      "sinonimos": [
+        "cuenta de acceso"
+      ]
+    },
+    {
+      "termino": "Rol",
+      "identificador": "role",
+      "definicion": "Condición de un usuario dentro del sistema: dueño o empleado. Solo el dueño puede crear y administrar usuarios; en las demás funciones ambos roles son iguales.",
+      "sinonimos": [
+        "tipo de usuario",
+        "perfil"
+      ]
+    },
+    {
+      "termino": "Reporte de ventas",
+      "identificador": "sales_report",
+      "definicion": "Consulta de las ventas realizadas en un rango de fechas elegido, con el detalle de cada venta y la suma de sus totales.",
+      "sinonimos": [
+        "reporte de ventas por fechas"
+      ]
+    },
+    {
+      "termino": "Estado del inventario",
+      "identificador": "inventory_status",
+      "definicion": "Consulta que muestra cada medicamento con su existencia total y su precio de venta, la cantidad de medicamentos registrados y la suma del valor de la existencia.",
+      "sinonimos": [
+        "reporte de inventario",
+        "inventario valorizado"
+      ]
+    }
+  ],
+  "actores": [
+    {
+      "identificador": "owner",
+      "nombre": "Dueño",
+      "descripcion": "Propietario de la farmacia. Entra con su propio usuario y clave, atiende el mostrador como cualquier empleado y además es el único que crea y administra los usuarios de los empleados.",
+      "responsabilidades": [
+        "Crear, consultar, modificar y dar de baja los usuarios del sistema",
+        "Registrar ventas y generar facturas",
+        "Registrar compras a proveedores",
+        "Administrar medicamentos, proveedores y clientes",
+        "Consultar la existencia por lote, el estado del inventario y los reportes de ventas"
+      ],
+      "registrado_como": "user"
+    },
+    {
+      "identificador": "employee",
+      "nombre": "Empleado",
+      "descripcion": "Persona que atiende el mostrador de la farmacia. Entra con su propio usuario y clave y realiza las mismas funciones que el dueño, salvo la administración de usuarios.",
+      "responsabilidades": [
+        "Registrar ventas y generar facturas",
+        "Registrar compras a proveedores",
+        "Administrar medicamentos, proveedores y clientes",
+        "Consultar la existencia por lote, el estado del inventario y los reportes de ventas"
+      ],
+      "registrado_como": "user"
+    }
+  ],
+  "historias_usuario": [
+    {
+      "identificador": "HU-01",
+      "actor": "owner",
+      "otros_actores": [],
+      "necesidad": "Crear, consultar, modificar y dar de baja los usuarios de los empleados y el propio, indicando nombre, nombre de usuario, clave y si es dueño o empleado.",
+      "beneficio": "Que cada persona del mostrador tenga su propio acceso y que solo el dueño controle quién entra al sistema.",
+      "criterios_aceptacion": [
+        "Al registrar un usuario con su nombre, su nombre de usuario y su clave, el usuario aparece en la lista de usuarios.",
+        "Si se intenta registrar un usuario con un nombre de usuario que ya existe, el registro se rechaza y se informa el motivo.",
+        "Al modificar los datos de un usuario, la lista muestra los datos nuevos.",
+        "Al dar de baja un usuario, ese usuario ya no puede ingresar al sistema.",
+        "El usuario queda marcado como dueño o como empleado según lo indicado al registrarlo."
+      ]
+    },
+    {
+      "identificador": "HU-02",
+      "actor": "employee",
+      "otros_actores": [
+        "owner"
+      ],
+      "necesidad": "Ingresar al sistema con mi nombre de usuario y mi clave para atender el mostrador.",
+      "beneficio": "Que cada persona entre con su propio acceso y el sistema le muestre las funciones que le corresponden.",
+      "criterios_aceptacion": [
+        "Al ingresar con un usuario y clave correctos, la persona entra al sistema y ve las funciones que le corresponden.",
+        "Si la clave es incorrecta, el ingreso se rechaza y se informa que los datos no son válidos.",
+        "Si quien entra es un empleado, no ve la opción de administrar usuarios."
+      ]
+    },
+    {
+      "identificador": "HU-03",
+      "actor": "employee",
+      "otros_actores": [
+        "owner"
+      ],
+      "necesidad": "Registrar, consultar, modificar y dar de baja los medicamentos con su nombre, su presentación y su precio de venta.",
+      "beneficio": "Mantener al día el catálogo de lo que la farmacia vende y a qué precio.",
+      "criterios_aceptacion": [
+        "Al registrar un medicamento con nombre, presentación y precio de venta, el medicamento aparece en la lista con esos datos.",
+        "Al modificar el precio de venta de un medicamento, la lista muestra el precio nuevo.",
+        "Al dar de baja un medicamento, deja de aparecer como disponible para la venta.",
+        "Un medicamento dado de baja no puede incluirse en una venta nueva."
+      ]
+    },
+    {
+      "identificador": "HU-04",
+      "actor": "employee",
+      "otros_actores": [
+        "owner"
+      ],
+      "necesidad": "Registrar, consultar, modificar y dar de baja los proveedores con su nombre y su identificación.",
+      "beneficio": "Tener identificados a quién se le compra y poder registrar las compras con su proveedor.",
+      "criterios_aceptacion": [
+        "Al registrar un proveedor con su nombre y su identificación, el proveedor aparece en la lista.",
+        "Si se intenta registrar un proveedor con una identificación que ya existe, el registro se rechaza y se informa el motivo.",
+        "Al modificar los datos de un proveedor, la lista muestra los datos nuevos.",
+        "Al dar de baja un proveedor, deja de aparecer como disponible para registrar compras nuevas."
+      ]
+    },
+    {
+      "identificador": "HU-05",
+      "actor": "employee",
+      "otros_actores": [
+        "owner"
+      ],
+      "necesidad": "Registrar, consultar, modificar y dar de baja los clientes con su nombre y su cédula o RUC y, si los dan, su teléfono y su dirección.",
+      "beneficio": "Poder facturar una venta con los datos del cliente cuando el cliente lo pide.",
+      "criterios_aceptacion": [
+        "Al registrar un cliente con nombre y cédula o RUC, el cliente aparece en la lista con esos datos.",
+        "Si se intenta registrar un cliente con una cédula o RUC que ya existe, el registro se rechaza y se informa el motivo.",
+        "Al registrar un cliente solo con nombre y cédula o RUC, el cliente se guarda sin teléfono ni dirección.",
+        "Al modificar los datos de un cliente, la lista muestra los datos nuevos."
+      ]
+    },
+    {
+      "identificador": "HU-06",
+      "actor": "employee",
+      "otros_actores": [
+        "owner"
+      ],
+      "necesidad": "Registrar las compras a proveedores indicando el proveedor, el medicamento, el lote, la fecha de caducidad, el costo de compra y la cantidad comprada.",
+      "beneficio": "Reponer la existencia de la farmacia y saber de qué lote y a qué costo entró cada medicamento.",
+      "criterios_aceptacion": [
+        "Al registrar una compra con proveedor, medicamento, lote, fecha de caducidad, costo y cantidad, la compra queda registrada y la existencia de ese lote aumenta en la cantidad comprada.",
+        "Si se registra una compra de un medicamento con un lote que ya existe para ese medicamento, el sistema lo informa y no crea un lote repetido.",
+        "Si falta el lote, la fecha de caducidad, el costo o la cantidad, la compra no se registra y se informa qué dato falta.",
+        "Una compra puede incluir varios medicamentos, cada uno con su lote, fecha de caducidad, costo y cantidad."
+      ]
+    },
+    {
+      "identificador": "HU-07",
+      "actor": "employee",
+      "otros_actores": [
+        "owner"
+      ],
+      "necesidad": "Consultar la existencia de un medicamento lote por lote, con la cantidad disponible de cada lote y su fecha de caducidad.",
+      "beneficio": "Saber qué hay realmente en el estante y qué lotes están por caducar antes de vender.",
+      "criterios_aceptacion": [
+        "Al consultar un medicamento, se ve la cantidad disponible de cada uno de sus lotes con su fecha de caducidad.",
+        "La existencia total de un medicamento es la suma de las cantidades de sus lotes.",
+        "Un medicamento sin compras registradas se muestra con existencia total cero."
+      ]
+    },
+    {
+      "identificador": "HU-08",
+      "actor": "employee",
+      "otros_actores": [
+        "owner"
+      ],
+      "necesidad": "Registrar una venta de uno o varios medicamentos indicando la cantidad de cada uno y ver el total a pagar.",
+      "beneficio": "Cobrar rápido y correcto lo que el cliente se lleva y dejar la existencia actualizada.",
+      "criterios_aceptacion": [
+        "Al registrar una venta de dos medicamentos con sus cantidades, la venta queda registrada y el total mostrado es la suma de precio por cantidad de cada medicamento.",
+        "Al confirmar la venta, la existencia de los lotes vendidos disminuye en la cantidad vendida.",
+        "La venta queda registrada con su fecha y su total."
+      ]
+    },
+    {
+      "identificador": "HU-09",
+      "actor": "employee",
+      "otros_actores": [
+        "owner"
+      ],
+      "necesidad": "Que el sistema no me deje vender un medicamento sin existencia suficiente o cuando lo disponible solo está en lotes caducados.",
+      "beneficio": "No vender lo que no hay ni medicamentos vencidos, y evitar reclamos y errores de inventario.",
+      "criterios_aceptacion": [
+        "Si un medicamento no tiene existencia, la venta se rechaza y se informa el motivo.",
+        "Si se pide una cantidad mayor a la existencia disponible, la venta se rechaza y se informa el motivo.",
+        "Si la existencia disponible solo está en lotes caducados, la venta se rechaza y se informa que el lote está caducado.",
+        "La venta rechazada no queda registrada y la existencia no cambia."
+      ]
+    },
+    {
+      "identificador": "HU-10",
+      "actor": "employee",
+      "otros_actores": [
+        "owner"
+      ],
+      "necesidad": "Que al vender se descuente primero del lote que caduca antes, sin tener que elegir el lote a mano.",
+      "beneficio": "Que salga primero lo que está por vencer y se pierda menos mercadería.",
+      "criterios_aceptacion": [
+        "Si un medicamento tiene dos lotes con existencia y fechas de caducidad distintas, al vender una cantidad menor a la del lote que caduca antes, se descuenta solo de ese lote.",
+        "Si la cantidad vendida supera la existencia del lote que caduca antes, se descuenta todo ese lote y el resto del lote siguiente por caducar.",
+        "Los lotes caducados no se usan para cubrir una venta."
+      ]
+    },
+    {
+      "identificador": "HU-11",
+      "actor": "employee",
+      "otros_actores": [
+        "owner"
+      ],
+      "necesidad": "Generar la factura de cada venta, como consumidor final o con los datos del cliente, e imprimirla.",
+      "beneficio": "Entregar al cliente su comprobante y dejar respaldo de lo vendido.",
+      "criterios_aceptacion": [
+        "Al registrar una venta sin datos de cliente, la factura se genera a nombre de consumidor final con los medicamentos, cantidades y total de la venta.",
+        "Al registrar una venta con datos de cliente, la factura incluye el nombre y la cédula o RUC del cliente, y si se dieron, el teléfono y la dirección.",
+        "Si se elige facturar con datos de cliente y falta el nombre o la cédula o RUC, la factura no se genera y se informa qué dato falta.",
+        "Al pedir la impresión de una factura, el sistema entrega el comprobante con los datos de la venta para imprimir."
+      ]
+    },
+    {
+      "identificador": "HU-12",
+      "actor": "employee",
+      "otros_actores": [
+        "owner"
+      ],
+      "necesidad": "Consultar las ventas realizadas en un rango de fechas que yo elija, con el detalle de cada venta y la suma de los totales.",
+      "beneficio": "Saber cuánto se vendió en un período y revisar ventas concretas cuando haga falta.",
+      "criterios_aceptacion": [
+        "Al elegir un rango de fechas, se muestran las ventas realizadas en ese rango con su fecha, su total y su factura.",
+        "Al elegir un rango de fechas, se muestra la suma de los totales de las ventas de ese rango.",
+        "Si no hay ventas en el rango elegido, se informa que no hay ventas en ese período."
+      ]
+    },
+    {
+      "identificador": "HU-13",
+      "actor": "employee",
+      "otros_actores": [
+        "owner"
+      ],
+      "necesidad": "Consultar el estado del inventario con la existencia de cada medicamento, su precio de venta y el valor de lo que hay.",
+      "beneficio": "Conocer cuánto inventario hay y cuánto vale para decidir qué comprar.",
+      "criterios_aceptacion": [
+        "Al consultar el inventario, se muestra cada medicamento con su existencia total y su precio de venta.",
+        "Al consultar el inventario, se muestra la cantidad de medicamentos registrados y la suma del valor de la existencia.",
+        "El valor de la existencia de un medicamento resulta de multiplicar su existencia total por su precio de venta."
+      ]
+    }
+  ],
+  "reglas_negocio": [
+    {
+      "identificador": "RN-01",
+      "enunciado": "Solo el dueño puede crear, modificar y dar de baja usuarios; si un empleado lo intenta, el sistema se lo impide informando que solo el dueño puede hacerlo.",
+      "tipo": "restriccion",
+      "terminos_glosario": [
+        "user",
+        "role"
+      ]
+    },
+    {
+      "identificador": "RN-02",
+      "enunciado": "Todo usuario entra al sistema con su nombre de usuario y su clave, y su rol es dueño o empleado; en las funciones de venta, compra, inventario, facturación y reportes ambos roles tienen los mismos permisos.",
+      "tipo": "restriccion",
+      "terminos_glosario": [
+        "user",
+        "role"
+      ]
+    },
+    {
+      "identificador": "RN-03",
+      "enunciado": "El nombre de usuario de un usuario no puede repetirse: si ya existe, el registro se rechaza.",
+      "tipo": "validacion",
+      "terminos_glosario": [
+        "user"
+      ]
+    },
+    {
+      "identificador": "RN-04",
+      "enunciado": "La identificación de un proveedor no puede repetirse: si ya existe, el registro se rechaza.",
+      "tipo": "validacion",
+      "terminos_glosario": [
+        "supplier"
+      ]
+    },
+    {
+      "identificador": "RN-05",
+      "enunciado": "La cédula o RUC de un cliente no puede repetirse: si ya existe, el registro se rechaza.",
+      "tipo": "validacion",
+      "terminos_glosario": [
+        "customer"
+      ]
+    },
+    {
+      "identificador": "RN-06",
+      "enunciado": "Para registrar un cliente son obligatorios el nombre y la cédula o RUC; el teléfono y la dirección son opcionales.",
+      "tipo": "validacion",
+      "terminos_glosario": [
+        "customer"
+      ]
+    },
+    {
+      "identificador": "RN-07",
+      "enunciado": "Un medicamento se identifica por su nombre, su presentación y su precio de venta; un medicamento dado de baja deja de estar disponible para la venta.",
+      "tipo": "restriccion",
+      "terminos_glosario": [
+        "product"
+      ]
+    },
+    {
+      "identificador": "RN-08",
+      "enunciado": "Toda compra a proveedor debe indicar el proveedor, el medicamento, el lote, la fecha de caducidad, el costo de compra y la cantidad comprada; si falta alguno de estos datos, la compra no se registra y se informa qué dato falta.",
+      "tipo": "validacion",
+      "terminos_glosario": [
+        "purchase",
+        "purchase_line",
+        "supplier",
+        "product",
+        "batch"
+      ]
+    },
+    {
+      "identificador": "RN-09",
+      "enunciado": "El número de lote no se repite para un mismo medicamento: si ya existe un lote con ese número para ese medicamento, no se crea un lote repetido y se informa.",
+      "tipo": "restriccion",
+      "terminos_glosario": [
+        "batch",
+        "product"
+      ]
+    },
+    {
+      "identificador": "RN-10",
+      "enunciado": "La existencia se lleva por lote: al registrar una compra, la existencia del lote indicado aumenta en la cantidad comprada.",
+      "tipo": "calculo",
+      "terminos_glosario": [
+        "stock",
+        "batch",
+        "purchase_line"
+      ]
+    },
+    {
+      "identificador": "RN-11",
+      "enunciado": "La existencia total de un medicamento es la suma de las cantidades disponibles de todos sus lotes.",
+      "tipo": "calculo",
+      "terminos_glosario": [
+        "stock",
+        "product",
+        "batch"
+      ]
+    },
+    {
+      "identificador": "RN-12",
+      "enunciado": "No se puede vender un medicamento sin existencia, ni una cantidad mayor a la existencia disponible, ni tomar cantidad de un lote cuya fecha de caducidad ya pasó; en esos casos la venta se rechaza y se informa el motivo.",
+      "tipo": "restriccion",
+      "terminos_glosario": [
+        "sale",
+        "sale_line",
+        "stock",
+        "batch"
+      ]
+    },
+    {
+      "identificador": "RN-13",
+      "enunciado": "Al vender, la cantidad se descuenta primero del lote que caduca antes y, si no alcanza, se continúa con el lote siguiente por caducar, sin usar lotes caducados.",
+      "tipo": "derivacion",
+      "terminos_glosario": [
+        "sale_line",
+        "batch",
+        "stock"
+      ]
+    },
+    {
+      "identificador": "RN-14",
+      "enunciado": "El total de una venta es la suma del precio de venta por la cantidad de cada línea de venta.",
+      "tipo": "calculo",
+      "terminos_glosario": [
+        "sale",
+        "sale_line",
+        "product"
+      ]
+    },
+    {
+      "identificador": "RN-15",
+      "enunciado": "Toda venta genera una factura: si la venta no lleva datos de cliente, la factura se emite a nombre de consumidor final; si lleva datos de cliente, son obligatorios el nombre y la cédula o RUC y son opcionales el teléfono y la dirección, y si falta un dato obligatorio la factura no se genera y se informa qué dato falta.",
+      "tipo": "validacion",
+      "terminos_glosario": [
+        "invoice",
+        "sale",
+        "customer",
+        "final_consumer"
+      ]
+    },
+    {
+      "identificador": "RN-16",
+      "enunciado": "La factura es un comprobante imprimible de la venta y no se envía al SRI desde la aplicación.",
+      "tipo": "restriccion",
+      "terminos_glosario": [
+        "invoice",
+        "sale"
+      ]
+    },
+    {
+      "identificador": "RN-17",
+      "enunciado": "El reporte de ventas se consulta siempre por un rango de fechas elegido y muestra las ventas del rango con su fecha, su total y su factura, además de la suma de los totales; si no hay ventas, se informa que no hay ventas en ese período.",
+      "tipo": "derivacion",
+      "terminos_glosario": [
+        "sales_report",
+        "sale",
+        "invoice"
+      ]
+    },
+    {
+      "identificador": "RN-18",
+      "enunciado": "El valor de la existencia de un medicamento resulta de multiplicar su existencia total por su precio de venta, y el estado del inventario muestra además la cantidad de medicamentos registrados y la suma del valor de la existencia.",
+      "tipo": "calculo",
+      "terminos_glosario": [
+        "inventory_status",
+        "stock",
+        "product"
+      ]
+    }
+  ],
+  "requisitos_funcionales": [
+    {
+      "identificador": "RF-01",
+      "enunciado": "El sistema debe permitir registrar, consultar, modificar y dar de baja los usuarios del sistema, con su nombre, su usuario y su clave, indicando si es el dueño o un empleado.",
+      "criterios_aceptacion": [
+        "Al registrar un usuario con su nombre, su usuario y su clave, el usuario aparece en la lista de usuarios.",
+        "Si se intenta registrar un usuario con un nombre de usuario que ya existe, el registro se rechaza y se informa el motivo.",
+        "Un empleado no puede crear ni modificar usuarios, y el sistema se lo impide informando que solo el dueño puede hacerlo."
+      ],
+      "historias": [
+        "HU-01"
+      ]
+    },
+    {
+      "identificador": "RF-02",
+      "enunciado": "El sistema debe permitir ingresar con usuario y clave, y reconocer si quien entra es el dueño o un empleado.",
+      "criterios_aceptacion": [
+        "Al ingresar con un usuario y clave correctos, la persona entra al sistema y ve las funciones que le corresponden.",
+        "Si la clave es incorrecta, el ingreso se rechaza y se informa que los datos no son válidos."
+      ],
+      "historias": [
+        "HU-02"
+      ]
+    },
+    {
+      "identificador": "RF-03",
+      "enunciado": "El sistema debe permitir registrar, consultar, modificar y dar de baja los medicamentos, con su nombre, su presentación y su precio de venta.",
+      "criterios_aceptacion": [
+        "Al registrar un medicamento con nombre, presentación y precio de venta, el medicamento aparece en la lista con esos datos.",
+        "Al modificar el precio de venta de un medicamento, la lista muestra el precio nuevo.",
+        "Al dar de baja un medicamento, deja de aparecer como disponible para la venta."
+      ],
+      "historias": [
+        "HU-03"
+      ]
+    },
+    {
+      "identificador": "RF-04",
+      "enunciado": "El sistema debe permitir registrar, consultar, modificar y dar de baja los proveedores, con su nombre y su identificación.",
+      "criterios_aceptacion": [
+        "Al registrar un proveedor con su nombre y su identificación, el proveedor aparece en la lista.",
+        "Si se intenta registrar un proveedor con una identificación que ya existe, el registro se rechaza y se informa el motivo."
+      ],
+      "historias": [
+        "HU-04"
+      ]
+    },
+    {
+      "identificador": "RF-05",
+      "enunciado": "El sistema debe permitir registrar, consultar, modificar y dar de baja los clientes, con su nombre y su cédula o RUC, y de forma opcional su teléfono y su dirección.",
+      "criterios_aceptacion": [
+        "Al registrar un cliente con nombre y cédula o RUC, el cliente aparece en la lista con esos datos.",
+        "Si se intenta registrar un cliente con una cédula o RUC que ya existe, el registro se rechaza y se informa el motivo.",
+        "Al registrar un cliente solo con nombre y cédula o RUC, el cliente se guarda sin teléfono ni dirección."
+      ],
+      "historias": [
+        "HU-05"
+      ]
+    },
+    {
+      "identificador": "RF-06",
+      "enunciado": "El sistema debe permitir registrar las compras a proveedores, indicando el proveedor, el medicamento, el lote, la fecha de caducidad, el costo de compra y la cantidad comprada.",
+      "criterios_aceptacion": [
+        "Al registrar una compra con proveedor, medicamento, lote, fecha de caducidad, costo y cantidad, la compra queda registrada y la existencia de ese lote aumenta en la cantidad comprada.",
+        "Si se registra una compra de un medicamento con un lote que ya existe para ese medicamento, el sistema lo informa y no crea un lote repetido.",
+        "Si falta el lote, la fecha de caducidad, el costo o la cantidad, la compra no se registra y se informa qué dato falta."
+      ],
+      "historias": [
+        "HU-06"
+      ]
+    },
+    {
+      "identificador": "RF-07",
+      "enunciado": "El sistema debe llevar la existencia de cada medicamento por lote, mostrando la cantidad disponible de cada lote con su fecha de caducidad.",
+      "criterios_aceptacion": [
+        "Al consultar un medicamento, se ve la cantidad disponible de cada uno de sus lotes con su fecha de caducidad.",
+        "La existencia total de un medicamento es la suma de las cantidades de sus lotes."
+      ],
+      "historias": [
+        "HU-07"
+      ]
+    },
+    {
+      "identificador": "RF-08",
+      "enunciado": "El sistema debe permitir registrar una venta de uno o varios medicamentos, indicando la cantidad de cada uno, y calcular el total a pagar.",
+      "criterios_aceptacion": [
+        "Al registrar una venta de dos medicamentos con sus cantidades, la venta queda registrada y el total mostrado es la suma de precio por cantidad de cada medicamento.",
+        "Al confirmar la venta, la existencia de los lotes vendidos disminuye en la cantidad vendida."
+      ],
+      "historias": [
+        "HU-08"
+      ]
+    },
+    {
+      "identificador": "RF-09",
+      "enunciado": "El sistema debe impedir la venta de un medicamento cuando no hay existencia suficiente o cuando el lote del que se tomaría ya está caducado.",
+      "criterios_aceptacion": [
+        "Si un medicamento no tiene existencia, la venta se rechaza y se informa el motivo.",
+        "Si se pide una cantidad mayor a la existencia disponible, la venta se rechaza y se informa el motivo.",
+        "Si la existencia disponible solo está en lotes caducados, la venta se rechaza y se informa que el lote está caducado."
+      ],
+      "historias": [
+        "HU-09"
+      ]
+    },
+    {
+      "identificador": "RF-10",
+      "enunciado": "El sistema debe descontar la cantidad vendida primero del lote que caduca antes.",
+      "criterios_aceptacion": [
+        "Si un medicamento tiene dos lotes con existencia y fechas de caducidad distintas, al vender una cantidad menor a la del lote que caduca antes, se descuenta solo de ese lote.",
+        "Si la cantidad vendida supera la existencia del lote que caduca antes, se descuenta todo ese lote y el resto del lote siguiente por caducar."
+      ],
+      "historias": [
+        "HU-10"
+      ]
+    },
+    {
+      "identificador": "RF-11",
+      "enunciado": "El sistema debe generar la factura de cada venta, como consumidor final o con los datos del cliente, y permitir imprimirla.",
+      "criterios_aceptacion": [
+        "Al registrar una venta sin datos de cliente, la factura se genera a nombre de consumidor final con los medicamentos, cantidades y total de la venta.",
+        "Al registrar una venta con datos de cliente, la factura incluye el nombre y la cédula o RUC del cliente, y si se dieron, el teléfono y la dirección.",
+        "Si se elige facturar con datos de cliente y falta el nombre o la cédula o RUC, la factura no se genera y se informa qué dato falta.",
+        "Al pedir la impresión de una factura, el sistema entrega el comprobante con los datos de la venta para imprimir."
+      ],
+      "historias": [
+        "HU-11"
+      ]
+    },
+    {
+      "identificador": "RF-12",
+      "enunciado": "El sistema debe permitir consultar las ventas realizadas en un rango de fechas elegido, con el detalle de cada venta y la suma de los totales.",
+      "criterios_aceptacion": [
+        "Al elegir un rango de fechas, se muestran las ventas realizadas en ese rango con su fecha, su total y su factura.",
+        "Al elegir un rango de fechas, se muestra la suma de los totales de las ventas de ese rango.",
+        "Si no hay ventas en el rango elegido, se informa que no hay ventas en ese período."
+      ],
+      "historias": [
+        "HU-12"
+      ]
+    },
+    {
+      "identificador": "RF-13",
+      "enunciado": "El sistema debe permitir consultar el estado del inventario, con la existencia de cada medicamento y su valor.",
+      "criterios_aceptacion": [
+        "Al consultar el inventario, se muestra cada medicamento con su existencia total y su precio de venta.",
+        "Al consultar el inventario, se muestra la cantidad de medicamentos registrados y la suma del valor de la existencia."
+      ],
+      "historias": [
+        "HU-13"
+      ]
+    }
+  ],
+  "requisitos_no_funcionales": [
+    {
+      "identificador": "RNF-01",
+      "categoria": "capacidad_de_interaccion",
+      "enunciado": "La aplicación debe ser intuitiva y fácil de usar para el personal de una pequeña farmacia, sin necesidad de formación técnica.",
+      "criterio_medible": null
+    },
+    {
+      "identificador": "RNF-02",
+      "categoria": "eficiencia_de_desempeno",
+      "enunciado": "La aplicación debe responder con fluidez cuando dos o tres personas trabajan al mismo tiempo en el mostrador.",
+      "criterio_medible": "Debe funcionar con dos o tres personas usándola a la vez."
+    },
+    {
+      "identificador": "RNF-03",
+      "categoria": "seguridad",
+      "enunciado": "Cada persona debe entrar con su propio usuario y clave, y solo el dueño puede crear y administrar los usuarios de los empleados.",
+      "criterio_medible": null
+    },
+    {
+      "identificador": "RNF-04",
+      "categoria": "fiabilidad",
+      "enunciado": "Las ventas, compras y movimientos de existencia no deben perderse ni quedar registrados a medias.",
+      "criterio_medible": null
+    },
+    {
+      "identificador": "RNF-05",
+      "categoria": "compatibilidad",
+      "enunciado": "La aplicación debe funcionar en un navegador web de uso común, sin instalar programas adicionales en el mostrador.",
+      "criterio_medible": null
+    }
+  ],
+  "fuera_de_alcance": [
+    {
+      "identificador": "FA-01",
+      "cita": "no se envía al SRI desde la aplicación",
+      "categoria": "integracion_externa",
+      "motivo": "Enviar, firmar y autorizar la factura en el SRI es una conexión con un servicio externo que este sistema no hace.",
+      "alternativa": "La factura queda completa dentro del sistema y se puede imprimir; el envío y la autorización en el SRI los hace otro programa."
+    }
+  ]
+}

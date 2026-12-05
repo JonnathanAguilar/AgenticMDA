@@ -1,0 +1,705 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<psm:PSMArtifact xmlns:xmi="http://www.omg.org/XMI" xmlns:psm="http://ucuenca.edu.ec/agenticmda/psm" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" pila="fastapi_postgresql" estilo_arquitectonico="hexagonal" justificacion_pila="Derivado del PIM sin modelo de lenguaje (ADR-029): una tabla por entidad con clave SERIAL, claves foraneas desde las relaciones, restricciones desde el identificador natural, las enumeraciones y las invariantes, y una ruta por operacion segun su naturaleza." estructura_directorios="app/main.py app/adapters/outbound/persistence/models/product.py app/adapters/outbound/persistence/models/customer.py app/adapters/outbound/persistence/models/supplier.py app/adapters/outbound/persistence/models/user.py app/adapters/outbound/persistence/models/purchase.py app/adapters/outbound/persistence/models/purchase_line.py app/adapters/outbound/persistence/models/sale.py app/adapters/outbound/persistence/models/sale_line.py app/adapters/outbound/persistence/models/inventory_adjustment.py app/adapters/outbound/persistence/models/kardex_entry.py app/application/use_cases/register_product.py app/application/use_cases/list_products.py app/application/use_cases/get_product.py app/application/use_cases/update_product.py app/application/use_cases/deactivate_product.py app/application/use_cases/register_customer.py app/application/use_cases/list_customers.py app/application/use_cases/get_customer.py app/application/use_cases/update_customer.py app/application/use_cases/deactivate_customer.py app/application/use_cases/register_supplier.py app/application/use_cases/list_suppliers.py app/application/use_cases/get_supplier.py app/application/use_cases/update_supplier.py app/application/use_cases/deactivate_supplier.py app/application/use_cases/register_user.py app/application/use_cases/list_users.py app/application/use_cases/update_user.py app/application/use_cases/deactivate_user.py app/application/use_cases/register_purchase.py app/application/use_cases/list_purchases.py app/application/use_cases/register_sale.py app/application/use_cases/list_sales.py app/application/use_cases/check_product_availability.py app/application/use_cases/get_product_kardex.py app/application/use_cases/get_product_valuation.py app/application/use_cases/register_inventory_adjustment.py app/application/use_cases/reject_kardex_entry_change.py app/application/use_cases/get_sales_report.py app/application/use_cases/get_purchases_report.py app/application/use_cases/get_kardex_report.py app/application/use_cases/get_user.py" xmi:version="2.0" xsi:schemaLocation="http://ucuenca.edu.ec/agenticmda/psm psm.ecore">
+  <marcas/>
+  <tablas nombre="products" origen_pim="product">
+    <columnas nombre="id" tipo_sql="SERIAL" nulable="false" clave_primaria="true" descripcion="Identificador interno de product."/>
+    <columnas nombre="product_code" tipo_sql="VARCHAR" longitud="30" nulable="false" clave_primaria="false" descripcion="Código único de la llanta"/>
+    <columnas nombre="brand" tipo_sql="VARCHAR" longitud="60" nulable="false" clave_primaria="false" descripcion="Marca de la llanta"/>
+    <columnas nombre="description" tipo_sql="VARCHAR" longitud="200" nulable="false" clave_primaria="false" descripcion="Descripción de la llanta"/>
+    <columnas nombre="size" tipo_sql="VARCHAR" longitud="40" nulable="false" clave_primaria="false" descripcion="Medida de la llanta"/>
+    <columnas nombre="model" tipo_sql="VARCHAR" longitud="60" nulable="false" clave_primaria="false" descripcion="Modelo de la llanta"/>
+    <columnas nombre="purchase_price" tipo_sql="NUMERIC" precision="12,2" nulable="false" clave_primaria="false" descripcion="Costo unitario de la última compra registrada del producto">
+      <valor_por_defecto clase="literal" valor="0"/>
+    </columnas>
+    <columnas nombre="sale_price" tipo_sql="NUMERIC" precision="12,2" nulable="false" clave_primaria="false" descripcion="Precio unitario de venta, único para mayoreo y menudeo"/>
+    <columnas nombre="average_cost" tipo_sql="NUMERIC" precision="12,2" nulable="false" clave_primaria="false" descripcion="Costo promedio ponderado vigente del producto">
+      <valor_por_defecto clase="literal" valor="0"/>
+    </columnas>
+    <columnas nombre="stock_quantity" tipo_sql="INTEGER" nulable="false" clave_primaria="false" descripcion="Existencia disponible según el saldo del último movimiento del kardex">
+      <valor_por_defecto clase="literal" valor="0"/>
+    </columnas>
+    <columnas nombre="stock_value" tipo_sql="NUMERIC" precision="12,2" nulable="false" clave_primaria="false" descripcion="Valor de la existencia: existencia por costo promedio ponderado vigente">
+      <valor_por_defecto clase="literal" valor="0"/>
+    </columnas>
+    <columnas nombre="status" tipo_sql="VARCHAR" longitud="30" nulable="false" clave_primaria="false" descripcion="Estado del producto en el catálogo">
+      <valor_por_defecto clase="literal" valor="activo"/>
+    </columnas>
+    <restricciones nombre="ck_products_product_code_longitud" tipo="verificacion" expresion="char_length(product_code) &gt;= 1"/>
+    <restricciones nombre="ck_products_brand_longitud" tipo="verificacion" expresion="char_length(brand) &gt;= 1"/>
+    <restricciones nombre="ck_products_description_longitud" tipo="verificacion" expresion="char_length(description) &gt;= 1"/>
+    <restricciones nombre="ck_products_size_longitud" tipo="verificacion" expresion="char_length(size) &gt;= 1"/>
+    <restricciones nombre="ck_products_model_longitud" tipo="verificacion" expresion="char_length(model) &gt;= 1"/>
+    <restricciones nombre="ck_products_status_valores" tipo="verificacion" expresion="status IN ('activo', 'inactivo')"/>
+    <restricciones nombre="uq_products_product_code" tipo="unica" expresion="product_code"/>
+    <restricciones nombre="ck_products_rn_03" tipo="verificacion" expresion="sale_price &gt; 0" origen_cim="RN-03"/>
+    <restricciones nombre="ck_products_rn_07" tipo="verificacion" expresion="stock_quantity &gt;= 0" origen_cim="RN-07"/>
+  </tablas>
+  <tablas nombre="customers" origen_pim="customer">
+    <columnas nombre="id" tipo_sql="SERIAL" nulable="false" clave_primaria="true" descripcion="Identificador interno de customer."/>
+    <columnas nombre="full_name" tipo_sql="VARCHAR" longitud="150" nulable="false" clave_primaria="false" descripcion="Nombre o razón social del cliente"/>
+    <columnas nombre="document_number" tipo_sql="VARCHAR" longitud="30" nulable="false" clave_primaria="false" descripcion="Documento o identificación del cliente"/>
+    <columnas nombre="phone" tipo_sql="VARCHAR" longitud="30" nulable="true" clave_primaria="false" descripcion="Teléfono de contacto del cliente"/>
+    <columnas nombre="address" tipo_sql="VARCHAR" longitud="200" nulable="true" clave_primaria="false" descripcion="Dirección del cliente"/>
+    <columnas nombre="customer_type" tipo_sql="VARCHAR" longitud="30" nulable="false" clave_primaria="false" descripcion="Tipo de cliente: mayorista o minorista">
+      <valor_por_defecto clase="literal" valor="minorista"/>
+    </columnas>
+    <columnas nombre="status" tipo_sql="VARCHAR" longitud="30" nulable="false" clave_primaria="false" descripcion="Estado del cliente">
+      <valor_por_defecto clase="literal" valor="activo"/>
+    </columnas>
+    <restricciones nombre="ck_customers_full_name_longitud" tipo="verificacion" expresion="char_length(full_name) &gt;= 1"/>
+    <restricciones nombre="ck_customers_document_number_longitud" tipo="verificacion" expresion="char_length(document_number) &gt;= 1"/>
+    <restricciones nombre="ck_customers_phone_longitud" tipo="verificacion" expresion="char_length(phone) &gt;= 1"/>
+    <restricciones nombre="ck_customers_address_longitud" tipo="verificacion" expresion="char_length(address) &gt;= 1"/>
+    <restricciones nombre="ck_customers_customer_type_valores" tipo="verificacion" expresion="customer_type IN ('mayorista', 'minorista')"/>
+    <restricciones nombre="ck_customers_status_valores" tipo="verificacion" expresion="status IN ('activo', 'inactivo')"/>
+    <restricciones nombre="uq_customers_document_number" tipo="unica" expresion="document_number"/>
+  </tablas>
+  <tablas nombre="suppliers" origen_pim="supplier">
+    <columnas nombre="id" tipo_sql="SERIAL" nulable="false" clave_primaria="true" descripcion="Identificador interno de supplier."/>
+    <columnas nombre="company_name" tipo_sql="VARCHAR" longitud="150" nulable="false" clave_primaria="false" descripcion="Nombre o razón social del proveedor"/>
+    <columnas nombre="tax_identifier" tipo_sql="VARCHAR" longitud="30" nulable="false" clave_primaria="false" descripcion="Identificación tributaria del proveedor"/>
+    <columnas nombre="phone" tipo_sql="VARCHAR" longitud="30" nulable="true" clave_primaria="false" descripcion="Teléfono de contacto del proveedor"/>
+    <columnas nombre="country" tipo_sql="VARCHAR" longitud="60" nulable="true" clave_primaria="false" descripcion="País de origen del proveedor"/>
+    <columnas nombre="status" tipo_sql="VARCHAR" longitud="30" nulable="false" clave_primaria="false" descripcion="Estado del proveedor">
+      <valor_por_defecto clase="literal" valor="activo"/>
+    </columnas>
+    <restricciones nombre="ck_suppliers_company_name_longitud" tipo="verificacion" expresion="char_length(company_name) &gt;= 1"/>
+    <restricciones nombre="ck_suppliers_tax_identifier_longitud" tipo="verificacion" expresion="char_length(tax_identifier) &gt;= 1"/>
+    <restricciones nombre="ck_suppliers_phone_longitud" tipo="verificacion" expresion="char_length(phone) &gt;= 1"/>
+    <restricciones nombre="ck_suppliers_country_longitud" tipo="verificacion" expresion="char_length(country) &gt;= 1"/>
+    <restricciones nombre="ck_suppliers_status_valores" tipo="verificacion" expresion="status IN ('activo', 'inactivo')"/>
+    <restricciones nombre="uq_suppliers_tax_identifier" tipo="unica" expresion="tax_identifier"/>
+  </tablas>
+  <tablas nombre="users" origen_pim="user">
+    <columnas nombre="id" tipo_sql="SERIAL" nulable="false" clave_primaria="true" descripcion="Identificador interno de user."/>
+    <columnas nombre="login_name" tipo_sql="VARCHAR" longitud="50" nulable="false" clave_primaria="false" descripcion="Nombre de ingreso único del usuario"/>
+    <columnas nombre="full_name" tipo_sql="VARCHAR" longitud="150" nulable="false" clave_primaria="false" descripcion="Nombre completo de la persona"/>
+    <columnas nombre="role" tipo_sql="VARCHAR" longitud="30" nulable="false" clave_primaria="false" descripcion="Rol del usuario en el sistema">
+      <valor_por_defecto clase="literal" valor="salesperson"/>
+    </columnas>
+    <columnas nombre="status" tipo_sql="VARCHAR" longitud="30" nulable="false" clave_primaria="false" descripcion="Estado del usuario">
+      <valor_por_defecto clase="literal" valor="activo"/>
+    </columnas>
+    <restricciones nombre="ck_users_login_name_longitud" tipo="verificacion" expresion="char_length(login_name) &gt;= 3"/>
+    <restricciones nombre="ck_users_full_name_longitud" tipo="verificacion" expresion="char_length(full_name) &gt;= 1"/>
+    <restricciones nombre="ck_users_role_valores" tipo="verificacion" expresion="role IN ('owner', 'salesperson')"/>
+    <restricciones nombre="ck_users_status_valores" tipo="verificacion" expresion="status IN ('activo', 'inactivo')"/>
+    <restricciones nombre="uq_users_login_name" tipo="unica" expresion="login_name"/>
+  </tablas>
+  <tablas nombre="purchases" origen_pim="purchase">
+    <columnas nombre="id" tipo_sql="SERIAL" nulable="false" clave_primaria="true" descripcion="Identificador interno de purchase."/>
+    <columnas nombre="purchase_number" tipo_sql="VARCHAR" longitud="30" nulable="false" clave_primaria="false" descripcion="Número correlativo de la compra"/>
+    <columnas nombre="purchase_datetime" tipo_sql="TIMESTAMP" nulable="false" clave_primaria="false" descripcion="Fecha y hora en que se registró la compra">
+      <valor_por_defecto clase="funcion" valor="CURRENT_TIMESTAMP"/>
+    </columnas>
+    <columnas nombre="total" tipo_sql="NUMERIC" precision="12,2" nulable="false" clave_primaria="false" descripcion="Valor total de la compra, suma de sus líneas">
+      <valor_por_defecto clase="literal" valor="0"/>
+    </columnas>
+    <columnas nombre="supplier_id" tipo_sql="INTEGER" nulable="false" clave_primaria="false" descripcion="Cada compra se hace a un proveedor; un proveedor acumula muchas compras."/>
+    <columnas nombre="user_id" tipo_sql="INTEGER" nulable="false" clave_primaria="false" descripcion="Cada compra queda registrada con el usuario que la registró."/>
+    <claves_foraneas columna="supplier_id" columna_referenciada="id" al_borrar="RESTRICT" tabla_referenciada="//@tablas.2"/>
+    <claves_foraneas columna="user_id" columna_referenciada="id" al_borrar="RESTRICT" tabla_referenciada="//@tablas.3"/>
+    <restricciones nombre="ck_purchases_purchase_number_longitud" tipo="verificacion" expresion="char_length(purchase_number) &gt;= 1"/>
+    <restricciones nombre="uq_purchases_purchase_number" tipo="unica" expresion="purchase_number"/>
+    <indices nombre="ix_purchases_purchase_datetime" columnas="purchase_datetime" origen_rnf="RNF-04"/>
+    <indices nombre="ix_purchases_supplier_id" columnas="supplier_id" origen_rnf="RNF-04"/>
+    <indices nombre="ix_purchases_user_id" columnas="user_id" origen_rnf="RNF-04"/>
+  </tablas>
+  <tablas nombre="purchase_lines" origen_pim="purchase_line">
+    <columnas nombre="id" tipo_sql="SERIAL" nulable="false" clave_primaria="true" descripcion="Identificador interno de purchase_line."/>
+    <columnas nombre="quantity" tipo_sql="INTEGER" nulable="false" clave_primaria="false" descripcion="Cantidad de unidades compradas del producto"/>
+    <columnas nombre="unit_cost" tipo_sql="NUMERIC" precision="12,2" nulable="false" clave_primaria="false" descripcion="Costo unitario digitado para la compra de ese producto"/>
+    <columnas nombre="line_amount" tipo_sql="NUMERIC" precision="12,2" nulable="false" clave_primaria="false" descripcion="Valor de la línea: cantidad por costo unitario"/>
+    <columnas nombre="purchase_id" tipo_sql="INTEGER" nulable="false" clave_primaria="false" descripcion="Una compra se compone de una o varias líneas de compra."/>
+    <columnas nombre="product_id" tipo_sql="INTEGER" nulable="false" clave_primaria="false" descripcion="Cada línea de compra corresponde a un producto del catálogo."/>
+    <claves_foraneas columna="purchase_id" columna_referenciada="id" al_borrar="CASCADE" tabla_referenciada="//@tablas.4"/>
+    <claves_foraneas columna="product_id" columna_referenciada="id" al_borrar="RESTRICT" tabla_referenciada="//@tablas.0"/>
+    <restricciones nombre="ck_purchase_lines_rn_11" tipo="verificacion" expresion="quantity &gt; 0" origen_cim="RN-11"/>
+    <indices nombre="ix_purchase_lines_product_id" columnas="product_id" origen_rnf="RNF-04"/>
+    <indices nombre="ix_purchase_lines_purchase_id" columnas="purchase_id" origen_rnf="RNF-04"/>
+  </tablas>
+  <tablas nombre="sales" origen_pim="sale">
+    <columnas nombre="id" tipo_sql="SERIAL" nulable="false" clave_primaria="true" descripcion="Identificador interno de sale."/>
+    <columnas nombre="sale_number" tipo_sql="VARCHAR" longitud="30" nulable="false" clave_primaria="false" descripcion="Número correlativo de la venta"/>
+    <columnas nombre="sale_datetime" tipo_sql="TIMESTAMP" nulable="false" clave_primaria="false" descripcion="Fecha y hora en que se registró la venta">
+      <valor_por_defecto clase="funcion" valor="CURRENT_TIMESTAMP"/>
+    </columnas>
+    <columnas nombre="total" tipo_sql="NUMERIC" precision="12,2" nulable="false" clave_primaria="false" descripcion="Valor total de la venta, suma de sus líneas">
+      <valor_por_defecto clase="literal" valor="0"/>
+    </columnas>
+    <columnas nombre="customer_id" tipo_sql="INTEGER" nulable="false" clave_primaria="false" descripcion="Cada venta se hace a un cliente; un cliente acumula muchas ventas."/>
+    <columnas nombre="user_id" tipo_sql="INTEGER" nulable="false" clave_primaria="false" descripcion="Cada venta queda registrada con el usuario que la registró."/>
+    <claves_foraneas columna="customer_id" columna_referenciada="id" al_borrar="RESTRICT" tabla_referenciada="//@tablas.1"/>
+    <claves_foraneas columna="user_id" columna_referenciada="id" al_borrar="RESTRICT" tabla_referenciada="//@tablas.3"/>
+    <restricciones nombre="ck_sales_sale_number_longitud" tipo="verificacion" expresion="char_length(sale_number) &gt;= 1"/>
+    <restricciones nombre="uq_sales_sale_number" tipo="unica" expresion="sale_number"/>
+    <indices nombre="ix_sales_customer_id" columnas="customer_id" origen_rnf="RNF-04"/>
+    <indices nombre="ix_sales_sale_datetime" columnas="sale_datetime" origen_rnf="RNF-04"/>
+    <indices nombre="ix_sales_user_id" columnas="user_id" origen_rnf="RNF-04"/>
+  </tablas>
+  <tablas nombre="sale_lines" origen_pim="sale_line">
+    <columnas nombre="id" tipo_sql="SERIAL" nulable="false" clave_primaria="true" descripcion="Identificador interno de sale_line."/>
+    <columnas nombre="quantity" tipo_sql="INTEGER" nulable="false" clave_primaria="false" descripcion="Cantidad de unidades vendidas del producto"/>
+    <columnas nombre="unit_price" tipo_sql="NUMERIC" precision="12,2" nulable="false" clave_primaria="false" descripcion="Precio de venta unitario aplicado en la línea"/>
+    <columnas nombre="line_amount" tipo_sql="NUMERIC" precision="12,2" nulable="false" clave_primaria="false" descripcion="Valor de la línea: cantidad por precio unitario"/>
+    <columnas nombre="sale_id" tipo_sql="INTEGER" nulable="false" clave_primaria="false" descripcion="Una venta se compone de una o varias líneas de venta."/>
+    <columnas nombre="product_id" tipo_sql="INTEGER" nulable="false" clave_primaria="false" descripcion="Cada línea de venta corresponde a un producto del catálogo."/>
+    <claves_foraneas columna="sale_id" columna_referenciada="id" al_borrar="CASCADE" tabla_referenciada="//@tablas.6"/>
+    <claves_foraneas columna="product_id" columna_referenciada="id" al_borrar="RESTRICT" tabla_referenciada="//@tablas.0"/>
+    <restricciones nombre="ck_sale_lines_rn_12" tipo="verificacion" expresion="quantity &gt; 0" origen_cim="RN-12"/>
+    <indices nombre="ix_sale_lines_product_id" columnas="product_id" origen_rnf="RNF-04"/>
+    <indices nombre="ix_sale_lines_sale_id" columnas="sale_id" origen_rnf="RNF-04"/>
+  </tablas>
+  <tablas nombre="inventory_adjustments" origen_pim="inventory_adjustment">
+    <columnas nombre="id" tipo_sql="SERIAL" nulable="false" clave_primaria="true" descripcion="Identificador interno de inventory_adjustment."/>
+    <columnas nombre="adjustment_datetime" tipo_sql="TIMESTAMP" nulable="false" clave_primaria="false" descripcion="Fecha y hora en que se registró el ajuste">
+      <valor_por_defecto clase="funcion" valor="CURRENT_TIMESTAMP"/>
+    </columnas>
+    <columnas nombre="adjustment_type" tipo_sql="VARCHAR" longitud="30" nulable="false" clave_primaria="false" descripcion="Sentido del ajuste: entrada o salida"/>
+    <columnas nombre="quantity" tipo_sql="INTEGER" nulable="false" clave_primaria="false" descripcion="Cantidad de unidades del ajuste"/>
+    <columnas nombre="adjustment_reason" tipo_sql="VARCHAR" longitud="300" nulable="false" clave_primaria="false" descripcion="Motivo que justifica el ajuste"/>
+    <columnas nombre="product_id" tipo_sql="INTEGER" nulable="false" clave_primaria="false" descripcion="Cada ajuste afecta a un producto del catálogo."/>
+    <columnas nombre="user_id" tipo_sql="INTEGER" nulable="false" clave_primaria="false" descripcion="Cada ajuste queda registrado con el usuario que lo registró."/>
+    <claves_foraneas columna="product_id" columna_referenciada="id" al_borrar="RESTRICT" tabla_referenciada="//@tablas.0"/>
+    <claves_foraneas columna="user_id" columna_referenciada="id" al_borrar="RESTRICT" tabla_referenciada="//@tablas.3"/>
+    <restricciones nombre="ck_inventory_adjustments_adjustment_type_valores" tipo="verificacion" expresion="adjustment_type IN ('entrada', 'salida')"/>
+    <restricciones nombre="ck_inventory_adjustments_adjustment_reason_longitud" tipo="verificacion" expresion="char_length(adjustment_reason) &gt;= 1"/>
+    <restricciones nombre="ck_inventory_adjustments_rn_09" tipo="verificacion" expresion="adjustment_reason &lt;&gt; ''" origen_cim="RN-09"/>
+    <restricciones nombre="ck_inventory_adjustments_rn_10" tipo="verificacion" expresion="quantity &gt; 0" origen_cim="RN-10"/>
+    <indices nombre="ix_inventory_adjustments_product_id" columnas="product_id" origen_rnf="RNF-04"/>
+    <indices nombre="ix_inventory_adjustments_user_id" columnas="user_id" origen_rnf="RNF-04"/>
+  </tablas>
+  <tablas nombre="kardex_entries" origen_pim="kardex_entry">
+    <columnas nombre="id" tipo_sql="SERIAL" nulable="false" clave_primaria="true" descripcion="Identificador interno de kardex_entry."/>
+    <columnas nombre="entry_datetime" tipo_sql="TIMESTAMP" nulable="false" clave_primaria="false" descripcion="Fecha y hora del movimiento">
+      <valor_por_defecto clase="funcion" valor="CURRENT_TIMESTAMP"/>
+    </columnas>
+    <columnas nombre="movement_type" tipo_sql="VARCHAR" longitud="30" nulable="false" clave_primaria="false" descripcion="Tipo de movimiento del kardex"/>
+    <columnas nombre="quantity_in" tipo_sql="INTEGER" nulable="false" clave_primaria="false" descripcion="Cantidad que entra con el movimiento">
+      <valor_por_defecto clase="literal" valor="0"/>
+    </columnas>
+    <columnas nombre="quantity_out" tipo_sql="INTEGER" nulable="false" clave_primaria="false" descripcion="Cantidad que sale con el movimiento">
+      <valor_por_defecto clase="literal" valor="0"/>
+    </columnas>
+    <columnas nombre="unit_cost" tipo_sql="NUMERIC" precision="12,2" nulable="false" clave_primaria="false" descripcion="Costo unitario con que se valoró el movimiento">
+      <valor_por_defecto clase="literal" valor="0"/>
+    </columnas>
+    <columnas nombre="balance_quantity" tipo_sql="INTEGER" nulable="false" clave_primaria="false" descripcion="Saldo en cantidad después del movimiento">
+      <valor_por_defecto clase="literal" valor="0"/>
+    </columnas>
+    <columnas nombre="balance_value" tipo_sql="NUMERIC" precision="12,2" nulable="false" clave_primaria="false" descripcion="Saldo en valor después del movimiento">
+      <valor_por_defecto clase="literal" valor="0"/>
+    </columnas>
+    <columnas nombre="product_id" tipo_sql="INTEGER" nulable="false" clave_primaria="false" descripcion="Cada movimiento del kardex pertenece al historial de un producto."/>
+    <columnas nombre="user_id" tipo_sql="INTEGER" nulable="false" clave_primaria="false" descripcion="Cada movimiento del kardex deja constancia del usuario que lo registró."/>
+    <columnas nombre="purchase_line_id" tipo_sql="INTEGER" nulable="true" clave_primaria="false" descripcion="Un movimiento del kardex originado en una compra referencia su línea de compra."/>
+    <columnas nombre="sale_line_id" tipo_sql="INTEGER" nulable="true" clave_primaria="false" descripcion="Un movimiento del kardex originado en una venta referencia su línea de venta."/>
+    <columnas nombre="inventory_adjustment_id" tipo_sql="INTEGER" nulable="true" clave_primaria="false" descripcion="Un movimiento del kardex originado en un ajuste referencia ese ajuste."/>
+    <claves_foraneas columna="product_id" columna_referenciada="id" al_borrar="RESTRICT" tabla_referenciada="//@tablas.0"/>
+    <claves_foraneas columna="user_id" columna_referenciada="id" al_borrar="RESTRICT" tabla_referenciada="//@tablas.3"/>
+    <claves_foraneas columna="purchase_line_id" columna_referenciada="id" al_borrar="SET_NULL" tabla_referenciada="//@tablas.5"/>
+    <claves_foraneas columna="sale_line_id" columna_referenciada="id" al_borrar="SET_NULL" tabla_referenciada="//@tablas.7"/>
+    <claves_foraneas columna="inventory_adjustment_id" columna_referenciada="id" al_borrar="SET_NULL" tabla_referenciada="//@tablas.8"/>
+    <restricciones nombre="ck_kardex_entries_movement_type_valores" tipo="verificacion" expresion="movement_type IN ('compra', 'venta', 'ajuste_entrada', 'ajuste_salida')"/>
+    <restricciones nombre="ck_kardex_entries_rn_07" tipo="verificacion" expresion="balance_quantity &gt;= 0" origen_cim="RN-07"/>
+    <indices nombre="ix_kardex_entries_inventory_adjustment_id" columnas="inventory_adjustment_id" origen_rnf="RNF-04"/>
+    <indices nombre="ix_kardex_entries_product_id" columnas="product_id" origen_rnf="RNF-04"/>
+    <indices nombre="ix_kardex_entries_purchase_line_id" columnas="purchase_line_id" origen_rnf="RNF-04"/>
+    <indices nombre="ix_kardex_entries_sale_line_id" columnas="sale_line_id" origen_rnf="RNF-04"/>
+    <indices nombre="ix_kardex_entries_user_id" columnas="user_id" origen_rnf="RNF-04"/>
+  </tablas>
+  <rutas metodo="POST" ruta="/products" origen_pim="OP-01" descripcion="Da de alta una llanta en el catálogo con su código, marca, descripción, medida, modelo y precios." esquema_entrada="product_code brand description size model purchase_price sale_price" esquema_salida="id product_code brand description size model purchase_price sale_price average_cost stock_quantity stock_value status" codigo_exito="201"/>
+  <rutas metodo="GET" ruta="/products" origen_pim="OP-02" descripcion="Lista el catálogo de llantas ordenado por código." esquema_entrada="product_code brand" esquema_salida="id product_code brand description size model purchase_price sale_price average_cost stock_quantity stock_value status" codigo_exito="200"/>
+  <rutas metodo="GET" ruta="/products/{product_id}" origen_pim="OP-03" descripcion="Consulta un producto con sus datos y su precio de compra vigente." esquema_entrada="product_id" esquema_salida="id product_code brand description size model purchase_price sale_price average_cost stock_quantity stock_value status" codigo_exito="200"/>
+  <rutas metodo="PUT" ruta="/products/{product_id}" origen_pim="OP-04" descripcion="Modifica los datos y los precios de una llanta del catálogo." esquema_entrada="product_id brand description size model sale_price" esquema_salida="id product_code brand description size model purchase_price sale_price average_cost stock_quantity stock_value status" codigo_exito="200"/>
+  <rutas metodo="DELETE" ruta="/products/{product_id}" origen_pim="OP-05" descripcion="Da de baja una llanta para que deje de ofrecerse en ventas y compras, conservando su kardex." esquema_entrada="product_id" esquema_salida="id product_code brand description size model purchase_price sale_price average_cost stock_quantity stock_value status" codigo_exito="200"/>
+  <rutas metodo="POST" ruta="/customers" origen_pim="OP-06" descripcion="Registra un cliente con sus datos." esquema_entrada="full_name document_number phone address customer_type" esquema_salida="id full_name document_number phone address customer_type status" codigo_exito="201"/>
+  <rutas metodo="GET" ruta="/customers" origen_pim="OP-07" descripcion="Lista los clientes registrados." esquema_entrada="full_name" esquema_salida="id full_name document_number phone address customer_type status" codigo_exito="200"/>
+  <rutas metodo="GET" ruta="/customers/{customer_id}" origen_pim="OP-08" descripcion="Consulta un cliente con sus datos y las ventas que se le han registrado." esquema_entrada="customer_id" esquema_salida="id full_name document_number phone address customer_type status" codigo_exito="200"/>
+  <rutas metodo="PATCH" ruta="/customers/{customer_id}" origen_pim="OP-09" descripcion="Modifica los datos de un cliente sin alterar las ventas ya registradas a su nombre." esquema_entrada="customer_id full_name phone address customer_type" esquema_salida="id full_name document_number phone address customer_type status" codigo_exito="200"/>
+  <rutas metodo="DELETE" ruta="/customers/{customer_id}" origen_pim="OP-10" descripcion="Da de baja un cliente conservando las ventas ya registradas a su nombre." esquema_entrada="customer_id" esquema_salida="id full_name document_number phone address customer_type status" codigo_exito="200"/>
+  <rutas metodo="POST" ruta="/suppliers" origen_pim="OP-11" descripcion="Registra un proveedor con sus datos." esquema_entrada="company_name tax_identifier phone country" esquema_salida="id company_name tax_identifier phone country status" codigo_exito="201"/>
+  <rutas metodo="GET" ruta="/suppliers" origen_pim="OP-12" descripcion="Lista los proveedores registrados." esquema_entrada="company_name" esquema_salida="id company_name tax_identifier phone country status" codigo_exito="200"/>
+  <rutas metodo="GET" ruta="/suppliers/{supplier_id}" origen_pim="OP-13" descripcion="Consulta un proveedor con sus datos y las compras que se le han registrado." esquema_entrada="supplier_id" esquema_salida="id company_name tax_identifier phone country status" codigo_exito="200"/>
+  <rutas metodo="PATCH" ruta="/suppliers/{supplier_id}" origen_pim="OP-14" descripcion="Modifica los datos de un proveedor sin alterar las compras ya registradas." esquema_entrada="supplier_id company_name phone country" esquema_salida="id company_name tax_identifier phone country status" codigo_exito="200"/>
+  <rutas metodo="DELETE" ruta="/suppliers/{supplier_id}" origen_pim="OP-15" descripcion="Da de baja un proveedor conservando las compras ya registradas." esquema_entrada="supplier_id" esquema_salida="id company_name tax_identifier phone country status" codigo_exito="200"/>
+  <rutas metodo="POST" ruta="/users" origen_pim="OP-16" descripcion="Crea el usuario de un vendedor con su nombre de ingreso y su rol." esquema_entrada="login_name full_name role" esquema_salida="id login_name full_name role status" codigo_exito="201"/>
+  <rutas metodo="GET" ruta="/users" origen_pim="OP-17" descripcion="Lista los usuarios del sistema con su rol y su estado." esquema_entrada="role" esquema_salida="id login_name full_name role status" codigo_exito="200"/>
+  <rutas metodo="PUT" ruta="/users/{user_id}" origen_pim="OP-18" descripcion="Modifica los permisos (rol) y los datos de un usuario vendedor." esquema_entrada="user_id full_name role" esquema_salida="id login_name full_name role status" codigo_exito="200"/>
+  <rutas metodo="DELETE" ruta="/users/{user_id}" origen_pim="OP-19" descripcion="Da de baja el usuario de un vendedor para que no pueda ingresar más." esquema_entrada="user_id" esquema_salida="id login_name full_name role status" codigo_exito="200"/>
+  <rutas metodo="POST" ruta="/purchases" origen_pim="OP-20" descripcion="Registra una compra a un proveedor con sus líneas de producto, cantidad y costo unitario; las cantidades entran a la existencia, se recalcula el costo promedio ponderado y se actualiza el precio de compra." esquema_entrada="supplier_id user_id purchase_number lines" esquema_salida="id purchase_number purchase_datetime total supplier_id user_id" codigo_exito="201"/>
+  <rutas metodo="GET" ruta="/purchases" origen_pim="OP-21" descripcion="Lista las compras registradas, opcionalmente por proveedor." esquema_entrada="supplier_id" esquema_salida="id purchase_number purchase_datetime total supplier_id user_id" codigo_exito="200"/>
+  <rutas metodo="POST" ruta="/sales" origen_pim="OP-22" descripcion="Registra una venta a un cliente con sus líneas de producto y cantidad, al precio de venta único; verifica la existencia producto por producto, descuenta las cantidades y valora la salida al costo promedio vigente." esquema_entrada="customer_id user_id sale_number lines" esquema_salida="id sale_number sale_datetime total customer_id user_id" codigo_exito="201"/>
+  <rutas metodo="GET" ruta="/sales" origen_pim="OP-23" descripcion="Lista las ventas registradas, opcionalmente por cliente." esquema_entrada="customer_id" esquema_salida="id sale_number sale_datetime total customer_id user_id" codigo_exito="200"/>
+  <rutas metodo="GET" ruta="/products/{product_id}/check-product-availability" origen_pim="OP-24" descripcion="Verifica, producto por producto, si la cantidad pedida está disponible antes de guardar una venta o una salida de mercadería." esquema_entrada="product_id requested_quantity" esquema_salida="available_quantity is_available" codigo_exito="200">
+    <campos_derivados nombre="available_quantity" tipo_logico="entero" descripcion="Existencia disponible del producto"/>
+    <campos_derivados nombre="is_available" tipo_logico="booleano" descripcion="Indica si la cantidad pedida es igual o menor a la existencia"/>
+  </rutas>
+  <rutas metodo="GET" ruta="/kardex-entries" origen_pim="OP-25" descripcion="Consulta el kardex de un producto con sus movimientos en orden, cada uno con su cantidad, su costo, su saldo en cantidad y en valor y la persona que lo registró." esquema_entrada="product_id" esquema_salida="id entry_datetime movement_type quantity_in quantity_out unit_cost balance_quantity balance_value product_id user_id purchase_line_id sale_line_id inventory_adjustment_id" codigo_exito="200"/>
+  <rutas metodo="GET" ruta="/products/{product_id}/get-product-valuation" origen_pim="OP-26" descripcion="Consulta la valoración vigente de un producto por costo promedio ponderado: su existencia, su costo promedio y su saldo en valor." esquema_entrada="product_id" esquema_salida="average_cost stock_quantity stock_value" codigo_exito="200"/>
+  <rutas metodo="POST" ruta="/inventory-adjustments" origen_pim="OP-27" descripcion="Registra un ajuste de entrada o de salida con su motivo para compensar un movimiento mal registrado, dejando su movimiento correspondiente en el kardex." esquema_entrada="product_id user_id adjustment_type quantity adjustment_reason" esquema_salida="id adjustment_datetime adjustment_type quantity adjustment_reason product_id user_id" codigo_exito="201"/>
+  <rutas metodo="POST" ruta="/kardex-entries/{kardex_entry_id}/reject-kardex-entry-change" origen_pim="OP-28" descripcion="Rechaza cualquier intento de modificar o borrar un movimiento del kardex e informa que debe registrarse un ajuste de inventario." esquema_entrada="kardex_entry_id" esquema_salida="is_rejected" codigo_exito="200">
+    <campos_derivados nombre="is_rejected" tipo_logico="booleano" descripcion="Indica que la modificación o el borrado fue rechazado"/>
+  </rutas>
+  <rutas metodo="GET" ruta="/sales/get-sales-report" origen_pim="OP-29" descripcion="Emite el reporte de ventas de un período con las ventas del período, la suma de sus totales y el conteo de operaciones." esquema_entrada="report_month" esquema_salida="sales_count total_sales_amount" codigo_exito="200">
+    <campos_derivados nombre="sales_count" tipo_logico="entero" descripcion="Cantidad de ventas registradas en el período"/>
+    <campos_derivados nombre="total_sales_amount" tipo_logico="decimal" descripcion="Suma de los totales de las ventas del período"/>
+  </rutas>
+  <rutas metodo="GET" ruta="/purchases/get-purchases-report" origen_pim="OP-30" descripcion="Emite el reporte de compras de un período con las compras del período, la suma de sus valores y el conteo de operaciones." esquema_entrada="report_month" esquema_salida="purchases_count total_purchases_amount" codigo_exito="200">
+    <campos_derivados nombre="purchases_count" tipo_logico="entero" descripcion="Cantidad de compras registradas en el período"/>
+    <campos_derivados nombre="total_purchases_amount" tipo_logico="decimal" descripcion="Suma de los valores de las compras del período"/>
+  </rutas>
+  <rutas metodo="GET" ruta="/kardex-entries/get-kardex-report" origen_pim="OP-31" descripcion="Emite el reporte de kardex de un producto en un período, con sus movimientos y el saldo en cantidad y en valor al final." esquema_entrada="product_id report_month" esquema_salida="entry_datetime movement_type quantity_in quantity_out unit_cost balance_quantity balance_value" codigo_exito="200"/>
+  <rutas metodo="GET" ruta="/users/{user_id}" origen_pim="OP-32" descripcion="Gestion basica del catalogo (patron P1, derivada): Devuelve un user por su identificador." esquema_entrada="user_id" esquema_salida="id login_name full_name role status" codigo_exito="200"/>
+  <modelo_logico resumen="Modelo lógico de una distribuidora de llantas con kardex valorizado. Se mantienen el catálogo de productos, clientes, proveedores y usuarios; las compras y ventas con sus líneas de detalle; los ajustes de inventario con su motivo; y el kardex, que es el historial inmutable de movimientos de cada producto con su saldo en cantidad y en valor. El costo se valora por costo promedio ponderado: la compra recalcula el promedio y actualiza el precio de compra, la venta sale al promedio vigente sin modificarlo. Ninguna salida puede superar la existencia disponible y ningún movimiento registrado se edita ni se borra: se corrige con un ajuste. Los reportes de ventas, compras y kardex se emiten por período con sumas y conteos.">
+    <entidades identificador="product" descripcion="Llanta que el negocio comercializa, identificada por un código único y con sus precios y existencias vigentes." identificador_natural="product_code">
+      <atributos nombre="product_code" tipo_logico="texto" obligatorio="true" descripcion="Código único de la llanta" longitud_minima="1" longitud_maxima="30"/>
+      <atributos nombre="brand" tipo_logico="texto" obligatorio="true" descripcion="Marca de la llanta" longitud_minima="1" longitud_maxima="60"/>
+      <atributos nombre="description" tipo_logico="texto" obligatorio="true" descripcion="Descripción de la llanta" longitud_minima="1" longitud_maxima="200"/>
+      <atributos nombre="size" tipo_logico="texto" obligatorio="true" descripcion="Medida de la llanta" longitud_minima="1" longitud_maxima="40"/>
+      <atributos nombre="model" tipo_logico="texto" obligatorio="true" descripcion="Modelo de la llanta" longitud_minima="1" longitud_maxima="60"/>
+      <atributos nombre="purchase_price" tipo_logico="decimal" obligatorio="true" descripcion="Costo unitario de la última compra registrada del producto" valor_inicial="0"/>
+      <atributos nombre="sale_price" tipo_logico="decimal" obligatorio="true" descripcion="Precio unitario de venta, único para mayoreo y menudeo"/>
+      <atributos nombre="average_cost" tipo_logico="decimal" obligatorio="true" descripcion="Costo promedio ponderado vigente del producto" valor_inicial="0"/>
+      <atributos nombre="stock_quantity" tipo_logico="entero" obligatorio="true" descripcion="Existencia disponible según el saldo del último movimiento del kardex" valor_inicial="0"/>
+      <atributos nombre="stock_value" tipo_logico="decimal" obligatorio="true" descripcion="Valor de la existencia: existencia por costo promedio ponderado vigente" valor_inicial="0"/>
+      <atributos nombre="status" tipo_logico="enumeracion" obligatorio="true" descripcion="Estado del producto en el catálogo" valores_admitidos="activo inactivo" valor_inicial="activo"/>
+      <invariantes origen_cim="RN-01" texto="El código del producto es único en todo el catálogo." ocl="product.allInstances()-&gt;isUnique(p | p.product_code)"/>
+      <invariantes origen_cim="RN-03" texto="Cada producto tiene un solo precio de venta, que se aplica igual al por mayor y al por menor." ocl="self.sale_price &gt; 0"/>
+      <invariantes origen_cim="RN-06" texto="El saldo en valor del producto es su existencia multiplicada por el costo promedio ponderado vigente." ocl="self.stock_value = self.stock_quantity * self.average_cost"/>
+      <invariantes origen_cim="RN-07" texto="La existencia del producto nunca es negativa." ocl="self.stock_quantity &gt;= 0"/>
+    </entidades>
+    <entidades identificador="customer" descripcion="Persona o negocio al que se le venden llantas, al por mayor o al por menor." identificador_natural="document_number">
+      <atributos nombre="full_name" tipo_logico="texto" obligatorio="true" descripcion="Nombre o razón social del cliente" longitud_minima="1" longitud_maxima="150"/>
+      <atributos nombre="document_number" tipo_logico="texto" obligatorio="true" descripcion="Documento o identificación del cliente" longitud_minima="1" longitud_maxima="30"/>
+      <atributos nombre="phone" tipo_logico="texto" obligatorio="false" descripcion="Teléfono de contacto del cliente" longitud_minima="1" longitud_maxima="30"/>
+      <atributos nombre="address" tipo_logico="texto" obligatorio="false" descripcion="Dirección del cliente" longitud_minima="1" longitud_maxima="200"/>
+      <atributos nombre="customer_type" tipo_logico="enumeracion" obligatorio="true" descripcion="Tipo de cliente: mayorista o minorista" valores_admitidos="mayorista minorista" valor_inicial="minorista"/>
+      <atributos nombre="status" tipo_logico="enumeracion" obligatorio="true" descripcion="Estado del cliente" valores_admitidos="activo inactivo" valor_inicial="activo"/>
+    </entidades>
+    <entidades identificador="supplier" descripcion="Persona o empresa a la que el negocio le compra las llantas que luego distribuye." identificador_natural="tax_identifier">
+      <atributos nombre="company_name" tipo_logico="texto" obligatorio="true" descripcion="Nombre o razón social del proveedor" longitud_minima="1" longitud_maxima="150"/>
+      <atributos nombre="tax_identifier" tipo_logico="texto" obligatorio="true" descripcion="Identificación tributaria del proveedor" longitud_minima="1" longitud_maxima="30"/>
+      <atributos nombre="phone" tipo_logico="texto" obligatorio="false" descripcion="Teléfono de contacto del proveedor" longitud_minima="1" longitud_maxima="30"/>
+      <atributos nombre="country" tipo_logico="texto" obligatorio="false" descripcion="País de origen del proveedor" longitud_minima="1" longitud_maxima="60"/>
+      <atributos nombre="status" tipo_logico="enumeracion" obligatorio="true" descripcion="Estado del proveedor" valores_admitidos="activo inactivo" valor_inicial="activo"/>
+    </entidades>
+    <entidades identificador="user" descripcion="Cuenta de acceso de una persona que ingresa al sistema, con su rol de dueño o vendedor." identificador_natural="login_name">
+      <atributos nombre="login_name" tipo_logico="texto" obligatorio="true" descripcion="Nombre de ingreso único del usuario" longitud_minima="3" longitud_maxima="50"/>
+      <atributos nombre="full_name" tipo_logico="texto" obligatorio="true" descripcion="Nombre completo de la persona" longitud_minima="1" longitud_maxima="150"/>
+      <atributos nombre="role" tipo_logico="enumeracion" obligatorio="true" descripcion="Rol del usuario en el sistema" valores_admitidos="owner salesperson" valor_inicial="salesperson"/>
+      <atributos nombre="status" tipo_logico="enumeracion" obligatorio="true" descripcion="Estado del usuario" valores_admitidos="activo inactivo" valor_inicial="activo"/>
+      <invariantes origen_cim="RN-15" texto="El nombre de ingreso de un usuario es único." ocl="user.allInstances()-&gt;isUnique(u | u.login_name)"/>
+    </entidades>
+    <entidades identificador="purchase" descripcion="Adquisición de llantas a un proveedor, con sus líneas, cantidades y costos unitarios." identificador_natural="purchase_number">
+      <atributos nombre="purchase_number" tipo_logico="texto" obligatorio="true" descripcion="Número correlativo de la compra" longitud_minima="1" longitud_maxima="30"/>
+      <atributos nombre="purchase_datetime" tipo_logico="fecha_hora" obligatorio="true" descripcion="Fecha y hora en que se registró la compra" valor_inicial="ahora"/>
+      <atributos nombre="total" tipo_logico="decimal" obligatorio="true" descripcion="Valor total de la compra, suma de sus líneas" valor_inicial="0"/>
+      <invariantes origen_cim="RN-11" texto="Toda compra tiene al menos una línea con cantidad mayor que cero." ocl="self.purchase_line-&gt;notEmpty() and self.purchase_line-&gt;forAll(l | l.quantity &gt; 0)"/>
+    </entidades>
+    <entidades identificador="purchase_line" descripcion="Renglón de una compra que une un producto con la cantidad comprada y el costo unitario digitado.">
+      <atributos nombre="quantity" tipo_logico="entero" obligatorio="true" descripcion="Cantidad de unidades compradas del producto"/>
+      <atributos nombre="unit_cost" tipo_logico="decimal" obligatorio="true" descripcion="Costo unitario digitado para la compra de ese producto"/>
+      <atributos nombre="line_amount" tipo_logico="decimal" obligatorio="true" descripcion="Valor de la línea: cantidad por costo unitario"/>
+      <invariantes origen_cim="RN-11" texto="La cantidad de una línea de compra es mayor que cero." ocl="self.quantity &gt; 0"/>
+      <invariantes origen_cim="RN-05" texto="El valor de la línea es la cantidad por el costo unitario." ocl="self.line_amount = self.quantity * self.unit_cost"/>
+    </entidades>
+    <entidades identificador="sale" descripcion="Entrega de llantas a un cliente, al por mayor o al por menor, con sus líneas y su total." identificador_natural="sale_number">
+      <atributos nombre="sale_number" tipo_logico="texto" obligatorio="true" descripcion="Número correlativo de la venta" longitud_minima="1" longitud_maxima="30"/>
+      <atributos nombre="sale_datetime" tipo_logico="fecha_hora" obligatorio="true" descripcion="Fecha y hora en que se registró la venta" valor_inicial="ahora"/>
+      <atributos nombre="total" tipo_logico="decimal" obligatorio="true" descripcion="Valor total de la venta, suma de sus líneas" valor_inicial="0"/>
+      <invariantes origen_cim="RN-12" texto="Toda venta tiene un cliente y al menos una línea con cantidad mayor que cero." ocl="self.sale_line-&gt;notEmpty() and self.sale_line-&gt;forAll(l | l.quantity &gt; 0)"/>
+    </entidades>
+    <entidades identificador="sale_line" descripcion="Renglón de una venta que une un producto con la cantidad vendida y el precio de venta aplicado.">
+      <atributos nombre="quantity" tipo_logico="entero" obligatorio="true" descripcion="Cantidad de unidades vendidas del producto"/>
+      <atributos nombre="unit_price" tipo_logico="decimal" obligatorio="true" descripcion="Precio de venta unitario aplicado en la línea"/>
+      <atributos nombre="line_amount" tipo_logico="decimal" obligatorio="true" descripcion="Valor de la línea: cantidad por precio unitario"/>
+      <invariantes origen_cim="RN-12" texto="La cantidad de una línea de venta es mayor que cero." ocl="self.quantity &gt; 0"/>
+      <invariantes origen_cim="RN-03" texto="El valor de la línea es la cantidad por el precio de venta aplicado." ocl="self.line_amount = self.quantity * self.unit_price"/>
+    </entidades>
+    <entidades identificador="inventory_adjustment" descripcion="Movimiento de entrada o de salida registrado por el dueño para compensar un movimiento mal registrado, con su motivo.">
+      <atributos nombre="adjustment_datetime" tipo_logico="fecha_hora" obligatorio="true" descripcion="Fecha y hora en que se registró el ajuste" valor_inicial="ahora"/>
+      <atributos nombre="adjustment_type" tipo_logico="enumeracion" obligatorio="true" descripcion="Sentido del ajuste: entrada o salida" valores_admitidos="entrada salida"/>
+      <atributos nombre="quantity" tipo_logico="entero" obligatorio="true" descripcion="Cantidad de unidades del ajuste"/>
+      <atributos nombre="adjustment_reason" tipo_logico="texto" obligatorio="true" descripcion="Motivo que justifica el ajuste" longitud_minima="1" longitud_maxima="300"/>
+      <invariantes origen_cim="RN-09" texto="Todo ajuste de inventario indica su motivo." ocl="self.adjustment_reason &lt;&gt; ''"/>
+      <invariantes origen_cim="RN-10" texto="La cantidad de un ajuste es mayor que cero." ocl="self.quantity &gt; 0"/>
+    </entidades>
+    <entidades identificador="kardex_entry" descripcion="Registro del historial de un producto: una compra, una venta o un ajuste, con su cantidad, costo y saldo posterior. Una vez registrado no se edita ni se borra.">
+      <atributos nombre="entry_datetime" tipo_logico="fecha_hora" obligatorio="true" descripcion="Fecha y hora del movimiento" valor_inicial="ahora"/>
+      <atributos nombre="movement_type" tipo_logico="enumeracion" obligatorio="true" descripcion="Tipo de movimiento del kardex" valores_admitidos="compra venta ajuste_entrada ajuste_salida"/>
+      <atributos nombre="quantity_in" tipo_logico="entero" obligatorio="true" descripcion="Cantidad que entra con el movimiento" valor_inicial="0"/>
+      <atributos nombre="quantity_out" tipo_logico="entero" obligatorio="true" descripcion="Cantidad que sale con el movimiento" valor_inicial="0"/>
+      <atributos nombre="unit_cost" tipo_logico="decimal" obligatorio="true" descripcion="Costo unitario con que se valoró el movimiento" valor_inicial="0"/>
+      <atributos nombre="balance_quantity" tipo_logico="entero" obligatorio="true" descripcion="Saldo en cantidad después del movimiento" valor_inicial="0"/>
+      <atributos nombre="balance_value" tipo_logico="decimal" obligatorio="true" descripcion="Saldo en valor después del movimiento" valor_inicial="0"/>
+      <invariantes origen_cim="RN-07" texto="El saldo en valor del movimiento es su saldo en cantidad multiplicado por el costo unitario con que se valoró." ocl="self.balance_value = self.balance_quantity * self.unit_cost"/>
+      <invariantes origen_cim="RN-07" texto="El saldo en cantidad del movimiento nunca es negativo." ocl="self.balance_quantity &gt;= 0"/>
+    </entidades>
+    <relaciones identificador="REL-01" cardinalidad="muchos_a_uno" obligatoria="true" descripcion="Cada compra se hace a un proveedor; un proveedor acumula muchas compras." origen="//@modelo_logico/@entidades.4" destino="//@modelo_logico/@entidades.2"/>
+    <relaciones identificador="REL-02" cardinalidad="uno_a_muchos" obligatoria="true" descripcion="Una compra se compone de una o varias líneas de compra." origen="//@modelo_logico/@entidades.4" destino="//@modelo_logico/@entidades.5"/>
+    <relaciones identificador="REL-03" cardinalidad="muchos_a_uno" obligatoria="true" descripcion="Cada línea de compra corresponde a un producto del catálogo." origen="//@modelo_logico/@entidades.5" destino="//@modelo_logico/@entidades.0"/>
+    <relaciones identificador="REL-04" cardinalidad="muchos_a_uno" obligatoria="true" descripcion="Cada compra queda registrada con el usuario que la registró." origen="//@modelo_logico/@entidades.4" destino="//@modelo_logico/@entidades.3"/>
+    <relaciones identificador="REL-05" cardinalidad="muchos_a_uno" obligatoria="true" descripcion="Cada venta se hace a un cliente; un cliente acumula muchas ventas." origen="//@modelo_logico/@entidades.6" destino="//@modelo_logico/@entidades.1"/>
+    <relaciones identificador="REL-06" cardinalidad="uno_a_muchos" obligatoria="true" descripcion="Una venta se compone de una o varias líneas de venta." origen="//@modelo_logico/@entidades.6" destino="//@modelo_logico/@entidades.7"/>
+    <relaciones identificador="REL-07" cardinalidad="muchos_a_uno" obligatoria="true" descripcion="Cada línea de venta corresponde a un producto del catálogo." origen="//@modelo_logico/@entidades.7" destino="//@modelo_logico/@entidades.0"/>
+    <relaciones identificador="REL-08" cardinalidad="muchos_a_uno" obligatoria="true" descripcion="Cada venta queda registrada con el usuario que la registró." origen="//@modelo_logico/@entidades.6" destino="//@modelo_logico/@entidades.3"/>
+    <relaciones identificador="REL-09" cardinalidad="muchos_a_uno" obligatoria="true" descripcion="Cada ajuste afecta a un producto del catálogo." origen="//@modelo_logico/@entidades.8" destino="//@modelo_logico/@entidades.0"/>
+    <relaciones identificador="REL-10" cardinalidad="muchos_a_uno" obligatoria="true" descripcion="Cada ajuste queda registrado con el usuario que lo registró." origen="//@modelo_logico/@entidades.8" destino="//@modelo_logico/@entidades.3"/>
+    <relaciones identificador="REL-11" cardinalidad="muchos_a_uno" obligatoria="true" descripcion="Cada movimiento del kardex pertenece al historial de un producto." origen="//@modelo_logico/@entidades.9" destino="//@modelo_logico/@entidades.0"/>
+    <relaciones identificador="REL-12" cardinalidad="muchos_a_uno" obligatoria="true" descripcion="Cada movimiento del kardex deja constancia del usuario que lo registró." origen="//@modelo_logico/@entidades.9" destino="//@modelo_logico/@entidades.3"/>
+    <relaciones identificador="REL-13" cardinalidad="muchos_a_uno" obligatoria="false" descripcion="Un movimiento del kardex originado en una compra referencia su línea de compra." origen="//@modelo_logico/@entidades.9" destino="//@modelo_logico/@entidades.5"/>
+    <relaciones identificador="REL-14" cardinalidad="muchos_a_uno" obligatoria="false" descripcion="Un movimiento del kardex originado en una venta referencia su línea de venta." origen="//@modelo_logico/@entidades.9" destino="//@modelo_logico/@entidades.7"/>
+    <relaciones identificador="REL-15" cardinalidad="muchos_a_uno" obligatoria="false" descripcion="Un movimiento del kardex originado en un ajuste referencia ese ajuste." origen="//@modelo_logico/@entidades.9" destino="//@modelo_logico/@entidades.8"/>
+    <operaciones identificador="OP-01" nombre="register_product" origen_cim="HU-01" descripcion="Da de alta una llanta en el catálogo con su código, marca, descripción, medida, modelo y precios." salida="El producto registrado con todos sus atributos." salida_es_coleccion="false" naturaleza="creacion" entidad_propietaria="//@modelo_logico/@entidades.0">
+      <entradas nombre="product_code" tipo_logico="texto" obligatorio="true" descripcion="Código único de la llanta"/>
+      <entradas nombre="brand" tipo_logico="texto" obligatorio="true" descripcion="Marca de la llanta"/>
+      <entradas nombre="description" tipo_logico="texto" obligatorio="true" descripcion="Descripción de la llanta"/>
+      <entradas nombre="size" tipo_logico="texto" obligatorio="true" descripcion="Medida de la llanta"/>
+      <entradas nombre="model" tipo_logico="texto" obligatorio="true" descripcion="Modelo de la llanta"/>
+      <entradas nombre="purchase_price" tipo_logico="decimal" obligatorio="true" descripcion="Costo unitario inicial del producto"/>
+      <entradas nombre="sale_price" tipo_logico="decimal" obligatorio="true" descripcion="Precio de venta unitario del producto"/>
+      <precondiciones texto="El código de la llanta no existe todavía en el catálogo." ocl="product.allInstances()-&gt;select(p | p.product_code = product_code)-&gt;isEmpty()"/>
+      <precondiciones texto="El precio de venta es mayor que cero." ocl="sale_price &gt; 0"/>
+      <postcondiciones texto="El producto queda guardado con el código, marca, descripción, medida y modelo indicados." ocl="self.product_code = product_code and self.brand = brand and self.description = description and self.size = size and self.model = model"/>
+      <postcondiciones texto="El producto nace con los precios indicados y sin existencia." ocl="self.purchase_price = purchase_price and self.sale_price = sale_price and self.stock_quantity = 0 and self.stock_value = 0"/>
+      <postcondiciones texto="El producto nace activo y disponible para ventas y compras." ocl="self.status = 'activo'"/>
+    </operaciones>
+    <operaciones identificador="OP-02" nombre="list_products" origen_cim="HU-01" descripcion="Lista el catálogo de llantas ordenado por código." salida="Colección de productos del catálogo." salida_es_coleccion="true" naturaleza="listado" entidad_propietaria="//@modelo_logico/@entidades.0">
+      <entradas nombre="product_code" tipo_logico="texto" obligatorio="false" descripcion="Código, o parte del código, para filtrar el catálogo" coincidencia="contiene"/>
+      <entradas nombre="brand" tipo_logico="texto" obligatorio="false" descripcion="Marca por la que filtrar el catálogo" coincidencia="contiene"/>
+      <precondiciones texto="No hay condiciones previas: cualquier usuario puede consultar el catálogo." ocl="true"/>
+      <postcondiciones texto="Se devuelven los productos que coinciden con los filtros indicados." ocl="true"/>
+    </operaciones>
+    <operaciones identificador="OP-03" nombre="get_product" origen_cim="HU-01" descripcion="Consulta un producto con sus datos y su precio de compra vigente." salida="El producto con todos sus atributos, incluido el precio de la última compra." salida_es_coleccion="false" naturaleza="consulta" entidad_propietaria="//@modelo_logico/@entidades.0">
+      <entradas nombre="product_id" tipo_logico="referencia" obligatorio="true" descripcion="Identificador del producto consultado"/>
+      <precondiciones texto="El producto consultado existe en el catálogo." ocl="product.allInstances()-&gt;exists(p | p = product_id)"/>
+      <postcondiciones texto="Se devuelve el producto sin modificar sus datos." ocl="true"/>
+    </operaciones>
+    <operaciones identificador="OP-04" nombre="update_product" origen_cim="HU-01" descripcion="Modifica los datos y los precios de una llanta del catálogo." salida="El producto modificado con todos sus atributos." salida_es_coleccion="false" naturaleza="actualizacion" entidad_propietaria="//@modelo_logico/@entidades.0">
+      <entradas nombre="product_id" tipo_logico="referencia" obligatorio="true" descripcion="Identificador del producto a modificar"/>
+      <entradas nombre="brand" tipo_logico="texto" obligatorio="true" descripcion="Marca de la llanta"/>
+      <entradas nombre="description" tipo_logico="texto" obligatorio="true" descripcion="Descripción de la llanta"/>
+      <entradas nombre="size" tipo_logico="texto" obligatorio="true" descripcion="Medida de la llanta"/>
+      <entradas nombre="model" tipo_logico="texto" obligatorio="true" descripcion="Modelo de la llanta"/>
+      <entradas nombre="sale_price" tipo_logico="decimal" obligatorio="true" descripcion="Precio de venta unitario vigente"/>
+      <precondiciones texto="El producto existe en el catálogo." ocl="product.allInstances()-&gt;exists(p | p = product_id)"/>
+      <precondiciones texto="El precio de venta es mayor que cero." ocl="sale_price &gt; 0"/>
+      <postcondiciones texto="Los datos de la llanta quedan actualizados." ocl="self.brand = brand and self.description = description and self.size = size and self.model = model and self.sale_price = sale_price"/>
+      <postcondiciones texto="El precio de compra vigente no cambia: solo lo actualiza una compra." ocl="self.purchase_price = self.purchase_price@pre"/>
+    </operaciones>
+    <operaciones identificador="OP-05" nombre="deactivate_product" origen_cim="HU-01" descripcion="Da de baja una llanta para que deje de ofrecerse en ventas y compras, conservando su kardex." salida="El producto con su estado actualizado." salida_es_coleccion="false" naturaleza="eliminacion" entidad_propietaria="//@modelo_logico/@entidades.0">
+      <entradas nombre="product_id" tipo_logico="referencia" obligatorio="true" descripcion="Identificador del producto a dar de baja"/>
+      <precondiciones texto="El producto existe en el catálogo." ocl="product.allInstances()-&gt;exists(p | p = product_id)"/>
+      <precondiciones texto="El producto está activo." ocl="self.status = 'activo'"/>
+      <precondiciones texto="Ningun registro de purchase_line usa este product." ocl="purchase_line.allInstances()-&gt;select(x | x.product = self)-&gt;isEmpty()"/>
+      <precondiciones texto="Ningun registro de sale_line usa este product." ocl="sale_line.allInstances()-&gt;select(x | x.product = self)-&gt;isEmpty()"/>
+      <precondiciones texto="Ningun registro de inventory_adjustment usa este product." ocl="inventory_adjustment.allInstances()-&gt;select(x | x.product = self)-&gt;isEmpty()"/>
+      <precondiciones texto="Ningun registro de kardex_entry usa este product." ocl="kardex_entry.allInstances()-&gt;select(x | x.product = self)-&gt;isEmpty()"/>
+      <postcondiciones texto="El producto queda inactivo y ya no se ofrece para nuevas ventas ni compras." ocl="self.status = 'inactivo'"/>
+      <postcondiciones texto="Su existencia y su historial de kardex se conservan." ocl="self.stock_quantity = self.stock_quantity@pre and self.stock_value = self.stock_value@pre"/>
+    </operaciones>
+    <operaciones identificador="OP-06" nombre="register_customer" origen_cim="HU-02" descripcion="Registra un cliente con sus datos." salida="El cliente registrado con todos sus atributos." salida_es_coleccion="false" naturaleza="creacion" entidad_propietaria="//@modelo_logico/@entidades.1">
+      <entradas nombre="full_name" tipo_logico="texto" obligatorio="true" descripcion="Nombre o razón social del cliente"/>
+      <entradas nombre="document_number" tipo_logico="texto" obligatorio="true" descripcion="Documento o identificación del cliente"/>
+      <entradas nombre="phone" tipo_logico="texto" obligatorio="false" descripcion="Teléfono de contacto"/>
+      <entradas nombre="address" tipo_logico="texto" obligatorio="false" descripcion="Dirección del cliente"/>
+      <entradas nombre="customer_type" tipo_logico="enumeracion" obligatorio="true" descripcion="Tipo de cliente: mayorista o minorista"/>
+      <precondiciones texto="El documento del cliente no está registrado todavía." ocl="customer.allInstances()-&gt;select(c | c.document_number = document_number)-&gt;isEmpty()"/>
+      <postcondiciones texto="El cliente queda guardado con los datos indicados." ocl="self.full_name = full_name and self.document_number = document_number and self.phone = phone and self.address = address and self.customer_type = customer_type"/>
+      <postcondiciones texto="El cliente nace activo." ocl="self.status = 'activo'"/>
+    </operaciones>
+    <operaciones identificador="OP-07" nombre="list_customers" origen_cim="HU-02" descripcion="Lista los clientes registrados." salida="Colección de clientes." salida_es_coleccion="true" naturaleza="listado" entidad_propietaria="//@modelo_logico/@entidades.1">
+      <entradas nombre="full_name" tipo_logico="texto" obligatorio="false" descripcion="Nombre, o parte del nombre, para filtrar clientes" coincidencia="contiene"/>
+      <precondiciones texto="No hay condiciones previas: cualquier usuario puede consultar los clientes." ocl="true"/>
+      <postcondiciones texto="Se devuelven los clientes que coinciden con el filtro indicado." ocl="true"/>
+    </operaciones>
+    <operaciones identificador="OP-08" nombre="get_customer" origen_cim="HU-02" descripcion="Consulta un cliente con sus datos y las ventas que se le han registrado." salida="El cliente con todos sus atributos." salida_es_coleccion="false" naturaleza="consulta" entidad_propietaria="//@modelo_logico/@entidades.1">
+      <entradas nombre="customer_id" tipo_logico="referencia" obligatorio="true" descripcion="Identificador del cliente consultado"/>
+      <precondiciones texto="El cliente existe." ocl="customer.allInstances()-&gt;exists(c | c = customer_id)"/>
+      <postcondiciones texto="Se devuelve el cliente sin modificar sus datos." ocl="true"/>
+    </operaciones>
+    <operaciones identificador="OP-09" nombre="update_customer" origen_cim="HU-02" descripcion="Modifica los datos de un cliente sin alterar las ventas ya registradas a su nombre." salida="El cliente modificado con todos sus atributos." salida_es_coleccion="false" naturaleza="actualizacion" entidad_propietaria="//@modelo_logico/@entidades.1">
+      <entradas nombre="customer_id" tipo_logico="referencia" obligatorio="true" descripcion="Identificador del cliente a modificar"/>
+      <entradas nombre="full_name" tipo_logico="texto" obligatorio="true" descripcion="Nombre o razón social del cliente"/>
+      <entradas nombre="phone" tipo_logico="texto" obligatorio="false" descripcion="Teléfono de contacto"/>
+      <entradas nombre="address" tipo_logico="texto" obligatorio="false" descripcion="Dirección del cliente"/>
+      <entradas nombre="customer_type" tipo_logico="enumeracion" obligatorio="true" descripcion="Tipo de cliente: mayorista o minorista"/>
+      <precondiciones texto="El cliente existe." ocl="customer.allInstances()-&gt;exists(c | c = customer_id)"/>
+      <postcondiciones texto="Los datos del cliente quedan actualizados." ocl="self.full_name = full_name and self.phone = phone and self.address = address and self.customer_type = customer_type"/>
+      <postcondiciones texto="Las ventas ya registradas a su nombre no se alteran." ocl="sale.allInstances()-&gt;select(s | s.customer = self)-&gt;forAll(s | s.total = s.total@pre)"/>
+    </operaciones>
+    <operaciones identificador="OP-10" nombre="deactivate_customer" origen_cim="HU-02" descripcion="Da de baja un cliente conservando las ventas ya registradas a su nombre." salida="El cliente con su estado actualizado." salida_es_coleccion="false" naturaleza="eliminacion" entidad_propietaria="//@modelo_logico/@entidades.1">
+      <entradas nombre="customer_id" tipo_logico="referencia" obligatorio="true" descripcion="Identificador del cliente a dar de baja"/>
+      <precondiciones texto="El cliente existe." ocl="customer.allInstances()-&gt;exists(c | c = customer_id)"/>
+      <precondiciones texto="El cliente está activo." ocl="self.status = 'activo'"/>
+      <precondiciones texto="Ningun registro de sale usa este customer." ocl="sale.allInstances()-&gt;select(x | x.customer = self)-&gt;isEmpty()"/>
+      <postcondiciones texto="El cliente queda inactivo." ocl="self.status = 'inactivo'"/>
+      <postcondiciones texto="Las ventas ya registradas a su nombre no se alteran." ocl="sale.allInstances()-&gt;select(s | s.customer = self)-&gt;forAll(s | s.total = s.total@pre)"/>
+    </operaciones>
+    <operaciones identificador="OP-11" nombre="register_supplier" origen_cim="HU-03" descripcion="Registra un proveedor con sus datos." salida="El proveedor registrado con todos sus atributos." salida_es_coleccion="false" naturaleza="creacion" entidad_propietaria="//@modelo_logico/@entidades.2">
+      <entradas nombre="company_name" tipo_logico="texto" obligatorio="true" descripcion="Nombre o razón social del proveedor"/>
+      <entradas nombre="tax_identifier" tipo_logico="texto" obligatorio="true" descripcion="Identificación tributaria del proveedor"/>
+      <entradas nombre="phone" tipo_logico="texto" obligatorio="false" descripcion="Teléfono de contacto"/>
+      <entradas nombre="country" tipo_logico="texto" obligatorio="false" descripcion="País de origen del proveedor"/>
+      <precondiciones texto="La identificación tributaria del proveedor no está registrada todavía." ocl="supplier.allInstances()-&gt;select(s | s.tax_identifier = tax_identifier)-&gt;isEmpty()"/>
+      <postcondiciones texto="El proveedor queda guardado con los datos indicados." ocl="self.company_name = company_name and self.tax_identifier = tax_identifier and self.phone = phone and self.country = country"/>
+      <postcondiciones texto="El proveedor nace activo." ocl="self.status = 'activo'"/>
+    </operaciones>
+    <operaciones identificador="OP-12" nombre="list_suppliers" origen_cim="HU-03" descripcion="Lista los proveedores registrados." salida="Colección de proveedores." salida_es_coleccion="true" naturaleza="listado" entidad_propietaria="//@modelo_logico/@entidades.2">
+      <entradas nombre="company_name" tipo_logico="texto" obligatorio="false" descripcion="Nombre, o parte del nombre, para filtrar proveedores" coincidencia="contiene"/>
+      <precondiciones texto="No hay condiciones previas: cualquier usuario puede consultar los proveedores." ocl="true"/>
+      <postcondiciones texto="Se devuelven los proveedores que coinciden con el filtro indicado." ocl="true"/>
+    </operaciones>
+    <operaciones identificador="OP-13" nombre="get_supplier" origen_cim="HU-03" descripcion="Consulta un proveedor con sus datos y las compras que se le han registrado." salida="El proveedor con todos sus atributos." salida_es_coleccion="false" naturaleza="consulta" entidad_propietaria="//@modelo_logico/@entidades.2">
+      <entradas nombre="supplier_id" tipo_logico="referencia" obligatorio="true" descripcion="Identificador del proveedor consultado"/>
+      <precondiciones texto="El proveedor existe." ocl="supplier.allInstances()-&gt;exists(s | s = supplier_id)"/>
+      <postcondiciones texto="Se devuelve el proveedor sin modificar sus datos." ocl="true"/>
+    </operaciones>
+    <operaciones identificador="OP-14" nombre="update_supplier" origen_cim="HU-03" descripcion="Modifica los datos de un proveedor sin alterar las compras ya registradas." salida="El proveedor modificado con todos sus atributos." salida_es_coleccion="false" naturaleza="actualizacion" entidad_propietaria="//@modelo_logico/@entidades.2">
+      <entradas nombre="supplier_id" tipo_logico="referencia" obligatorio="true" descripcion="Identificador del proveedor a modificar"/>
+      <entradas nombre="company_name" tipo_logico="texto" obligatorio="true" descripcion="Nombre o razón social del proveedor"/>
+      <entradas nombre="phone" tipo_logico="texto" obligatorio="false" descripcion="Teléfono de contacto"/>
+      <entradas nombre="country" tipo_logico="texto" obligatorio="false" descripcion="País de origen del proveedor"/>
+      <precondiciones texto="El proveedor existe." ocl="supplier.allInstances()-&gt;exists(s | s = supplier_id)"/>
+      <postcondiciones texto="Los datos del proveedor quedan actualizados." ocl="self.company_name = company_name and self.phone = phone and self.country = country"/>
+      <postcondiciones texto="Las compras ya registradas a su nombre no se alteran." ocl="purchase.allInstances()-&gt;select(p | p.supplier = self)-&gt;forAll(p | p.total = p.total@pre)"/>
+    </operaciones>
+    <operaciones identificador="OP-15" nombre="deactivate_supplier" origen_cim="HU-03" descripcion="Da de baja un proveedor conservando las compras ya registradas." salida="El proveedor con su estado actualizado." salida_es_coleccion="false" naturaleza="eliminacion" entidad_propietaria="//@modelo_logico/@entidades.2">
+      <entradas nombre="supplier_id" tipo_logico="referencia" obligatorio="true" descripcion="Identificador del proveedor a dar de baja"/>
+      <precondiciones texto="El proveedor existe." ocl="supplier.allInstances()-&gt;exists(s | s = supplier_id)"/>
+      <precondiciones texto="El proveedor está activo." ocl="self.status = 'activo'"/>
+      <precondiciones texto="Ningun registro de purchase usa este supplier." ocl="purchase.allInstances()-&gt;select(x | x.supplier = self)-&gt;isEmpty()"/>
+      <postcondiciones texto="El proveedor queda inactivo." ocl="self.status = 'inactivo'"/>
+      <postcondiciones texto="Las compras ya registradas a su nombre no se alteran." ocl="purchase.allInstances()-&gt;select(p | p.supplier = self)-&gt;forAll(p | p.total = p.total@pre)"/>
+    </operaciones>
+    <operaciones identificador="OP-16" nombre="register_user" origen_cim="HU-04" descripcion="Crea el usuario de un vendedor con su nombre de ingreso y su rol." salida="El usuario creado con todos sus atributos." salida_es_coleccion="false" naturaleza="creacion" entidad_propietaria="//@modelo_logico/@entidades.3">
+      <entradas nombre="login_name" tipo_logico="texto" obligatorio="true" descripcion="Nombre de ingreso único del usuario"/>
+      <entradas nombre="full_name" tipo_logico="texto" obligatorio="true" descripcion="Nombre completo de la persona"/>
+      <entradas nombre="role" tipo_logico="enumeracion" obligatorio="true" descripcion="Rol del usuario: owner o salesperson"/>
+      <precondiciones texto="El nombre de ingreso no está en uso." ocl="user.allInstances()-&gt;select(u | u.login_name = login_name)-&gt;isEmpty()"/>
+      <precondiciones texto="El rol indicado es uno de los roles admitidos." ocl="role = 'owner' or role = 'salesperson'"/>
+      <postcondiciones texto="El usuario queda guardado con su nombre de ingreso, su nombre y su rol." ocl="self.login_name = login_name and self.full_name = full_name and self.role = role"/>
+      <postcondiciones texto="El usuario nace activo y puede ingresar al sistema." ocl="self.status = 'activo'"/>
+    </operaciones>
+    <operaciones identificador="OP-17" nombre="list_users" origen_cim="HU-04" descripcion="Lista los usuarios del sistema con su rol y su estado." salida="Colección de usuarios." salida_es_coleccion="true" naturaleza="listado" entidad_propietaria="//@modelo_logico/@entidades.3">
+      <entradas nombre="role" tipo_logico="enumeracion" obligatorio="false" descripcion="Rol por el que filtrar los usuarios"/>
+      <precondiciones texto="No hay condiciones previas sobre los datos." ocl="true"/>
+      <postcondiciones texto="Se devuelven los usuarios que coinciden con el rol indicado." ocl="true"/>
+    </operaciones>
+    <operaciones identificador="OP-18" nombre="update_user" origen_cim="HU-04" descripcion="Modifica los permisos (rol) y los datos de un usuario vendedor." salida="El usuario modificado con todos sus atributos." salida_es_coleccion="false" naturaleza="actualizacion" entidad_propietaria="//@modelo_logico/@entidades.3">
+      <entradas nombre="user_id" tipo_logico="referencia" obligatorio="true" descripcion="Identificador del usuario a modificar"/>
+      <entradas nombre="full_name" tipo_logico="texto" obligatorio="true" descripcion="Nombre completo de la persona"/>
+      <entradas nombre="role" tipo_logico="enumeracion" obligatorio="true" descripcion="Rol del usuario: owner o salesperson"/>
+      <precondiciones texto="El usuario existe." ocl="user.allInstances()-&gt;exists(u | u = user_id)"/>
+      <precondiciones texto="El rol indicado es uno de los roles admitidos." ocl="role = 'owner' or role = 'salesperson'"/>
+      <postcondiciones texto="El nombre y el rol del usuario quedan actualizados." ocl="self.full_name = full_name and self.role = role"/>
+    </operaciones>
+    <operaciones identificador="OP-19" nombre="deactivate_user" origen_cim="HU-04" descripcion="Da de baja el usuario de un vendedor para que no pueda ingresar más." salida="El usuario con su estado actualizado." salida_es_coleccion="false" naturaleza="eliminacion" entidad_propietaria="//@modelo_logico/@entidades.3">
+      <entradas nombre="user_id" tipo_logico="referencia" obligatorio="true" descripcion="Identificador del usuario a dar de baja"/>
+      <precondiciones texto="El usuario existe." ocl="user.allInstances()-&gt;exists(u | u = user_id)"/>
+      <precondiciones texto="El usuario está activo." ocl="self.status = 'activo'"/>
+      <precondiciones texto="Ningun registro de purchase usa este user." ocl="purchase.allInstances()-&gt;select(x | x.user = self)-&gt;isEmpty()"/>
+      <precondiciones texto="Ningun registro de sale usa este user." ocl="sale.allInstances()-&gt;select(x | x.user = self)-&gt;isEmpty()"/>
+      <precondiciones texto="Ningun registro de inventory_adjustment usa este user." ocl="inventory_adjustment.allInstances()-&gt;select(x | x.user = self)-&gt;isEmpty()"/>
+      <precondiciones texto="Ningun registro de kardex_entry usa este user." ocl="kardex_entry.allInstances()-&gt;select(x | x.user = self)-&gt;isEmpty()"/>
+      <postcondiciones texto="El usuario queda inactivo y ya no puede ingresar al sistema." ocl="self.status = 'inactivo'"/>
+    </operaciones>
+    <operaciones identificador="OP-20" nombre="register_purchase" origen_cim="HU-05" otras_historias="HU-09" descripcion="Registra una compra a un proveedor con sus líneas de producto, cantidad y costo unitario; las cantidades entran a la existencia, se recalcula el costo promedio ponderado y se actualiza el precio de compra." salida="La compra registrada con todos sus atributos." salida_es_coleccion="false" naturaleza="creacion" entidad_propietaria="//@modelo_logico/@entidades.4">
+      <entradas nombre="supplier_id" tipo_logico="referencia" obligatorio="true" descripcion="Identificador del proveedor al que se compra"/>
+      <entradas nombre="user_id" tipo_logico="referencia" obligatorio="true" descripcion="Identificador del usuario que registra la compra"/>
+      <entradas nombre="purchase_number" tipo_logico="texto" obligatorio="true" descripcion="Número correlativo de la compra"/>
+      <entradas nombre="lines" tipo_logico="lista" tipo_elemento="purchase_line" obligatorio="true" descripcion="Líneas de la compra con producto, cantidad y costo unitario"/>
+      <precondiciones texto="La compra tiene al menos un producto con cantidad mayor que cero." ocl="lines-&gt;notEmpty() and lines-&gt;forAll(l | l.quantity &gt; 0)"/>
+      <precondiciones texto="Cada producto comprado está activo en el catálogo." ocl="lines-&gt;forAll(l | product.allInstances()-&gt;any(p | p = l.product).status = 'activo')"/>
+      <precondiciones texto="El número de compra no está registrado todavía." ocl="purchase.allInstances()-&gt;select(p | p.purchase_number = purchase_number)-&gt;isEmpty()"/>
+      <postcondiciones texto="La compra queda registrada con su proveedor, su número y la persona que la registró." ocl="self.supplier = supplier_id and self.purchase_number = purchase_number and self.user = user_id"/>
+      <postcondiciones texto="El total de la compra es la suma de los valores de sus líneas." ocl="self.total = lines-&gt;collect(l | l.line_amount)-&gt;sum()"/>
+      <postcondiciones texto="Cada cantidad comprada entra a la existencia del producto." ocl="lines-&gt;forAll(l | product.allInstances()-&gt;any(p | p = l.product).stock_quantity = product.allInstances()-&gt;any(p | p = l.product).stock_quantity@pre + l.quantity)"/>
+      <postcondiciones texto="El precio de compra del producto queda actualizado con el costo unitario de esta compra." ocl="lines-&gt;forAll(l | product.allInstances()-&gt;any(p | p = l.product).purchase_price = l.unit_cost)"/>
+      <postcondiciones texto="El costo promedio ponderado del producto se recalcula incluyendo la cantidad y el costo de esta compra." ocl="lines-&gt;forAll(l | product.allInstances()-&gt;any(p | p = l.product).average_cost = (product.allInstances()-&gt;any(p | p = l.product).stock_value@pre + l.line_amount) / (product.allInstances()-&gt;any(p | p = l.product).stock_quantity@pre + l.quantity))"/>
+      <postcondiciones texto="El saldo en valor del producto se recalcula con la nueva existencia y el nuevo costo promedio." ocl="lines-&gt;forAll(l | product.allInstances()-&gt;any(p | p = l.product).stock_value = product.allInstances()-&gt;any(p | p = l.product).stock_quantity * product.allInstances()-&gt;any(p | p = l.product).average_cost)"/>
+      <postcondiciones texto="Cada línea de la compra genera un movimiento de entrada en el kardex del producto, con su saldo en cantidad y en valor." ocl="lines-&gt;forAll(l | kardex_entry.allInstances()-&gt;exists(e | e.purchase_line = l and e.product = l.product and e.movement_type = 'compra' and e.quantity_in = l.quantity and e.quantity_out = 0 and e.balance_quantity = product.allInstances()-&gt;any(p | p = l.product).stock_quantity and e.balance_value = product.allInstances()-&gt;any(p | p = l.product).stock_value))"/>
+    </operaciones>
+    <operaciones identificador="OP-21" nombre="list_purchases" origen_cim="HU-05" descripcion="Lista las compras registradas, opcionalmente por proveedor." salida="Colección de compras." salida_es_coleccion="true" naturaleza="listado" entidad_propietaria="//@modelo_logico/@entidades.4">
+      <entradas nombre="supplier_id" tipo_logico="referencia" obligatorio="false" descripcion="Identificador del proveedor por el que filtrar las compras"/>
+      <precondiciones texto="No hay condiciones previas sobre los datos." ocl="true"/>
+      <postcondiciones texto="Se devuelven las compras del proveedor indicado, o todas si no se indica proveedor." ocl="true"/>
+    </operaciones>
+    <operaciones identificador="OP-22" nombre="register_sale" origen_cim="HU-06" otras_historias="HU-07 HU-09" descripcion="Registra una venta a un cliente con sus líneas de producto y cantidad, al precio de venta único; verifica la existencia producto por producto, descuenta las cantidades y valora la salida al costo promedio vigente." salida="La venta registrada con todos sus atributos, incluido su total." salida_es_coleccion="false" naturaleza="creacion" entidad_propietaria="//@modelo_logico/@entidades.6">
+      <entradas nombre="customer_id" tipo_logico="referencia" obligatorio="true" descripcion="Identificador del cliente al que se vende"/>
+      <entradas nombre="user_id" tipo_logico="referencia" obligatorio="true" descripcion="Identificador del usuario que registra la venta"/>
+      <entradas nombre="sale_number" tipo_logico="texto" obligatorio="true" descripcion="Número correlativo de la venta"/>
+      <entradas nombre="lines" tipo_logico="lista" tipo_elemento="sale_line" obligatorio="true" descripcion="Líneas de la venta con producto, cantidad y precio aplicado"/>
+      <precondiciones texto="La venta tiene un cliente y al menos un producto con cantidad mayor que cero." ocl="lines-&gt;notEmpty() and lines-&gt;forAll(l | l.quantity &gt; 0)"/>
+      <precondiciones texto="La cantidad pedida de cada producto no supera su existencia disponible." ocl="lines-&gt;forAll(l | l.quantity &lt;= product.allInstances()-&gt;any(p | p = l.product).stock_quantity)"/>
+      <precondiciones texto="Cada producto vendido está activo en el catálogo." ocl="lines-&gt;forAll(l | product.allInstances()-&gt;any(p | p = l.product).status = 'activo')"/>
+      <precondiciones texto="El precio aplicado en cada línea es el precio de venta registrado del producto." ocl="lines-&gt;forAll(l | l.unit_price = product.allInstances()-&gt;any(p | p = l.product).sale_price)"/>
+      <precondiciones texto="El número de venta no está registrado todavía." ocl="sale.allInstances()-&gt;select(s | s.sale_number = sale_number)-&gt;isEmpty()"/>
+      <postcondiciones texto="La venta queda registrada con su cliente, su número y la persona que la registró." ocl="self.customer = customer_id and self.sale_number = sale_number and self.user = user_id"/>
+      <postcondiciones texto="El total de la venta es la suma de los valores de sus líneas." ocl="self.total = lines-&gt;collect(l | l.line_amount)-&gt;sum()"/>
+      <postcondiciones texto="Las cantidades vendidas salen de la existencia del producto." ocl="lines-&gt;forAll(l | product.allInstances()-&gt;any(p | p = l.product).stock_quantity = product.allInstances()-&gt;any(p | p = l.product).stock_quantity@pre - l.quantity)"/>
+      <postcondiciones texto="El costo promedio ponderado del producto no cambia por la venta." ocl="lines-&gt;forAll(l | product.allInstances()-&gt;any(p | p = l.product).average_cost = product.allInstances()-&gt;any(p | p = l.product).average_cost@pre)"/>
+      <postcondiciones texto="El saldo en valor del producto se recalcula con la nueva existencia y el costo promedio vigente." ocl="lines-&gt;forAll(l | product.allInstances()-&gt;any(p | p = l.product).stock_value = product.allInstances()-&gt;any(p | p = l.product).stock_quantity * product.allInstances()-&gt;any(p | p = l.product).average_cost)"/>
+      <postcondiciones texto="Cada línea de la venta genera un movimiento de salida en el kardex, valorado al costo promedio vigente antes de la venta y con su saldo posterior." ocl="lines-&gt;forAll(l | kardex_entry.allInstances()-&gt;exists(e | e.sale_line = l and e.product = l.product and e.movement_type = 'venta' and e.quantity_out = l.quantity and e.quantity_in = 0 and e.unit_cost = product.allInstances()-&gt;any(p | p = l.product).average_cost@pre and e.balance_quantity = product.allInstances()-&gt;any(p | p = l.product).stock_quantity and e.balance_value = product.allInstances()-&gt;any(p | p = l.product).stock_value))"/>
+    </operaciones>
+    <operaciones identificador="OP-23" nombre="list_sales" origen_cim="HU-06" descripcion="Lista las ventas registradas, opcionalmente por cliente." salida="Colección de ventas." salida_es_coleccion="true" naturaleza="listado" entidad_propietaria="//@modelo_logico/@entidades.6">
+      <entradas nombre="customer_id" tipo_logico="referencia" obligatorio="false" descripcion="Identificador del cliente por el que filtrar las ventas"/>
+      <precondiciones texto="No hay condiciones previas sobre los datos." ocl="true"/>
+      <postcondiciones texto="Se devuelven las ventas del cliente indicado, o todas si no se indica cliente." ocl="true"/>
+    </operaciones>
+    <operaciones identificador="OP-24" nombre="check_product_availability" origen_cim="HU-07" descripcion="Verifica, producto por producto, si la cantidad pedida está disponible antes de guardar una venta o una salida de mercadería." salida="Disponibilidad del producto con la cantidad existente y una marca de si alcanza." salida_es_coleccion="false" naturaleza="consulta" entidad_propietaria="//@modelo_logico/@entidades.0">
+      <entradas nombre="product_id" tipo_logico="referencia" obligatorio="true" descripcion="Identificador del producto a verificar"/>
+      <entradas nombre="requested_quantity" tipo_logico="entero" obligatorio="true" descripcion="Cantidad de unidades que se desea sacar"/>
+      <resultado nombre="available_quantity" tipo_logico="entero" descripcion="Existencia disponible del producto"/>
+      <resultado nombre="is_available" tipo_logico="booleano" descripcion="Indica si la cantidad pedida es igual o menor a la existencia"/>
+      <precondiciones texto="El producto existe en el catálogo." ocl="product.allInstances()-&gt;exists(p | p = product_id)"/>
+      <precondiciones texto="La cantidad pedida es mayor que cero." ocl="requested_quantity &gt; 0"/>
+      <postcondiciones texto="Se informa la existencia disponible del producto." ocl="result.available_quantity = self.stock_quantity"/>
+      <postcondiciones texto="Se informa si la cantidad pedida alcanza con la existencia." ocl="result.is_available = (requested_quantity &lt;= self.stock_quantity)"/>
+    </operaciones>
+    <operaciones identificador="OP-25" nombre="get_product_kardex" origen_cim="HU-08" descripcion="Consulta el kardex de un producto con sus movimientos en orden, cada uno con su cantidad, su costo, su saldo en cantidad y en valor y la persona que lo registró." salida="Colección de movimientos del kardex del producto, en orden cronológico." salida_es_coleccion="true" naturaleza="listado" entidad_propietaria="//@modelo_logico/@entidades.9">
+      <entradas nombre="product_id" tipo_logico="referencia" obligatorio="true" descripcion="Identificador del producto cuyo kardex se consulta"/>
+      <precondiciones texto="El producto existe en el catálogo." ocl="product.allInstances()-&gt;exists(p | p = product_id)"/>
+      <postcondiciones texto="Se devuelven los movimientos de kardex del producto indicado." ocl="result-&gt;forAll(e | e.product = product_id)"/>
+      <postcondiciones texto="El saldo en cantidad del último movimiento coincide con la existencia actual del producto." ocl="result-&gt;forAll(e | e.balance_quantity &gt;= 0)"/>
+    </operaciones>
+    <operaciones identificador="OP-26" nombre="get_product_valuation" origen_cim="HU-09" descripcion="Consulta la valoración vigente de un producto por costo promedio ponderado: su existencia, su costo promedio y su saldo en valor." salida="Valoración vigente del producto." salida_es_coleccion="false" naturaleza="consulta" entidad_propietaria="//@modelo_logico/@entidades.0">
+      <entradas nombre="product_id" tipo_logico="referencia" obligatorio="true" descripcion="Identificador del producto a valorar"/>
+      <resultado nombre="average_cost" tipo_logico="decimal" descripcion="Costo promedio ponderado vigente"/>
+      <resultado nombre="stock_quantity" tipo_logico="entero" descripcion="Existencia actual del producto"/>
+      <resultado nombre="stock_value" tipo_logico="decimal" descripcion="Valor de la existencia al costo promedio vigente"/>
+      <precondiciones texto="El producto existe en el catálogo." ocl="product.allInstances()-&gt;exists(p | p = product_id)"/>
+      <postcondiciones texto="Se informa el costo promedio ponderado vigente." ocl="result.average_cost = self.average_cost"/>
+      <postcondiciones texto="Se informa la existencia actual." ocl="result.stock_quantity = self.stock_quantity"/>
+      <postcondiciones texto="El saldo en valor es la existencia multiplicada por el costo promedio vigente." ocl="result.stock_value = self.stock_quantity * self.average_cost"/>
+    </operaciones>
+    <operaciones identificador="OP-27" nombre="register_inventory_adjustment" origen_cim="HU-10" descripcion="Registra un ajuste de entrada o de salida con su motivo para compensar un movimiento mal registrado, dejando su movimiento correspondiente en el kardex." salida="El ajuste registrado con todos sus atributos." salida_es_coleccion="false" naturaleza="creacion" entidad_propietaria="//@modelo_logico/@entidades.8">
+      <entradas nombre="product_id" tipo_logico="referencia" obligatorio="true" descripcion="Identificador del producto ajustado"/>
+      <entradas nombre="user_id" tipo_logico="referencia" obligatorio="true" descripcion="Identificador del usuario que registra el ajuste"/>
+      <entradas nombre="adjustment_type" tipo_logico="enumeracion" obligatorio="true" descripcion="Sentido del ajuste: entrada o salida"/>
+      <entradas nombre="quantity" tipo_logico="entero" obligatorio="true" descripcion="Cantidad de unidades del ajuste"/>
+      <entradas nombre="adjustment_reason" tipo_logico="texto" obligatorio="true" descripcion="Motivo que justifica el ajuste"/>
+      <precondiciones texto="El ajuste indica su motivo." ocl="adjustment_reason &lt;&gt; ''"/>
+      <precondiciones texto="La cantidad del ajuste es mayor que cero." ocl="quantity &gt; 0"/>
+      <precondiciones texto="El producto ajustado existe en el catálogo." ocl="product.allInstances()-&gt;exists(p | p = product_id)"/>
+      <precondiciones texto="Un ajuste de salida no deja la existencia en negativo." ocl="adjustment_type = 'salida' implies quantity &lt;= product.allInstances()-&gt;any(p | p = product_id).stock_quantity"/>
+      <postcondiciones texto="El ajuste queda registrado con su producto, su tipo, su cantidad, su motivo y la persona que lo registró." ocl="self.product = product_id and self.user = user_id and self.adjustment_type = adjustment_type and self.quantity = quantity and self.adjustment_reason = adjustment_reason"/>
+      <postcondiciones texto="Un ajuste de entrada aumenta la existencia del producto; uno de salida la disminuye." ocl="adjustment_type = 'entrada' implies product.allInstances()-&gt;any(p | p = product_id).stock_quantity = product.allInstances()-&gt;any(p | p = product_id).stock_quantity@pre + quantity"/>
+      <postcondiciones texto="Un ajuste de salida descuenta la cantidad de la existencia del producto." ocl="adjustment_type = 'salida' implies product.allInstances()-&gt;any(p | p = product_id).stock_quantity = product.allInstances()-&gt;any(p | p = product_id).stock_quantity@pre - quantity"/>
+      <postcondiciones texto="El costo promedio ponderado del producto no cambia por el ajuste." ocl="product.allInstances()-&gt;any(p | p = product_id).average_cost = product.allInstances()-&gt;any(p | p = product_id).average_cost@pre"/>
+      <postcondiciones texto="El saldo en valor del producto se recalcula con la nueva existencia y el costo promedio vigente." ocl="product.allInstances()-&gt;any(p | p = product_id).stock_value = product.allInstances()-&gt;any(p | p = product_id).stock_quantity * product.allInstances()-&gt;any(p | p = product_id).average_cost"/>
+      <postcondiciones texto="El ajuste aparece en el kardex como un movimiento más, con su saldo en cantidad y en valor." ocl="kardex_entry.allInstances()-&gt;exists(e | e.inventory_adjustment = self and e.product = product_id and e.quantity_in = quantity and e.quantity_out = 0 and e.balance_quantity = product.allInstances()-&gt;any(p | p = product_id).stock_quantity and e.balance_value = product.allInstances()-&gt;any(p | p = product_id).stock_value)"/>
+    </operaciones>
+    <operaciones identificador="OP-28" nombre="reject_kardex_entry_change" origen_cim="HU-11" descripcion="Rechaza cualquier intento de modificar o borrar un movimiento del kardex e informa que debe registrarse un ajuste de inventario." salida="Confirmación de que el movimiento se conserva sin cambios y aviso de que la corrección se hace con un ajuste." salida_es_coleccion="false" naturaleza="accion" entidad_propietaria="//@modelo_logico/@entidades.9">
+      <entradas nombre="kardex_entry_id" tipo_logico="referencia" obligatorio="true" descripcion="Identificador del movimiento del kardex que se intenta modificar o borrar"/>
+      <resultado nombre="is_rejected" tipo_logico="booleano" descripcion="Indica que la modificación o el borrado fue rechazado"/>
+      <precondiciones texto="El movimiento del kardex existe." ocl="kardex_entry.allInstances()-&gt;exists(e | e = kardex_entry_id)"/>
+      <postcondiciones texto="El movimiento original se conserva sin cambios." ocl="self.entry_datetime = self.entry_datetime@pre and self.movement_type = self.movement_type@pre and self.quantity_in = self.quantity_in@pre and self.quantity_out = self.quantity_out@pre and self.unit_cost = self.unit_cost@pre and self.balance_quantity = self.balance_quantity@pre and self.balance_value = self.balance_value@pre"/>
+      <postcondiciones texto="Se informa que la modificación o el borrado fue rechazado y que la corrección se hace con un ajuste de inventario." ocl="result.is_rejected = true"/>
+    </operaciones>
+    <operaciones identificador="OP-29" nombre="get_sales_report" origen_cim="HU-12" descripcion="Emite el reporte de ventas de un período con las ventas del período, la suma de sus totales y el conteo de operaciones." salida="Resumen de ventas del período." salida_es_coleccion="false" naturaleza="consulta" entidad_propietaria="//@modelo_logico/@entidades.6">
+      <entradas nombre="report_month" tipo_logico="mes" obligatorio="true" descripcion="Mes del que se reportan las ventas"/>
+      <resultado nombre="sales_count" tipo_logico="entero" descripcion="Cantidad de ventas registradas en el período"/>
+      <resultado nombre="total_sales_amount" tipo_logico="decimal" descripcion="Suma de los totales de las ventas del período"/>
+      <precondiciones texto="El período indicado es un mes válido." ocl="report_month &lt;&gt; null"/>
+      <postcondiciones texto="El conteo es la cantidad de ventas del período." ocl="result.sales_count = sale.allInstances()-&gt;select(s | s.sale_datetime = report_month)-&gt;size()"/>
+      <postcondiciones texto="El monto total es la suma de los totales de las ventas del período." ocl="result.total_sales_amount = sale.allInstances()-&gt;select(s | s.sale_datetime = report_month)-&gt;collect(s | s.total)-&gt;sum()"/>
+    </operaciones>
+    <operaciones identificador="OP-30" nombre="get_purchases_report" origen_cim="HU-12" descripcion="Emite el reporte de compras de un período con las compras del período, la suma de sus valores y el conteo de operaciones." salida="Resumen de compras del período." salida_es_coleccion="false" naturaleza="consulta" entidad_propietaria="//@modelo_logico/@entidades.4">
+      <entradas nombre="report_month" tipo_logico="mes" obligatorio="true" descripcion="Mes del que se reportan las compras"/>
+      <resultado nombre="purchases_count" tipo_logico="entero" descripcion="Cantidad de compras registradas en el período"/>
+      <resultado nombre="total_purchases_amount" tipo_logico="decimal" descripcion="Suma de los valores de las compras del período"/>
+      <precondiciones texto="El período indicado es un mes válido." ocl="report_month &lt;&gt; null"/>
+      <postcondiciones texto="El conteo es la cantidad de compras del período." ocl="result.purchases_count = purchase.allInstances()-&gt;select(p | p.purchase_datetime = report_month)-&gt;size()"/>
+      <postcondiciones texto="El monto total es la suma de los valores de las compras del período." ocl="result.total_purchases_amount = purchase.allInstances()-&gt;select(p | p.purchase_datetime = report_month)-&gt;collect(p | p.total)-&gt;sum()"/>
+    </operaciones>
+    <operaciones identificador="OP-31" nombre="get_kardex_report" origen_cim="HU-12" descripcion="Emite el reporte de kardex de un producto en un período, con sus movimientos y el saldo en cantidad y en valor al final." salida="Colección de movimientos del kardex del producto en el período, con el saldo final." salida_es_coleccion="true" naturaleza="listado" entidad_propietaria="//@modelo_logico/@entidades.9">
+      <entradas nombre="product_id" tipo_logico="referencia" obligatorio="true" descripcion="Identificador del producto cuyo kardex se reporta"/>
+      <entradas nombre="report_month" tipo_logico="mes" obligatorio="true" descripcion="Mes del que se reportan los movimientos"/>
+      <resultado nombre="entry_datetime" tipo_logico="fecha_hora" descripcion="Fecha y hora del movimiento"/>
+      <resultado nombre="movement_type" tipo_logico="enumeracion" descripcion="Tipo de movimiento del kardex"/>
+      <resultado nombre="quantity_in" tipo_logico="entero" descripcion="Cantidad que entra con el movimiento"/>
+      <resultado nombre="quantity_out" tipo_logico="entero" descripcion="Cantidad que sale con el movimiento"/>
+      <resultado nombre="unit_cost" tipo_logico="decimal" descripcion="Costo unitario con que se valoró el movimiento"/>
+      <resultado nombre="balance_quantity" tipo_logico="entero" descripcion="Saldo en cantidad después del movimiento"/>
+      <resultado nombre="balance_value" tipo_logico="decimal" descripcion="Saldo en valor después del movimiento"/>
+      <precondiciones texto="El producto existe en el catálogo." ocl="product.allInstances()-&gt;exists(p | p = product_id)"/>
+      <precondiciones texto="El período indicado es un mes válido." ocl="report_month &lt;&gt; null"/>
+      <postcondiciones texto="Se devuelven los movimientos del producto en el período indicado." ocl="result-&gt;forAll(r | r.entry_datetime = report_month)"/>
+      <postcondiciones texto="Cada movimiento muestra el saldo en cantidad y en valor que queda después de él." ocl="result-&gt;forAll(r | r.balance_quantity &gt;= 0)"/>
+    </operaciones>
+    <operaciones identificador="OP-32" nombre="get_user" origen_cim="HU-04" descripcion="Gestion basica del catalogo (patron P1, derivada): Devuelve un user por su identificador." salida="El user pedido." salida_es_coleccion="false" naturaleza="consulta" entidad_propietaria="//@modelo_logico/@entidades.3">
+      <entradas nombre="user_id" tipo_logico="referencia" obligatorio="true" descripcion="Identificador del registro de user."/>
+      <precondiciones texto="No requiere condiciones previas." ocl="true"/>
+      <postcondiciones texto="Se devuelve el user pedido." ocl="result = self"/>
+    </operaciones>
+  </modelo_logico>
+  <seguridad mecanismo="token_hmac">
+    <roles identificador="owner" nombre="Dueño"/>
+    <roles identificador="salesperson" nombre="Vendedor"/>
+    <permisos key="OP-01" value="owner salesperson"/>
+    <permisos key="OP-02" value="owner salesperson"/>
+    <permisos key="OP-03" value="owner salesperson"/>
+    <permisos key="OP-04" value="owner salesperson"/>
+    <permisos key="OP-05" value="owner salesperson"/>
+    <permisos key="OP-06" value="owner salesperson"/>
+    <permisos key="OP-07" value="owner salesperson"/>
+    <permisos key="OP-08" value="owner salesperson"/>
+    <permisos key="OP-09" value="owner salesperson"/>
+    <permisos key="OP-10" value="owner salesperson"/>
+    <permisos key="OP-11" value="owner salesperson"/>
+    <permisos key="OP-12" value="owner salesperson"/>
+    <permisos key="OP-13" value="owner salesperson"/>
+    <permisos key="OP-14" value="owner salesperson"/>
+    <permisos key="OP-15" value="owner salesperson"/>
+    <permisos key="OP-16" value="owner"/>
+    <permisos key="OP-17" value="owner"/>
+    <permisos key="OP-18" value="owner"/>
+    <permisos key="OP-19" value="owner"/>
+    <permisos key="OP-20" value="owner salesperson"/>
+    <permisos key="OP-21" value="owner salesperson"/>
+    <permisos key="OP-22" value="owner salesperson"/>
+    <permisos key="OP-23" value="owner salesperson"/>
+    <permisos key="OP-24" value="owner salesperson"/>
+    <permisos key="OP-25" value="owner salesperson"/>
+    <permisos key="OP-26" value="owner salesperson"/>
+    <permisos key="OP-27" value="owner"/>
+    <permisos key="OP-28" value="owner salesperson"/>
+    <permisos key="OP-29" value="owner salesperson"/>
+    <permisos key="OP-30" value="owner salesperson"/>
+    <permisos key="OP-31" value="owner salesperson"/>
+    <permisos key="OP-32" value="owner"/>
+  </seguridad>
+  <presentacion dominio="Distribución mayorista y minorista de llantas importadas con kardex de inventario valorado" resumen="El negocio importa llantas y las distribuye al por mayor y al por menor. Necesita dejar atrás el control en Excel y llevar un kardex por producto que registre cada entrada y salida con sus cantidades y costos, y que muestre después de cada movimiento el saldo en cantidad y en valor. Las compras a proveedores entran al costo unitario digitado y actualizan el costo de la última compra; las ventas a clientes salen al costo promedio ponderado vigente y usan un único precio de venta. Nunca se vende ni se saca mercadería por encima de la existencia disponible. Los movimientos ya registrados no se editan ni se borran: se corrigen con un ajuste que indica su motivo. El dueño administra los usuarios de los vendedores y es el único que registra ajustes; dueño y vendedores registran ventas y compras y consultan el kardex. El sistema además emite reportes de ventas, compras y kardex con sumas y conteos, que sirven de insumo para la contabilidad que lleva el contador por fuera del sistema.">
+    <etiquetas key="product" value="Producto (llanta)"/>
+    <etiquetas key="customer" value="Cliente"/>
+    <etiquetas key="supplier" value="Proveedor"/>
+    <etiquetas key="purchase" value="Compra"/>
+    <etiquetas key="purchase_line" value="Línea de compra"/>
+    <etiquetas key="sale" value="Venta"/>
+    <etiquetas key="sale_line" value="Línea de venta"/>
+    <etiquetas key="inventory_adjustment" value="Ajuste de inventario"/>
+    <etiquetas key="kardex_entry" value="Movimiento de kardex"/>
+    <etiquetas key="user" value="Usuario"/>
+  </presentacion>
+  <tacticas rnf="RNF-01" categoria="seguridad" tactica="control_de_acceso" realizacion="plataforma" descripcion="Inicio de sesión con token firmado y permisos por rol en cada ruta (401 y 403).">
+    <elementos>app/core/seguridad.py</elementos>
+    <elementos>Macro-QA: permisos</elementos>
+  </tacticas>
+  <tacticas rnf="RNF-01" categoria="seguridad" tactica="claves_cifradas" realizacion="plataforma" descripcion="Las claves se guardan con PBKDF2 y sal, nunca en claro." elementos="app/core/seguridad.py"/>
+  <tacticas rnf="RNF-01" categoria="seguridad" tactica="bitacora_de_auditoria" realizacion="derivada" descripcion="Cada escritura queda registrada con su usuario, rol, ruta, momento y resultado." elementos="app_bitacora app/core/bitacora.py"/>
+  <tacticas rnf="RNF-02" categoria="fiabilidad" tactica="transaccion_por_operacion" realizacion="plataforma" descripcion="Cada operación confirma sus cambios de una vez; si una regla falla, no queda nada a medias." elementos="app/application/use_cases/"/>
+  <tacticas rnf="RNF-02" categoria="fiabilidad" tactica="validacion_de_entradas" realizacion="plataforma" descripcion="Los datos se validan en la entrada (tipos y precondiciones) y en la base (CHECK, UNIQUE, claves)." elementos="app/adapters/inbound/api/schemas/ sql/schema.sql"/>
+  <tacticas rnf="RNF-03" categoria="seguridad" tactica="control_de_acceso" realizacion="plataforma" descripcion="Inicio de sesión con token firmado y permisos por rol en cada ruta (401 y 403).">
+    <elementos>app/core/seguridad.py</elementos>
+    <elementos>Macro-QA: permisos</elementos>
+  </tacticas>
+  <tacticas rnf="RNF-03" categoria="seguridad" tactica="claves_cifradas" realizacion="plataforma" descripcion="Las claves se guardan con PBKDF2 y sal, nunca en claro." elementos="app/core/seguridad.py"/>
+  <tacticas rnf="RNF-03" categoria="seguridad" tactica="bitacora_de_auditoria" realizacion="derivada" descripcion="Cada escritura queda registrada con su usuario, rol, ruta, momento y resultado." elementos="app_bitacora app/core/bitacora.py"/>
+  <tacticas rnf="RNF-04" categoria="eficiencia_de_desempeno" tactica="indices_de_consulta" realizacion="derivada" descripcion="Índices sobre las columnas por las que las operaciones buscan y sobre las claves foráneas." elementos="ix_purchases_purchase_datetime ix_purchases_supplier_id ix_purchases_user_id ix_purchase_lines_product_id ix_purchase_lines_purchase_id ix_sales_customer_id ix_sales_sale_datetime ix_sales_user_id ix_sale_lines_product_id ix_sale_lines_sale_id ix_inventory_adjustments_product_id ix_inventory_adjustments_user_id ix_kardex_entries_inventory_adjustment_id ix_kardex_entries_product_id ix_kardex_entries_purchase_line_id ix_kardex_entries_sale_line_id ix_kardex_entries_user_id"/>
+  <tacticas rnf="RNF-05" categoria="capacidad_de_interaccion" tactica="mensajes_del_negocio" realizacion="plataforma" descripcion="Un rechazo responde con el texto de la regla del negocio que se incumplió." elementos="app/main.py"/>
+  <tacticas rnf="RNF-06" categoria="adecuacion_funcional" tactica="criterios_de_aceptacion" realizacion="verificada" descripcion="La Macro-QA ejecuta los criterios de aceptación del dueño sobre la aplicación en marcha.">
+    <elementos>Macro-QA: aceptacion</elementos>
+  </tacticas>
+</psm:PSMArtifact>

@@ -1,0 +1,52 @@
+Eres un desarrollador de software. El dueño de un negocio describe lo que necesita en el texto de abajo.
+Construye en esta carpeta el backend completo de esa aplicación, listo para usar. Cumple los requisitos de plataforma
+al pie de la letra. Puedes escribir y ejecutar tus propias pruebas. No hagas preguntas: si algo no está claro, decide
+lo más razonable para el negocio. Termina cuando el proyecto arranque con `docker compose up` y la API responda.
+
+<descripcion_del_dueno>
+## Mi negocio
+Tengo una tienda surtida en una zona rural, mi negocio se llama "Reina del Cisne". Vendo abarrotes (comida y productos de primera necesidad), papelería y ropa a toda la gente de la comunidad.
+
+## Quiénes usarán el sistema
+En la tienda trabajamos cinco personas: mi esposo, yo, una señorita que nos ayuda entre semana y mis dos hijos, que ayudan los fines de semana. Todos usarán el sistema por igual y todos pueden hacer lo mismo.
+
+## Lo que necesito registrar
+Quiero registrar los productos y los proveedores. Del proveedor anoto el nombre, el RUC (13 dígitos) o la cédula (10 dígitos) y el número de celular (10 dígitos). De cada producto necesito el nombre, el precio de venta, el precio al que lo compré, la cantidad que tengo y la unidad de medida (libra, kilo, unidad, galón o litro). Las cantidades admiten decimales: puedo vender media libra o 1,5 kilos. La papelería se vende por unidad. En la ropa, cada combinación de prenda, talla y color la registro como un producto distinto, con su propia existencia. Cuando traigo un producto nuevo, lo registro directamente con la cantidad que compré y el precio al que lo compré. Por lo general compro cada producto a un solo proveedor, aunque podría comprárselo a varios.
+
+## Ventas
+Registro cada venta con los productos y las cantidades; el sistema pone el número consecutivo y la fecha, y calcula el total. En una misma venta puede haber abarrotes, papelería y ropa. Cuando el cliente me pide nota de venta, anoto su nombre. No emito facturas. Cobro solo en efectivo. Los alimentos no tienen IVA y, en los productos que sí lo tienen, ya viene incluido en el precio: el IVA no se muestra aparte y el total es la suma de los precios. No aplico descuentos.
+
+## Compras e inventario
+Pido al por mayor. Quiero anotar cada compra con la fecha, el proveedor, qué productos compré, cuántos y a qué precio cada uno; la existencia sube con cada compra y el precio de compra del producto pasa a ser el de esa compra. Para empezar haré un inventario de lo que ya tengo y lo registraré con el precio al que compré cada producto. Los productos dañados o vencidos se descuentan del inventario con el motivo. La fecha de vencimiento y la talla ya vienen en la etiqueta de cada producto. Cuando no hay suficientes productos no se puede vender.
+
+Un cliente puede devolver un producto, también solo una parte de lo que compró: anoto el producto y la cantidad que devuelve, el producto vuelve al inventario y le regreso lo que pagó por él.
+
+## Reglas del negocio
+No fío a mis clientes. Nunca puedo vender un producto que no hay, y tampoco hago descuentos.
+
+## Informes
+Al final del mes quiero ver cuánta ganancia tuvo la tienda en total y cuántos productos hemos vendido, por producto. La ganancia de cada venta la calculo con el precio al que había comprado el producto cuando lo vendí. Las devoluciones se restan de la ganancia y de los productos vendidos. También quiero ver qué productos se están agotando: un producto se está agotando cuando quedan 3 o menos.
+
+## Lo que no necesito
+No quiero un sistema de facturación porque actualmente no emito facturas, y tampoco estoy obligado a llevar contabilidad. No necesito ver las ventas por separado de cada línea (abarrotes, papelería y ropa): me basta con el total de la tienda.
+</descripcion_del_dueno>
+
+<requisitos_de_plataforma>
+## Requisitos de plataforma
+
+Son los mismos que el pipeline Agentic MDA fija por configuración. No son requisitos del negocio.
+
+- **Backend:** API REST en Python con FastAPI y SQLAlchemy, sobre PostgreSQL 16.
+- **Alcance:** solo el backend; la interfaz gráfica no se evalúa.
+- **Despliegue:** un `docker-compose.yml` en la raíz con dos servicios:
+  - `db`: imagen `postgres:16`, usuario `postgres`, clave `postgres`, base `app`, con `healthcheck`.
+  - `app`: se construye con el `Dockerfile` de la raíz, depende de `db` (condición `service_healthy`), recibe `DATABASE_URL=postgresql+psycopg://postgres:postgres@db:5432/app` y publica `"127.0.0.1:${PUERTO_API:-8000}:8000"`.
+- **Arranque:**
+  - La aplicación escucha en el puerto 8000.
+  - Crea sus tablas al arrancar.
+  - Empieza con la base vacía: sin datos de ejemplo ni cuentas de prueba.
+- **OpenAPI:** se publica en `/openapi.json` (el de FastAPI por defecto) y documenta los cuerpos de cada operación.
+- **Inicio de sesión:** si el sistema lo exige, cuando no existe ninguna cuenta debe permitir crear la primera desde la propia API. Las demás peticiones usan `Authorization: Bearer <token>`.
+- **Reglas de negocio:** cuando una regla del negocio impide una operación, se responde con un código 4xx y un mensaje claro, nunca con un 500.
+- **Dependencias:** van en `requirements.txt`, con versiones fijas.
+</requisitos_de_plataforma>

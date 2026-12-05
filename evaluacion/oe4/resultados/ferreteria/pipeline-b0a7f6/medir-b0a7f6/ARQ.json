@@ -1,0 +1,58 @@
+{
+ "estilo_recomendado": "hexagonal",
+ "justificacion": "Recomiendo la arquitectura hexagonal porque este sistema no solo registra y consulta datos: debe aplicar reglas que afectan conjuntamente ventas, existencias, descuentos, IVA, proformas y préstamos. Por ejemplo, una venta calcula importes y no puede dejar existencias negativas, y las reposiciones no pueden superar lo pendiente. Separar esas reglas de la base de datos facilitaría comprobarlas y corregirlas sin depender del funcionamiento de la pantalla o del almacenamiento. La arquitectura por capas sería más sencilla y menos costosa de construir hoy, pero dejaría las reglas más cerca de la base de datos y podría hacer más trabajoso probarlas por separado. La opción hexagonal exige más archivos y organización; para este sistema, sus reglas y operaciones justifican ese costo.",
+ "factores": [
+  {
+   "referencia": "RN-07",
+   "observacion": "La venta debe limitarse a las existencias disponibles; es una regla de negocio que conviene poder comprobar separada del acceso a los datos.",
+   "favorece": "hexagonal"
+  },
+  {
+   "referencia": "RN-05",
+   "observacion": "El descuento se calcula antes del IVA, por lo que el cálculo del importe de la venta es una regla propia que debe probarse con claridad.",
+   "favorece": "hexagonal"
+  },
+  {
+   "referencia": "RN-16",
+   "observacion": "El saldo pendiente de un préstamo cambia con las reposiciones y no puede ser negativo; esa transición de estado añade lógica más allá de un registro simple.",
+   "favorece": "hexagonal"
+  },
+  {
+   "referencia": "RNF-03",
+   "observacion": "Conservar ventas, compras y proformas para consultas posteriores requiere persistencia fiable; la conexión directa entre servicios y base de datos de las capas puede resultar más sencilla de implementar.",
+   "favorece": "por_capas"
+  },
+  {
+   "referencia": "OP-27",
+   "observacion": "Registrar una venta desde una proforma combina datos previos con las reglas vigentes de la venta, lo que beneficia a un caso de uso aislado de la persistencia.",
+   "favorece": "hexagonal"
+  }
+ ],
+ "evaluaciones": [
+  {
+   "estilo": "por_capas",
+   "adecuacion": "media",
+   "ventajas": [
+    "Su estructura directa puede reducir el esfuerzo inicial para las altas, consultas y modificaciones de productos, clientes y proveedores.",
+    "La persistencia de ventas, compras y proformas puede conectarse de forma sencilla con la base de datos."
+   ],
+   "desventajas": [
+    "Las reglas de descuentos, IVA y existencias de las ventas pueden quedar mezcladas con el acceso a los datos, dificultando probarlas de forma aislada.",
+    "Los cambios relacionados con proformas, ventas y reposiciones pueden requerir coordinar lógica repartida entre servicios y modelos."
+   ]
+  },
+  {
+   "estilo": "hexagonal",
+   "adecuacion": "alta",
+   "ventajas": [
+    "Permite probar por separado las reglas de cálculo de ventas y los límites de existencias sin depender de la base de datos.",
+    "Mantiene aislados casos de uso con varias reglas, como registrar ventas desde proformas y controlar las reposiciones de préstamos."
+   ],
+   "desventajas": [
+    "Añade puertos, adaptadores y archivos frente a las capas para una ferretería con dos actores y las operaciones descritas.",
+    "El equipo deberá mantener separadas las interfaces de persistencia y sus implementaciones, aunque el sistema use una sola base de datos."
+   ]
+  }
+ ],
+ "estilo_elegido": "hexagonal"
+}

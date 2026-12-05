@@ -1,0 +1,496 @@
+{
+  "acceso": {
+    "duenos": {},
+    "permisos": {
+      "OP-01": [
+        "store_clerk",
+        "owner"
+      ],
+      "OP-02": [
+        "store_clerk",
+        "owner"
+      ],
+      "OP-03": [
+        "store_clerk",
+        "owner"
+      ],
+      "OP-04": [
+        "store_clerk",
+        "owner"
+      ],
+      "OP-05": [
+        "store_clerk",
+        "owner"
+      ]
+    },
+    "roles": [
+      {
+        "identificador": "store_clerk",
+        "nombre": "Personal de la tienda"
+      },
+      {
+        "identificador": "owner",
+        "nombre": "Dueño de la tienda"
+      }
+    ]
+  },
+  "dominio": "control de inventario para tienda de barrio de bazar y papelería",
+  "entidades": [
+    {
+      "atributos": [
+        {
+          "descripcion": "Nombre de la categoría; no puede repetirse entre categorías.",
+          "nombre": "name",
+          "obligatorio": true,
+          "tipo_logico": "texto",
+          "valor_inicial": null,
+          "valores_admitidos": []
+        }
+      ],
+      "descripcion": "Agrupación a la que pertenece un producto (útiles escolares, regalos, etc.), conocida solo por su nombre.",
+      "identificador": "category",
+      "identificador_natural": [
+        "name"
+      ],
+      "invariantes": [
+        {
+          "ocl": "category.allInstances()->isUnique(c | c.name)",
+          "origen_cim": "RN-01",
+          "texto": "El nombre de la categoría no puede repetirse: no puede existir otra categoría con el mismo nombre."
+        }
+      ]
+    },
+    {
+      "atributos": [
+        {
+          "descripcion": "Código único que distingue al producto de cualquier otro.",
+          "nombre": "product_code",
+          "obligatorio": true,
+          "tipo_logico": "texto",
+          "valor_inicial": null,
+          "valores_admitidos": []
+        },
+        {
+          "descripcion": "Nombre del producto.",
+          "nombre": "name",
+          "obligatorio": true,
+          "tipo_logico": "texto",
+          "valor_inicial": null,
+          "valores_admitidos": []
+        },
+        {
+          "descripcion": "Precio de venta de una unidad del producto.",
+          "nombre": "sale_price",
+          "obligatorio": true,
+          "tipo_logico": "decimal",
+          "valor_inicial": null,
+          "valores_admitidos": []
+        },
+        {
+          "descripcion": "Unidades disponibles del producto en este momento; sube con las entradas y baja con las salidas.",
+          "nombre": "stock_quantity",
+          "obligatorio": true,
+          "tipo_logico": "entero",
+          "valor_inicial": "0",
+          "valores_admitidos": []
+        }
+      ],
+      "descripcion": "Artículo de bazar o papelería que la tienda vende, identificado por un código único y con su existencia actual.",
+      "identificador": "product",
+      "identificador_natural": [
+        "product_code"
+      ],
+      "invariantes": [
+        {
+          "ocl": "product.allInstances()->isUnique(p | p.product_code)",
+          "origen_cim": "RN-02",
+          "texto": "El código del producto es único: no puede existir otro producto con el mismo código."
+        },
+        {
+          "ocl": "self.stock_quantity >= 0",
+          "origen_cim": "RN-07",
+          "texto": "La existencia del producto nunca puede ser negativa."
+        },
+        {
+          "ocl": "self.stock_quantity = movement.allInstances()->select(m | m.product = self and m.movement_type = 'entrada')->collect(m | m.quantity)->sum() - movement.allInstances()->select(m | m.product = self and m.movement_type = 'salida')->collect(m | m.quantity)->sum()",
+          "origen_cim": "RN-05",
+          "texto": "La existencia del producto es la suma de las cantidades de sus entradas menos la suma de las cantidades de sus salidas."
+        }
+      ]
+    },
+    {
+      "atributos": [
+        {
+          "descripcion": "Indica si el movimiento es una entrada o una salida de mercadería.",
+          "nombre": "movement_type",
+          "obligatorio": true,
+          "tipo_logico": "enumeracion",
+          "valor_inicial": null,
+          "valores_admitidos": [
+            "entrada",
+            "salida"
+          ]
+        },
+        {
+          "descripcion": "Cantidad de unidades que entran o salen con el movimiento.",
+          "nombre": "quantity",
+          "obligatorio": true,
+          "tipo_logico": "entero",
+          "valor_inicial": null,
+          "valores_admitidos": []
+        },
+        {
+          "descripcion": "Fecha y hora en que ocurrió el movimiento.",
+          "nombre": "movement_datetime",
+          "obligatorio": true,
+          "tipo_logico": "fecha_hora",
+          "valor_inicial": "ahora",
+          "valores_admitidos": []
+        }
+      ],
+      "descripcion": "Registro de una entrada o salida de mercadería de un producto, con su tipo, cantidad y fecha.",
+      "identificador": "movement",
+      "identificador_natural": [],
+      "invariantes": [
+        {
+          "ocl": "self.quantity > 0",
+          "origen_cim": "RN-04",
+          "texto": "La cantidad del movimiento debe ser mayor que cero."
+        }
+      ]
+    }
+  ],
+  "operaciones": [
+    {
+      "descripcion": "Registra una categoría de producto con su nombre, siempre que ese nombre no exista ya.",
+      "entidad_propietaria": "category",
+      "entradas": [
+        {
+          "coincidencia": null,
+          "descripcion": "Nombre de la categoría a registrar.",
+          "nombre": "name",
+          "obligatorio": true,
+          "tipo_elemento": null,
+          "tipo_logico": "texto"
+        }
+      ],
+      "identificador": "OP-01",
+      "naturaleza": "creacion",
+      "nombre": "register_category",
+      "origen_cim": "HU-01",
+      "otras_historias": [],
+      "postcondiciones": [
+        {
+          "ocl": "self.name = name",
+          "texto": "La categoría queda guardada con el nombre indicado."
+        },
+        {
+          "ocl": "category.allInstances()->exists(c | c.name = name)",
+          "texto": "La nueva categoría aparece en la lista de categorías."
+        }
+      ],
+      "precondiciones": [
+        {
+          "ocl": "category.allInstances()->forAll(c | c.name <> name)",
+          "texto": "No debe existir otra categoría con el mismo nombre."
+        }
+      ],
+      "resultado": [],
+      "salida": "La categoría registrada.",
+      "salida_es_coleccion": false
+    },
+    {
+      "descripcion": "Registra un producto con su código único, nombre, precio de venta, categoría y unidades en existencia.",
+      "entidad_propietaria": "product",
+      "entradas": [
+        {
+          "coincidencia": null,
+          "descripcion": "Código único del producto.",
+          "nombre": "product_code",
+          "obligatorio": true,
+          "tipo_elemento": null,
+          "tipo_logico": "texto"
+        },
+        {
+          "coincidencia": null,
+          "descripcion": "Nombre del producto.",
+          "nombre": "name",
+          "obligatorio": true,
+          "tipo_elemento": null,
+          "tipo_logico": "texto"
+        },
+        {
+          "coincidencia": null,
+          "descripcion": "Precio de venta de una unidad.",
+          "nombre": "sale_price",
+          "obligatorio": true,
+          "tipo_elemento": null,
+          "tipo_logico": "decimal"
+        },
+        {
+          "coincidencia": null,
+          "descripcion": "Unidades en existencia con que nace el producto.",
+          "nombre": "stock_quantity",
+          "obligatorio": true,
+          "tipo_elemento": null,
+          "tipo_logico": "entero"
+        },
+        {
+          "coincidencia": null,
+          "descripcion": "Identificador de la categoría a la que pertenece el producto.",
+          "nombre": "category_id",
+          "obligatorio": true,
+          "tipo_elemento": null,
+          "tipo_logico": "referencia"
+        }
+      ],
+      "identificador": "OP-02",
+      "naturaleza": "creacion",
+      "nombre": "register_product",
+      "origen_cim": "HU-02",
+      "otras_historias": [],
+      "postcondiciones": [
+        {
+          "ocl": "self.product_code = product_code and self.name = name and self.sale_price = sale_price and self.stock_quantity = stock_quantity",
+          "texto": "El producto queda guardado con su código, nombre, precio y existencia indicados."
+        },
+        {
+          "ocl": "self.category = category_id",
+          "texto": "El producto queda asociado a la categoría indicada."
+        }
+      ],
+      "precondiciones": [
+        {
+          "ocl": "product.allInstances()->forAll(p | p.product_code <> product_code)",
+          "texto": "El código indicado no debe pertenecer a otro producto."
+        },
+        {
+          "ocl": "category.allInstances()->exists(c | c = category_id)",
+          "texto": "Debe indicarse una categoría existente."
+        },
+        {
+          "ocl": "stock_quantity >= 0",
+          "texto": "Las unidades en existencia no pueden ser negativas."
+        }
+      ],
+      "resultado": [],
+      "salida": "El producto registrado.",
+      "salida_es_coleccion": false
+    },
+    {
+      "descripcion": "Registra un movimiento de entrada o de salida de mercadería de un producto con su tipo, cantidad y fecha, y actualiza la existencia del producto: la sube en las entradas y la baja en las salidas, sin permitir que quede negativa.",
+      "entidad_propietaria": "movement",
+      "entradas": [
+        {
+          "coincidencia": null,
+          "descripcion": "Identificador del producto que se mueve.",
+          "nombre": "product_id",
+          "obligatorio": true,
+          "tipo_elemento": null,
+          "tipo_logico": "referencia"
+        },
+        {
+          "coincidencia": null,
+          "descripcion": "Tipo de movimiento: entrada o salida.",
+          "nombre": "movement_type",
+          "obligatorio": true,
+          "tipo_elemento": null,
+          "tipo_logico": "enumeracion"
+        },
+        {
+          "coincidencia": null,
+          "descripcion": "Cantidad de unidades que entran o salen.",
+          "nombre": "quantity",
+          "obligatorio": true,
+          "tipo_elemento": null,
+          "tipo_logico": "entero"
+        },
+        {
+          "coincidencia": null,
+          "descripcion": "Fecha y hora en que ocurrió el movimiento.",
+          "nombre": "movement_datetime",
+          "obligatorio": true,
+          "tipo_elemento": null,
+          "tipo_logico": "fecha_hora"
+        }
+      ],
+      "identificador": "OP-03",
+      "naturaleza": "creacion",
+      "nombre": "register_movement",
+      "origen_cim": "HU-03",
+      "otras_historias": [
+        "HU-04",
+        "HU-05"
+      ],
+      "postcondiciones": [
+        {
+          "ocl": "self.product = product_id and self.movement_type = movement_type and self.quantity = quantity and self.movement_datetime = movement_datetime",
+          "texto": "El movimiento queda guardado con su producto, tipo, cantidad y fecha."
+        },
+        {
+          "ocl": "movement_type = 'entrada' implies product.allInstances()->any(p | p = product_id).stock_quantity = product.allInstances()->any(p | p = product_id).stock_quantity@pre + quantity",
+          "texto": "Si es una entrada, la existencia del producto sube en la cantidad registrada."
+        },
+        {
+          "ocl": "movement_type = 'salida' implies product.allInstances()->any(p | p = product_id).stock_quantity = product.allInstances()->any(p | p = product_id).stock_quantity@pre - quantity",
+          "texto": "Si es una salida, la existencia del producto baja en la cantidad registrada y nunca queda negativa."
+        }
+      ],
+      "precondiciones": [
+        {
+          "ocl": "quantity > 0",
+          "texto": "La cantidad debe ser mayor que cero."
+        },
+        {
+          "ocl": "product.allInstances()->exists(p | p = product_id)",
+          "texto": "El producto indicado debe existir."
+        },
+        {
+          "ocl": "movement_type = 'salida' implies product.allInstances()->any(p | p = product_id).stock_quantity >= quantity",
+          "texto": "Si el movimiento es una salida, la cantidad no puede superar la existencia actual del producto."
+        }
+      ],
+      "resultado": [],
+      "salida": "El movimiento registrado.",
+      "salida_es_coleccion": false
+    },
+    {
+      "descripcion": "Lista los productos que pertenecen a una categoría elegida, con su código, nombre, precio y existencia.",
+      "entidad_propietaria": "product",
+      "entradas": [
+        {
+          "coincidencia": null,
+          "descripcion": "Identificador de la categoría cuyos productos se consultan.",
+          "nombre": "category_id",
+          "obligatorio": true,
+          "tipo_elemento": null,
+          "tipo_logico": "referencia"
+        }
+      ],
+      "identificador": "OP-04",
+      "naturaleza": "listado",
+      "nombre": "list_products_by_category",
+      "origen_cim": "HU-06",
+      "otras_historias": [],
+      "postcondiciones": [
+        {
+          "ocl": "result->forAll(p | p.category = category_id)",
+          "texto": "Se devuelven únicamente los productos que pertenecen a la categoría elegida."
+        },
+        {
+          "ocl": "product.allInstances()->select(p | p.category = category_id)->forAll(p | result->includes(p))",
+          "texto": "Todos los productos de la categoría elegida aparecen en el resultado."
+        }
+      ],
+      "precondiciones": [
+        {
+          "ocl": "category.allInstances()->exists(c | c = category_id)",
+          "texto": "La categoría indicada debe existir."
+        }
+      ],
+      "resultado": [
+        {
+          "descripcion": "Código del producto.",
+          "nombre": "product_code",
+          "tipo_logico": "texto"
+        },
+        {
+          "descripcion": "Nombre del producto.",
+          "nombre": "name",
+          "tipo_logico": "texto"
+        },
+        {
+          "descripcion": "Precio de venta del producto.",
+          "nombre": "sale_price",
+          "tipo_logico": "decimal"
+        },
+        {
+          "descripcion": "Unidades disponibles del producto.",
+          "nombre": "stock_quantity",
+          "tipo_logico": "entero"
+        }
+      ],
+      "salida": "Los productos de la categoría elegida.",
+      "salida_es_coleccion": true
+    },
+    {
+      "descripcion": "Lista los movimientos registrados de un producto con su tipo, cantidad y fecha.",
+      "entidad_propietaria": "movement",
+      "entradas": [
+        {
+          "coincidencia": null,
+          "descripcion": "Identificador del producto cuyo historial de movimientos se consulta.",
+          "nombre": "product_id",
+          "obligatorio": true,
+          "tipo_elemento": null,
+          "tipo_logico": "referencia"
+        }
+      ],
+      "identificador": "OP-05",
+      "naturaleza": "listado",
+      "nombre": "list_movements_by_product",
+      "origen_cim": "HU-07",
+      "otras_historias": [],
+      "postcondiciones": [
+        {
+          "ocl": "result->forAll(m | m.product = product_id)",
+          "texto": "Se devuelven únicamente los movimientos del producto elegido."
+        },
+        {
+          "ocl": "movement.allInstances()->select(m | m.product = product_id)->forAll(m | result->includes(m))",
+          "texto": "Todos los movimientos del producto elegido aparecen en el resultado."
+        }
+      ],
+      "precondiciones": [
+        {
+          "ocl": "product.allInstances()->exists(p | p = product_id)",
+          "texto": "El producto indicado debe existir."
+        }
+      ],
+      "resultado": [
+        {
+          "descripcion": "Tipo del movimiento: entrada o salida.",
+          "nombre": "movement_type",
+          "tipo_logico": "enumeracion"
+        },
+        {
+          "descripcion": "Cantidad de unidades del movimiento.",
+          "nombre": "quantity",
+          "tipo_logico": "entero"
+        },
+        {
+          "descripcion": "Fecha y hora en que ocurrió el movimiento.",
+          "nombre": "movement_datetime",
+          "tipo_logico": "fecha_hora"
+        }
+      ],
+      "salida": "Los movimientos del producto elegido.",
+      "salida_es_coleccion": true
+    }
+  ],
+  "relaciones": [
+    {
+      "cardinalidad": "muchos_a_uno",
+      "descripcion": "Cada producto pertenece a una categoría; una categoría agrupa muchos productos.",
+      "destino": "category",
+      "identificador": "REL-01",
+      "obligatoria": true,
+      "origen": "product"
+    },
+    {
+      "cardinalidad": "muchos_a_uno",
+      "descripcion": "Cada movimiento se refiere a un producto; un producto tiene muchos movimientos.",
+      "destino": "product",
+      "identificador": "REL-02",
+      "obligatoria": true,
+      "origen": "movement"
+    }
+  ],
+  "resumen": "Modelo lógico del control de inventario de la tienda de barrio: se registran categorías (con nombre único) y productos (con código único, nombre, precio de venta, categoría obligatoria y existencia), y cada entrada o salida de mercadería se anota como un movimiento con su producto, tipo, cantidad y fecha. Al registrar un movimiento la existencia del producto se actualiza sola (sube en las entradas, baja en las salidas) y nunca puede quedar negativa. El personal consulta los productos de una categoría y el historial de movimientos de un producto.",
+  "resumen_negocio": "La tienda necesita sustituir el cuaderno de inventario por un sistema donde el personal registre las categorías y los productos que vende, y donde cada entrada o salida de mercadería quede anotada con su producto, tipo, cantidad y fecha, de modo que la existencia de cada producto se mantenga siempre correcta y nunca negativa. Además, el personal debe poder consultar qué productos hay en una categoría y qué movimientos ha tenido un producto, para saber qué reponer y qué se ha movido.",
+  "terminos": {
+    "category": "Categoría",
+    "movement": "Movimiento",
+    "product": "Producto"
+  }
+}

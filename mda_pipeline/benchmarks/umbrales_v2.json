@@ -1,0 +1,126 @@
+{
+  "_comentario": "Propuesta de umbrales del OE3 (seleccion jerarquica de modelos por agente, ADR-023), version 2. Redactada el 17-oct-2026 ANTES de conocer los resultados de la regresion M5: ningun valor sale de lo que obtuvo un modelo, sino de lo que el usuario del pipeline necesita. Se discute en la reunion del 24-oct y el autor la registra (estado 'registrado' y fecha_registro) antes de la primera corrida del OE3; desde entonces no se ajusta. En M6 reemplaza a umbrales.json, junto con el arnes que calcula estas metricas.",
+  "version": 2,
+  "estado": "propuesto",
+  "fecha_propuesta": "2026-10-17",
+  "fecha_registro": null,
+  "reemplaza": "umbrales.json v1, que nunca se registro: medía la calidad con la F1 contra referencias manuales (descartadas el 16-oct) y tenia un agente PSM, que es determinista desde ADR-029.",
+  "mezcla_entrada": 0.8,
+  "modelos": [
+    "gpt-6-luna",
+    "gpt-6.1-sol",
+    "claude-haiku-5-5",
+    "claude-opus-5-5",
+    "deepseek-flash",
+    "deepseek-v4-pro"
+  ],
+  "diseno": {
+    "casos": [
+      "simple_tienda_barrio",
+      "tienda_mascotas",
+      "facturacion_tienda",
+      "kardex_llantas",
+      "inventario_proveedores",
+      "farmacia"
+    ],
+    "repeticiones_por_caso": 3,
+    "ensayos_por_agente_y_modelo": 18,
+    "entradas": "Congeladas v3 desde la vuelta M5b5 (una corrida aprobada por caso, benchmarks/referencias/<caso>/v3 con SHA-256): CIM recibe el texto con aclaraciones y la lista aprobada; PIM, el CIM; CODE, el PSM derivado del PIM con la transformacion vigente. Solo cambia el modelo.",
+    "agentes_evaluados": [
+      "CIM",
+      "PIM",
+      "CODE"
+    ],
+    "agentes_fuera": {
+      "REQUISITOS": "su salida es el contrato que el usuario revisa, edita y aprueba en la inspeccion de requisitos: la valida una persona, no una metrica, y la cadena de modelos MDA empieza en el CIM. Queda con modelo fijo (deepseek-flash) y su validez se informa como dato descriptivo, sin umbral.",
+      "ARQ": "apagado en los experimentos (estilo por capas fijo)",
+      "PATRONES": "apagado en los experimentos",
+      "EDITOR": "solo corre con un humano en la UI; no hay corrida automatica que medir",
+      "ACEPTACION": "es el instrumento de medicion de la Macro-QA: su modelo queda fijo (deepseek-flash) en todo el OE3 para no cambiar la regla con que se mide"
+    },
+    "regla": "Por agente, los modelos se prueban del mas barato al mas caro (costo estimado con mezcla_entrada) y se elige el primero que alcanza TODOS los umbrales de su agente. Si ninguno los alcanza, se informa que ninguno cumple y se propone el de mayor validez (a igualdad, mayor metrica principal), marcado como no conforme.",
+    "nota_estadistica": "Con 18 ensayos, validez 0,90 admite a lo sumo 1 fallo (17/18 = 0,94; 16/18 = 0,89 no cumple). El informe da el intervalo de Wilson al 95 % de cada tasa.",
+    "repeticiones_reducidas": {
+      "modelos": [
+        "gpt-6.1-sol",
+        "claude-opus-5-5"
+      ],
+      "repeticiones": 2,
+      "cuando": "siempre: decision del autor del 19-oct por presupuesto (2 repeticiones x 6 casos = 12 ensayos por agente); el informe lo declara"
+    },
+    "orden": "Por agente, del costo medio por ensayo medido en un piloto (1 caso x 1 repeticion por modelo; run_oe3.py piloto) al mas alto; sin piloto, el precio de lista con mezcla_entrada. Se registra junto con los umbrales.",
+    "piloto": {
+      "modelos": [
+        "gpt-6-luna",
+        "claude-haiku-5-5",
+        "deepseek-flash",
+        "deepseek-v4-pro"
+      ],
+      "caso": "facturacion_tienda",
+      "repeticiones": 1,
+      "proposito": "Exploratorio: solo mide el costo por ensayo para ordenar la escalera de cada agente. Sus resultados no eligen metricas, no fijan umbrales y no entran en los resultados del OE3. Los dos modelos caros no se pilotean: por cualquier medida quedan al final."
+    },
+    "presupuesto": {
+      "base_usd_por_cuenta": 2,
+      "recarga_usd": {
+        "anthropic": 12,
+        "openai": 6
+      },
+      "decision": "19-oct: recarga para que, si el escalado llega a gpt-6.1-sol u Opus, corran con 2 repeticiones x 6 casos."
+    }
+  },
+  "agentes": {
+    "CIM": {
+      "validez": 0.9,
+      "metricas": {
+        "consistencia_glosario": {
+          "umbral": 0.6,
+          "principal": true,
+          "definicion": "Jaccard medio entre pares de repeticiones de un caso sobre los identificadores del glosario (snake_case en ingles), promediado sobre los casos."
+        }
+      }
+    },
+    "PIM": {
+      "validez": 0.9,
+      "metricas": {
+        "transformable_a_psm": {
+          "umbral": 0.9,
+          "definicion": "Fraccion de los PIM validos que la transformacion determinista PIM -> PSM acepta sin error."
+        },
+        "derivacion_sin_llm": {
+          "umbral": 0.6,
+          "principal": true,
+          "definicion": "Fraccion de operaciones del PIM cuyo cuerpo se deriva sin LLM (plantilla u OCL), promediada sobre los ensayos validos."
+        },
+        "consistencia_entidades": {
+          "umbral": 0.8,
+          "definicion": "Jaccard medio entre pares de repeticiones de un caso sobre los identificadores de las entidades, promediado sobre los casos."
+        }
+      }
+    },
+    "CODE": {
+      "validez": 0.9,
+      "metricas": {
+        "aceptacion": {
+          "umbral": 0.8,
+          "principal": true,
+          "definicion": "Fraccion de los criterios de aceptacion congelados del caso que se cumplen (media de los ensayos validos), con el agente de aceptacion fijo (deepseek-flash)."
+        },
+        "tasa_semantica_llm": {
+          "umbral": 0.9,
+          "definicion": "En las rutas cuyo cuerpo escribio el LLM: conformes que cumplen sus postcondiciones sobre todas esas rutas (media de los ensayos con alguna). Si el motor derivo todos los cuerpos, no aplica y no hace fallar a la celda."
+        }
+      }
+    }
+  },
+  "justificacion": {
+    "validez": "0,90 en todos: el pipeline debe entregar el artefacto en nueve de cada diez ejecuciones dentro de la cota de intentos; por debajo, el usuario veria fallar una de cada cinco o mas. Es el mismo criterio de v1.",
+    "CIM": "El CIM es la capa mas abierta, pero la regla del pipeline exige que cada termino tenga un identificador canonico en ingles; con la misma lista aprobada, mas de la mitad del vocabulario deberia repetirse entre corridas. 0,60 es mas exigente que el acuerdo entre dos analistas humanos (v1 pedia 0,45 frente a una referencia de otra persona) porque aqui se compara al modelo consigo mismo.",
+    "PIM": "Las entidades derivan del glosario del CIM, que es fijo: se espera mucha mas coincidencia que en el CIM (0,80). El PIM solo sirve si la cadena MDA continua, de ahi transformable_a_psm 0,90, igual que la validez. El principio rector del pipeline es que el LLM solo decide lo que no se puede derivar: si el PIM especifica bien sus operaciones en OCL, la mayoria de los cuerpos se derivan sin LLM; 0,60 pide que al menos tres de cada cinco operaciones no dependan del agente de codigo.",
+    "CODE": "El agente de codigo solo escribe los cuerpos que no se derivan. aceptacion 0,80 pide que el usuario vea cumplirse cuatro de cada cinco de sus criterios congelados. tasa_semantica_llm 0,90 aplica el criterio de nueve de cada diez a las rutas que dependen del modelo: medida sobre todas las rutas, las de plantilla (cerca del 90 %) la inflaban y cualquier modelo la cumplia.",
+    "presupuesto": "Con 18 ensayos por agente y modelo, y el escalado deteniendose en el primero que cumple, el presupuesto de 2 USD por cuenta (OpenAI, Anthropic, DeepSeek) alcanza si los modelos baratos cumplen; si hay que llegar a los mas caros en PIM o CODE, se reduce a 2 repeticiones por caso para esos modelos y el informe lo declara.",
+    "fuera_requisitos": "Decision del 17-oct (antes de los resultados de M5): REQUISITOS no se selecciona. Es un paso previo de levantamiento cuyo artefacto aprueba el usuario; no forma parte de los metamodelos MDA (cim.ecore solo recibe lo que el CIM hereda aprobado), cada agente se evalua con su entrada congelada, asi que su modelo no altera la medicion de los demas, y su costo es marginal (en M4, ~0,004 USD frente a ~0,145 del PIM por corrida)."
+  },
+  "actualizado": "2026-10-19",
+  "cambios_19_oct": "Decisiones del autor del 18-oct, antes de cualquier corrida del OE3: escalera de 6 modelos (dos por proveedor), repeticiones reducidas a 2 para los dos modelos caros si el presupuesto no alcanza, y CODE con dos umbrales: aceptacion (criterios del dueno, principal) y tasa semantica de las rutas cuyo cuerpo escribio el LLM, que reemplaza a la tasa semantica de todas las rutas (las rutas de plantilla no dependen del modelo y diluian la diferencia). Las entradas son las v3 congeladas desde la vuelta M5b5 (benchmarks/congelar_entradas.py)."
+}

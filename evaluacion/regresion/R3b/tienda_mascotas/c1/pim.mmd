@@ -1,0 +1,57 @@
+classDiagram
+  direction LR
+  class category {
+    <<entity>>
+    +name: texto [1]
+    +create_category(name: texto) category
+    +list_categories() lista~category~
+    +update_category(category_id: referencia, name: texto) category
+    +delete_category(category_id: referencia) category
+    +get_category(category_id: referencia) category
+  }
+  class product {
+    <<entity>>
+    +code: texto [1]
+    +name: texto [1]
+    +sale_price: decimal [1]
+    +stock: entero [1] = 0
+    +is_active: booleano [1] = true
+    +create_product(code: texto, name: texto, category_id: referencia, sale_price: decimal) product
+    +list_products() lista~product~
+    +update_product(product_id: referencia, code: texto, name: texto, category_id: referencia, sale_price: decimal) product
+    +deactivate_product(product_id: referencia) product
+    +reactivate_product(product_id: referencia) product
+    +get_inventory_report() lista~resultado~
+    +get_sales_report(start_date: fecha, end_date: fecha) lista~resultado~
+    +get_product(product_id: referencia) product
+  }
+  class stock_movement {
+    <<entity>>
+    +movement_type: enumeracion [1]
+    +quantity: entero [1]
+    +movement_datetime: fecha_hora [1] = ahora
+    +unit_price: decimal [0..1]
+    +adjustment_reason: texto [0..1]
+    +list_movement_history(product_id: referencia) lista~stock_movement~
+    +register_entry(product_id: referencia, quantity: entero) stock_movement
+    +register_return(product_id: referencia, quantity: entero) stock_movement
+    +register_exit(product_id: referencia, quantity: entero) stock_movement
+    +register_stock_adjustment(product_id: referencia, quantity: entero, adjustment_reason: texto) stock_movement
+  }
+  class user {
+    <<entity>>
+    +username: texto [1]
+    +full_name: texto [1]
+    +is_owner: booleano [1] = false
+    +is_active: booleano [1] = true
+    +create_user(username: texto, full_name: texto, is_owner: booleano) user
+    +list_users() lista~user~
+    +update_user(user_id: referencia, full_name: texto, is_owner: booleano) user
+    +deactivate_user(user_id: referencia) user
+  }
+  product "*" --> "1" category : REL-01
+  stock_movement "*" --> "1" product : REL-02
+  note for category "inv RN-01: category.allInstances()->isUnique(c | c.name)"
+  note for product "inv RN-03: product.allInstances()->isUnique(p | p.code)\ninv RN-07: self.stock >= 0\ninv RN-05: self.sale_price >= 0"
+  note for stock_movement "inv RN-11: self.movement_type = 'ajuste' implies self.adjustment_reason <> null\ninv RN-08: self.movement_type = 'salida' implies self.unit_price <> null\ninv RN-06: self.movement_type <> 'ajuste' implies self.quantity > 0\ninv RN-11: self.movement_type = 'ajuste' implies self.quantity >= 0"
+  note for user "inv RN-13: user.allInstances()->isUnique(u | u.username)"

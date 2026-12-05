@@ -1,0 +1,82 @@
+-- Esquema fisico generado desde el PSM.
+-- Cada tabla declara la entidad logica del PIM de la que proviene, y cada
+-- restriccion la regla de negocio del CIM que hace cumplir, cuando proviene de una.
+-- No editar a mano.
+--
+-- Las claves foraneas se declaran al final, cuando todas las tablas ya existen: asi
+-- el esquema no depende del orden en que el PSM enumere las tablas.
+
+{% for tabla in tablas %}
+-- Entidad de origen (PIM): {{ tabla.origen_pim }}
+{% for columna in tabla.columnas if columna.get('valor_por_defecto') and columna.valor_por_defecto.clase == 'secuencia' %}
+-- {{ columna.nombre }}: el sistema lo numera (valor inicial 'consecutivo' del PIM).
+CREATE SEQUENCE IF NOT EXISTS {{ columna.valor_por_defecto.valor }};
+{% endfor %}
+CREATE TABLE IF NOT EXISTS {{ tabla.nombre }} (
+{% for columna in tabla.columnas %}
+    {{ columna.nombre }} {{ columna | tipo_ddl }}{% if not columna.nulable %} NOT NULL{% endif %}{% if columna.get('valor_por_defecto') %} DEFAULT {{ columna | defecto_sql }}{% endif %},
+{% endfor %}
+{% set claves = tabla.columnas | selectattr("clave_primaria") | map(attribute="nombre") | list %}
+    CONSTRAINT pk_{{ tabla.nombre }} PRIMARY KEY ({{ claves | join(", ") }}){% if tabla.restricciones %},{% endif %}
+
+{% for restriccion in tabla.restricciones %}
+{% if restriccion.origen_cim %}
+    -- Regla de negocio de origen (CIM): {{ restriccion.origen_cim }}
+{% endif %}
+{% if restriccion.tipo == "unica" %}
+    CONSTRAINT {{ restriccion.nombre }} UNIQUE{% if restriccion.get('nulos_iguales') %} NULLS NOT DISTINCT{% endif %} ({{ restriccion.expresion }}){% if not loop.last %},{% endif %}
+
+{% else %}
+    CONSTRAINT {{ restriccion.nombre }} CHECK ({{ restriccion.expresion }}){% if not loop.last %},{% endif %}
+
+{% endif %}
+{% endfor %}
+);
+{% for columna in tabla.columnas if columna.get('valor_por_defecto') and columna.valor_por_defecto.clase == 'secuencia' %}
+ALTER SEQUENCE {{ columna.valor_por_defecto.valor }} OWNED BY {{ tabla.nombre }}.{{ columna.nombre }};
+{% endfor %}
+
+{% endfor %}
+{% if acceso %}
+-- Usuarios de la aplicacion y su rol (C5): los roles son los actores del CIM.
+CREATE TABLE IF NOT EXISTS app_usuarios (
+    id SERIAL,
+    usuario VARCHAR(80) NOT NULL,
+    rol VARCHAR(80) NOT NULL,
+    clave_hash VARCHAR(255) NOT NULL,
+    activa BOOLEAN NOT NULL DEFAULT TRUE,
+    CONSTRAINT pk_app_usuarios PRIMARY KEY (id),
+    CONSTRAINT uq_app_usuarios_usuario UNIQUE (usuario),
+    CONSTRAINT ck_app_usuarios_rol CHECK (rol IN ({% for rol in acceso.roles %}'{{ rol }}'{% if not loop.last %}, {% endif %}{% endfor %}))
+);
+
+{% endif %}
+{% if bitacora %}
+-- Bitacora de auditoria: tactica de {{ bitacora | join(", ") }} (M6d). Una fila por escritura.
+CREATE TABLE IF NOT EXISTS app_bitacora (
+    id SERIAL,
+    momento TIMESTAMP NOT NULL DEFAULT now(),
+    usuario VARCHAR(80),
+    rol VARCHAR(80),
+    metodo VARCHAR(10) NOT NULL,
+    ruta VARCHAR(500) NOT NULL,
+    codigo INTEGER NOT NULL,
+    CONSTRAINT pk_app_bitacora PRIMARY KEY (id)
+);
+
+{% endif %}
+{% for tabla in tablas %}
+{% for clave in tabla.claves_foraneas %}
+ALTER TABLE {{ tabla.nombre }}
+    ADD CONSTRAINT fk_{{ tabla.nombre }}_{{ clave.columna }} FOREIGN KEY ({{ clave.columna }})
+    REFERENCES {{ clave.tabla_referenciada }} ({{ clave.columna_referenciada }}) ON DELETE {{ clave.al_borrar }};
+
+{% endfor %}
+{% endfor %}
+{% for tabla in tablas %}
+{% for indice in tabla.indices | default([]) %}
+-- Tactica de {{ indice.origen_rnf }} (eficiencia de desempeno): indice de consulta.
+CREATE INDEX IF NOT EXISTS {{ indice.nombre }} ON {{ tabla.nombre }} ({{ indice.columnas | join(", ") }});
+
+{% endfor %}
+{% endfor %}

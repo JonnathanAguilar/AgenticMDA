@@ -1,0 +1,107 @@
+"""Punto de entrada y raiz de composicion del servicio generado.
+
+Pila: {{ pila }} | Estilo: {{ estilo }}
+Generado automaticamente por el pipeline Agentic MDA. No editar a mano.
+
+Arquitectura hexagonal: este modulo solo compone. Conecta los adaptadores de entrada
+(los routers HTTP) con la aplicacion; la persistencia la inyecta cada router mediante
+el adaptador de la unidad de trabajo.
+"""
+
+import logging
+import re
+
+from fastapi import FastAPI, Request
+from fastapi.responses import JSONResponse
+from pydantic import ValidationError
+from sqlalchemy.exc import IntegrityError
+
+{% for modulo in modulos %}
+from {{ paquete_rutas }} import {{ modulo.modulo }} as router_{{ modulo.modulo }}
+{% endfor %}
+
+logger = logging.getLogger("uvicorn.error")
+
+# Nombre de un CHECK traducido de una invariante: ck_<tabla>_rn_NN.
+_REGLA_EN_RESTRICCION = re.compile(r"_rn_(\d+)")
+# El rechazo de cada restriccion en el idioma del negocio, derivado del PIM (OE4, F13).
+_MENSAJES = {
+{% for nombre, mensaje in (mensajes_restricciones | default({})).items() %}
+    {{ nombre | tojson }}: {{ mensaje | tojson }},
+{% endfor %}
+}
+# SQLSTATE de las restricciones que expresan reglas: CHECK, UNIQUE y clave foranea.
+_VIOLACIONES_DE_REGLA = {"23514", "23505", "23503"}
+
+app = FastAPI(title="Servicio generado", version="0.1.0")
+{% if bitacora %}
+
+# Bitacora de auditoria: tactica de {{ bitacora | join(", ") }} (M6d, ADR-048).
+from app.core.bitacora import instalar as instalar_bitacora  # noqa: E402
+
+instalar_bitacora(app)
+{% endif %}
+{% if acceso %}
+
+# Inicio de sesion y permisos por rol (C5): /auth/login, /auth/yo, /auth/permisos.
+from app.core.seguridad import router as router_acceso  # noqa: E402
+
+app.include_router(router_acceso)
+{% endif %}
+
+{% for modulo in modulos %}
+app.include_router(router_{{ modulo.modulo }}.router)
+{% endfor %}
+
+
+@app.exception_handler(ValueError)
+def rechazo_de_dominio(request: Request, exc: ValueError) -> JSONResponse:
+    """Traduce una precondicion incumplida del PIM a una respuesta 422.
+
+    Los casos de uso lanzan `ValueError` cuando una precondicion de su operacion no se
+    cumple: la peticion es invalida, no el servicio. La excepcion es `ValidationError`
+    de Pydantic, que hereda de `ValueError` pero indica una respuesta que no cumple su
+    propio contrato: eso si es un fallo del servicio.
+    """
+    if isinstance(exc, ValidationError):
+        logger.error("Respuesta fuera de contrato en %s", request.url.path, exc_info=exc)
+        return JSONResponse(status_code=500, content={"detail": "Internal Server Error"})
+    # `tipo` distingue este rechazo de la validacion de la peticion de FastAPI.
+    return JSONResponse(status_code=422, content={"detail": str(exc), "tipo": "regla_negocio"})
+
+
+@app.exception_handler(IntegrityError)
+def rechazo_de_la_base(request: Request, exc: IntegrityError) -> JSONResponse:
+    """Una restriccion de la base (CHECK, UNIQUE, FK) rechazo los datos: 422.
+
+    Los CHECK traducidos de una invariante se llaman `ck_<tabla>_rn_NN`, de modo que
+    la respuesta puede citar la regla de negocio del CIM que se incumplio. Un NOT NULL
+    violado no es una regla: la operacion no lleno una columna obligatoria, y eso es
+    un fallo del servicio.
+    """
+    if getattr(getattr(exc, "orig", None), "sqlstate", None) not in _VIOLACIONES_DE_REGLA:
+        logger.error("Error de integridad en %s", request.url.path, exc_info=exc)
+        return JSONResponse(status_code=500, content={"detail": "Internal Server Error"})
+    diagnostico = getattr(getattr(exc, "orig", None), "diag", None)
+    restriccion = getattr(diagnostico, "constraint_name", None)
+    regla = _REGLA_EN_RESTRICCION.search(restriccion or "")
+    return JSONResponse(
+        status_code=422,
+        content={
+            "detail": _MENSAJES.get(restriccion or "")
+            or (
+                "El registro que se indica no existe o lo usan otros registros."
+                if getattr(getattr(exc, "orig", None), "sqlstate", None) == "23503"
+                else "Los datos no cumplen una regla del negocio."
+            ),
+            "tipo": "regla_negocio",
+            "restriccion": restriccion,
+            "regla": f"RN-{regla.group(1)}" if regla else None,
+        },
+    )
+
+
+@app.get("/health")
+def health() -> dict:
+    """Sonda de vida, usada por la validacion de integracion del contenedor."""
+    return {"status": "ok"}

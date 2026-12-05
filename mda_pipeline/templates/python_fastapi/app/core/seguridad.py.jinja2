@@ -1,0 +1,421 @@
+"""Acceso por roles: quien puede ejecutar cada operacion (C5, ADR-036).
+
+Los roles son los actores del CIM y la matriz sale de sus historias: cada operacion
+la ejecuta el actor de la historia que la origina y los que esa historia nombra en
+`otros_actores`. Claves con PBKDF2 y tokens firmados con HMAC, sin dependencias.
+
+Las cuentas son de la plataforma, no del modelo del negocio (ADR-054): el PIM describe
+personas, nunca contrasenas. El administrador crea, desactiva y restablece cuentas; cada
+usuario cambia su clave; sin usuarios de prueba, la primera visita crea la cuenta del
+administrador.
+
+Generado automaticamente. No editar a mano.
+"""
+
+import base64
+import hashlib
+import hmac
+import json
+import secrets
+import time
+
+from fastapi import APIRouter, Depends, Header, HTTPException, status
+from pydantic import BaseModel
+from sqlalchemy import text
+
+from app.core.config import settings
+from app.core.database import engine
+
+# identificador del actor -> nombre en el negocio
+ROLES: dict[str, str] = {{ roles | tojson }}
+# operacion del PIM -> roles que la pueden ejecutar
+PERMISOS: dict[str, list[str]] = {{ permisos | tojson }}
+# M6g (P4): rol -> entidad cuyas filas son sus usuarios. Inician sesion con el identificador
+# natural de su fila y solo actuan sobre ella.
+DUENOS: dict[str, dict[str, str]] = {{ duenos | tojson }}
+# Quien administra las cuentas: el rol que puede ejecutar mas operaciones.
+ADMINISTRADOR: str = {{ administrador | tojson }}
+
+_DURACION_S = 8 * 3600
+_ITERACIONES = 100_000
+_CLAVE_MINIMA = 6
+
+
+def _validar_clave(clave: str) -> None:
+    if len(clave) < _CLAVE_MINIMA:
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_ENTITY, f"La clave debe tener al menos {_CLAVE_MINIMA} caracteres."
+        )
+
+
+def cifrar_clave(clave: str, sal: str | None = None) -> str:
+    sal = sal or secrets.token_hex(8)
+    huella = hashlib.pbkdf2_hmac("sha256", clave.encode(), sal.encode(), _ITERACIONES).hex()
+    return f"{sal}${huella}"
+
+
+def clave_correcta(clave: str, guardada: str) -> bool:
+    sal, _, _ = guardada.partition("$")
+    return hmac.compare_digest(cifrar_clave(clave, sal), guardada)
+
+
+def _b64(datos: bytes) -> str:
+    return base64.urlsafe_b64encode(datos).decode().rstrip("=")
+
+
+def _firma(datos: str) -> str:
+    return _b64(hmac.new(settings.secreto.encode(), datos.encode(), hashlib.sha256).digest())
+
+
+def emitir_token(usuario: str, rol: str) -> str:
+    carga = _b64(json.dumps({"u": usuario, "r": rol, "exp": int(time.time()) + _DURACION_S}).encode())
+    return f"{carga}.{_firma(carga)}"
+
+
+def leer_token(token: str) -> dict | None:
+    carga, _, firma = token.partition(".")
+    if not carga or not hmac.compare_digest(firma, _firma(carga)):
+        return None
+    try:
+        datos = json.loads(base64.urlsafe_b64decode(carga + "=" * (-len(carga) % 4)))
+    except ValueError:
+        return None
+    return datos if datos.get("exp", 0) > time.time() and datos.get("r") in ROLES else None
+
+
+def usuario_actual(authorization: str | None = Header(default=None)) -> dict:
+    """El usuario del token `Authorization: Bearer ...`; 401 si falta o no es valido."""
+    esquema, _, token = (authorization or "").partition(" ")
+    datos = leer_token(token) if esquema.lower() == "bearer" else None
+    if datos is None:
+        raise HTTPException(
+            status.HTTP_401_UNAUTHORIZED,
+            "Inicia sesion: falta un token valido.",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+    return datos
+
+
+def instancia_de_la_sesion(usuario: dict, entidad: str, valor):
+    """El id de la fila del usuario si su rol es dueno de `entidad`; si no, el valor enviado.
+
+    Asi un cliente que marca su entrada no puede marcar la de otro: la referencia a su
+    propio registro la pone la sesion, no la peticion (P4, dueno de la instancia).
+    """
+    dueno = DUENOS.get(usuario["r"])
+    if dueno is None or dueno["entidad"] != entidad:
+        return valor
+    with engine.connect() as conexion:
+        fila = conexion.execute(
+            text(f"SELECT id FROM {dueno['tabla']} WHERE {dueno['columna']} = :usuario"),
+            {"usuario": usuario["u"]},
+        ).first()
+    if fila is None:
+        raise HTTPException(
+            status.HTTP_403_FORBIDDEN,
+            {"detail": f"Tu usuario no corresponde a ningun registro de {entidad}.", "tipo": "permiso"},
+        )
+    return fila.id
+
+
+def requiere(operacion: str):
+    """Dependencia de la ruta de una operacion: 403 si el rol no la puede ejecutar."""
+    permitidos = PERMISOS.get(operacion) or list(ROLES)
+
+    def verificar(usuario: dict = Depends(usuario_actual)) -> dict:
+        if usuario["r"] not in permitidos:
+            raise HTTPException(
+                status.HTTP_403_FORBIDDEN,
+                {
+                    "detail": f"El rol '{usuario['r']}' no puede ejecutar {operacion}.",
+                    "tipo": "permiso",
+                    "operacion": operacion,
+                    "permitidos": permitidos,
+                },
+            )
+        return usuario
+
+    return verificar
+
+
+# --------------------------------------------------------------------------
+# Usuarios: un usuario de prueba por rol (usuario y clave = el rol)
+# --------------------------------------------------------------------------
+
+_sembrados = False
+
+
+def sembrar_usuarios_de_prueba() -> None:
+    """Crea, si faltan, los usuarios de prueba. Idempotente.
+
+    Se llama en el primer login y no al arrancar: el esquema puede aplicarse despues
+    de que el servicio levanta.
+    """
+    global _sembrados
+    if _sembrados or not settings.usuarios_de_prueba:
+        return
+    with engine.begin() as conexion:
+        for rol in ROLES:
+            conexion.execute(
+                text(
+                    "INSERT INTO app_usuarios (usuario, rol, clave_hash) VALUES (:usuario, :rol, :clave) "
+                    "ON CONFLICT (usuario) DO NOTHING"
+                ),
+                {"usuario": rol, "rol": rol, "clave": cifrar_clave(rol)},
+            )
+    _sembrados = True
+
+
+class Credenciales(BaseModel):
+    usuario: str
+    clave: str
+
+
+class Activacion(BaseModel):
+    """Una persona registrada (p. ej. un cliente) crea su cuenta con su identificador natural."""
+
+    rol: str
+    usuario: str
+    clave: str
+
+
+class Sesion(BaseModel):
+    token: str
+    usuario: str
+    rol: str
+    nombre_rol: str
+
+
+router = APIRouter(prefix="/auth", tags=["acceso"])
+
+
+@router.post("/login", summary="Inicia sesion y devuelve un token")
+def login(credenciales: Credenciales) -> Sesion:
+    sembrar_usuarios_de_prueba()
+    with engine.connect() as conexion:
+        fila = conexion.execute(
+            text("SELECT usuario, rol, clave_hash, activa FROM app_usuarios WHERE usuario = :usuario"),
+            {"usuario": credenciales.usuario},
+        ).first()
+    if fila is None or not clave_correcta(credenciales.clave, fila.clave_hash) or fila.rol not in ROLES:
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Usuario o clave incorrectos.")
+    if not fila.activa:
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "La cuenta esta desactivada: habla con el administrador.")
+    return Sesion(
+        token=emitir_token(fila.usuario, fila.rol), usuario=fila.usuario, rol=fila.rol, nombre_rol=ROLES[fila.rol]
+    )
+
+
+@router.post("/activar", status_code=status.HTTP_201_CREATED, summary="Activa la cuenta de una persona registrada")
+def activar(datos: Activacion) -> Sesion:
+    """El cliente (u otro rol dueno de su registro) crea su cuenta con su identificador natural.
+
+    Solo si el registro ya existe —lo dio de alta el personal— y aun no tiene cuenta.
+    """
+    dueno = DUENOS.get(datos.rol)
+    if dueno is None:
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_ENTITY, f"El rol '{datos.rol}' no activa cuentas propias."
+        )
+    _validar_clave(datos.clave)
+    with engine.begin() as conexion:
+        fila = conexion.execute(
+            text(f"SELECT id FROM {dueno['tabla']} WHERE {dueno['columna']} = :usuario"),
+            {"usuario": datos.usuario},
+        ).first()
+        if fila is None:
+            raise HTTPException(
+                status.HTTP_404_NOT_FOUND,
+                f"No hay ningun registro de {dueno['entidad']} con ese {dueno['columna']}.",
+            )
+        existe = conexion.execute(
+            text("SELECT 1 FROM app_usuarios WHERE usuario = :usuario"), {"usuario": datos.usuario}
+        ).first()
+        if existe is not None:
+            raise HTTPException(status.HTTP_409_CONFLICT, "La cuenta ya esta activada: inicia sesion.")
+        conexion.execute(
+            text("INSERT INTO app_usuarios (usuario, rol, clave_hash) VALUES (:usuario, :rol, :clave)"),
+            {"usuario": datos.usuario, "rol": datos.rol, "clave": cifrar_clave(datos.clave)},
+        )
+    return Sesion(
+        token=emitir_token(datos.usuario, datos.rol), usuario=datos.usuario, rol=datos.rol,
+        nombre_rol=ROLES[datos.rol],
+    )
+
+
+# --------------------------------------------------------------------------
+# Primer ingreso y gestion de cuentas (ADR-054)
+# --------------------------------------------------------------------------
+
+
+class PrimeraCuenta(BaseModel):
+    usuario: str
+    clave: str
+
+
+class CuentaNueva(BaseModel):
+    usuario: str
+    rol: str
+    clave: str
+
+
+class CambioDeCuenta(BaseModel):
+    rol: str | None = None
+    clave: str | None = None
+    activa: bool | None = None
+
+
+class CambioDeClave(BaseModel):
+    actual: str
+    nueva: str
+
+
+def _hay_cuentas() -> bool:
+    with engine.connect() as conexion:
+        return conexion.execute(text("SELECT 1 FROM app_usuarios LIMIT 1")).first() is not None
+
+
+def _solo_el_administrador(usuario: dict = Depends(usuario_actual)) -> dict:
+    if usuario["r"] != ADMINISTRADOR:
+        raise HTTPException(
+            status.HTTP_403_FORBIDDEN,
+            {"detail": f"Solo {ROLES[ADMINISTRADOR]} administra las cuentas.", "tipo": "permiso"},
+        )
+    return usuario
+
+
+def _registro_del_dueno(conexion, rol: str, usuario: str) -> None:
+    """La cuenta de un rol dueno de su registro lleva el identificador natural de su fila."""
+    dueno = DUENOS.get(rol)
+    if dueno is None:
+        return
+    fila = conexion.execute(
+        text(f"SELECT id FROM {dueno['tabla']} WHERE {dueno['columna']} = :usuario"), {"usuario": usuario}
+    ).first()
+    if fila is None:
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_ENTITY,
+            f"Para el rol {ROLES[rol]} el usuario es el {dueno['columna']} de su registro de {dueno['entidad']}, "
+            "y no hay ninguno con ese valor: registralo primero.",
+        )
+
+
+@router.get("/estado", summary="Si hay cuentas, si es una demostracion y quien administra")
+def estado() -> dict:
+    return {
+        "demostracion": bool(settings.usuarios_de_prueba),
+        "hay_cuentas": _hay_cuentas(),
+        "administrador": ADMINISTRADOR,
+        "nombre_administrador": ROLES[ADMINISTRADOR],
+    }
+
+
+@router.post("/primer-ingreso", status_code=status.HTTP_201_CREATED, summary="Crea la cuenta del administrador")
+def primer_ingreso(datos: PrimeraCuenta) -> Sesion:
+    """Sin usuarios de prueba y sin ninguna cuenta, la primera visita crea la del administrador."""
+    if settings.usuarios_de_prueba:
+        raise HTTPException(status.HTTP_409_CONFLICT, "Es una demostracion: entra con un usuario de prueba.")
+    _validar_clave(datos.clave)
+    usuario = datos.usuario.strip()
+    if not usuario:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "Escribe un nombre de usuario.")
+    with engine.begin() as conexion:
+        if conexion.execute(text("SELECT 1 FROM app_usuarios LIMIT 1")).first() is not None:
+            raise HTTPException(status.HTTP_409_CONFLICT, "Ya hay cuentas: inicia sesion.")
+        _registro_del_dueno(conexion, ADMINISTRADOR, usuario)
+        conexion.execute(
+            text("INSERT INTO app_usuarios (usuario, rol, clave_hash) VALUES (:usuario, :rol, :clave)"),
+            {"usuario": usuario, "rol": ADMINISTRADOR, "clave": cifrar_clave(datos.clave)},
+        )
+    return Sesion(
+        token=emitir_token(usuario, ADMINISTRADOR), usuario=usuario, rol=ADMINISTRADOR,
+        nombre_rol=ROLES[ADMINISTRADOR],
+    )
+
+
+@router.get("/cuentas", summary="Las cuentas de la aplicacion (administrador)")
+def listar_cuentas(_: dict = Depends(_solo_el_administrador)) -> list[dict]:
+    with engine.connect() as conexion:
+        filas = conexion.execute(text("SELECT usuario, rol, activa FROM app_usuarios ORDER BY usuario")).all()
+    return [
+        {"usuario": f.usuario, "rol": f.rol, "nombre_rol": ROLES.get(f.rol, f.rol), "activa": bool(f.activa)}
+        for f in filas
+    ]
+
+
+@router.post("/cuentas", status_code=status.HTTP_201_CREATED, summary="Crea una cuenta (administrador)")
+def crear_cuenta(datos: CuentaNueva, _: dict = Depends(_solo_el_administrador)) -> dict:
+    if datos.rol not in ROLES:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, f"No existe el rol '{datos.rol}'.")
+    _validar_clave(datos.clave)
+    usuario = datos.usuario.strip()
+    if not usuario:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "Escribe un nombre de usuario.")
+    with engine.begin() as conexion:
+        if conexion.execute(text("SELECT 1 FROM app_usuarios WHERE usuario = :u"), {"u": usuario}).first():
+            raise HTTPException(status.HTTP_409_CONFLICT, f"Ya existe la cuenta '{usuario}'.")
+        _registro_del_dueno(conexion, datos.rol, usuario)
+        conexion.execute(
+            text("INSERT INTO app_usuarios (usuario, rol, clave_hash) VALUES (:usuario, :rol, :clave)"),
+            {"usuario": usuario, "rol": datos.rol, "clave": cifrar_clave(datos.clave)},
+        )
+    return {"usuario": usuario, "rol": datos.rol, "nombre_rol": ROLES[datos.rol], "activa": True}
+
+
+@router.patch("/cuentas/{usuario}", summary="Cambia el rol, la clave o el estado de una cuenta (administrador)")
+def cambiar_cuenta(usuario: str, cambio: CambioDeCuenta, sesion: dict = Depends(_solo_el_administrador)) -> dict:
+    if cambio.rol is not None and cambio.rol not in ROLES:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, f"No existe el rol '{cambio.rol}'.")
+    if cambio.clave is not None:
+        _validar_clave(cambio.clave)
+    # El administrador no se deja a si mismo sin acceso.
+    if usuario == sesion["u"] and (cambio.activa is False or (cambio.rol not in (None, ADMINISTRADOR))):
+        raise HTTPException(status.HTTP_409_CONFLICT, "No puedes desactivar tu propia cuenta ni quitarte el rol.")
+    with engine.begin() as conexion:
+        fila = conexion.execute(
+            text("SELECT usuario, rol, activa FROM app_usuarios WHERE usuario = :u"), {"u": usuario}
+        ).first()
+        if fila is None:
+            raise HTTPException(status.HTTP_404_NOT_FOUND, f"No existe la cuenta '{usuario}'.")
+        if cambio.rol is not None and cambio.rol != fila.rol:
+            _registro_del_dueno(conexion, cambio.rol, usuario)
+            conexion.execute(text("UPDATE app_usuarios SET rol = :r WHERE usuario = :u"), {"r": cambio.rol, "u": usuario})
+        if cambio.clave is not None:
+            conexion.execute(
+                text("UPDATE app_usuarios SET clave_hash = :c WHERE usuario = :u"),
+                {"c": cifrar_clave(cambio.clave), "u": usuario},
+            )
+        if cambio.activa is not None:
+            conexion.execute(
+                text("UPDATE app_usuarios SET activa = :a WHERE usuario = :u"), {"a": cambio.activa, "u": usuario}
+            )
+        fila = conexion.execute(
+            text("SELECT usuario, rol, activa FROM app_usuarios WHERE usuario = :u"), {"u": usuario}
+        ).first()
+    return {"usuario": fila.usuario, "rol": fila.rol, "nombre_rol": ROLES.get(fila.rol, fila.rol), "activa": bool(fila.activa)}
+
+
+@router.post("/clave", summary="Cambia la clave del usuario de la sesion")
+def cambiar_clave(cambio: CambioDeClave, sesion: dict = Depends(usuario_actual)) -> dict:
+    _validar_clave(cambio.nueva)
+    with engine.begin() as conexion:
+        fila = conexion.execute(
+            text("SELECT clave_hash FROM app_usuarios WHERE usuario = :u"), {"u": sesion["u"]}
+        ).first()
+        if fila is None or not clave_correcta(cambio.actual, fila.clave_hash):
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "La clave actual no es correcta.")
+        conexion.execute(
+            text("UPDATE app_usuarios SET clave_hash = :c WHERE usuario = :u"),
+            {"c": cifrar_clave(cambio.nueva), "u": sesion["u"]},
+        )
+    return {"usuario": sesion["u"], "cambiada": True}
+
+
+@router.get("/yo", summary="El usuario de la sesion")
+def yo(usuario: dict = Depends(usuario_actual)) -> dict:
+    return {"usuario": usuario["u"], "rol": usuario["r"], "nombre_rol": ROLES[usuario["r"]]}
+
+
+@router.get("/permisos", summary="Roles y operaciones que cada uno puede ejecutar")
+def permisos() -> dict:
+    return {"roles": ROLES, "permisos": PERMISOS}
