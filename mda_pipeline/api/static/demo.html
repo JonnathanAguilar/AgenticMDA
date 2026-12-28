@@ -1,0 +1,357 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pipeline Agentic MDA</title>
+<!--
+  Cliente de demostracion de la Fase 7. Una sola pagina, sin dependencias externas:
+  lanza una ejecucion, la sigue por SSE y muestra el informe de la Macro-QA. No
+  sustituye a la interfaz Next.js prevista; es la evidencia de que el stream funciona.
+-->
+<style>
+  :root {
+    --fondo: #f6f7f9; --panel: #ffffff; --texto: #1d2330; --tenue: #667085;
+    --borde: #dde1e8; --acento: #2f5bd3; --ok: #1f8a4c; --aviso: #b7791f;
+    --error: #c0392b; --neutro: #98a2b3; --codigo: #f0f2f5;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --fondo: #12151c; --panel: #1a1f29; --texto: #e6e9ef; --tenue: #98a2b3;
+      --borde: #2c3342; --acento: #7c9cff; --ok: #4cc38a; --aviso: #e0b050;
+      --error: #f07167; --neutro: #5d6677; --codigo: #222835;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--fondo); color: var(--texto);
+         font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  main { max-width: 1100px; margin: 0 auto; padding: 24px 16px 48px; }
+  h1 { font-size: 22px; margin: 0 0 4px; }
+  h2 { font-size: 15px; margin: 0 0 12px; text-transform: uppercase;
+       letter-spacing: .04em; color: var(--tenue); }
+  .sub { color: var(--tenue); margin: 0 0 20px; }
+  .panel { background: var(--panel); border: 1px solid var(--borde);
+           border-radius: 10px; padding: 16px; margin-bottom: 16px; }
+  textarea { width: 100%; min-height: 140px; resize: vertical; padding: 10px;
+             border: 1px solid var(--borde); border-radius: 8px;
+             background: var(--fondo); color: var(--texto); font: inherit; }
+  .fila { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 10px; }
+  select, input[type=text] { padding: 7px 9px; border: 1px solid var(--borde);
+             border-radius: 8px; background: var(--fondo); color: var(--texto); font: inherit; }
+  button { padding: 8px 14px; border-radius: 8px; border: 1px solid var(--acento);
+           background: var(--acento); color: #fff; font: inherit; cursor: pointer; }
+  button.sec { background: transparent; color: var(--acento); }
+  button.peligro { border-color: var(--error); background: transparent; color: var(--error); }
+  button:disabled { opacity: .45; cursor: not-allowed; }
+  label.check { display: flex; gap: 6px; align-items: center; color: var(--tenue); }
+  .estado { margin-left: auto; color: var(--tenue); font-size: 14px; }
+  .capas { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
+  .capa { border: 1px solid var(--borde); border-radius: 8px; padding: 10px;
+          border-top: 4px solid var(--neutro); min-width: 0; }
+  .capa b { display: block; font-size: 14px; }
+  .capa span { font-size: 13px; color: var(--tenue); }
+  .capa.curso { border-top-color: var(--acento); }
+  .capa.reparando { border-top-color: var(--aviso); }
+  .capa.aprobada { border-top-color: var(--ok); }
+  .capa.abortada { border-top-color: var(--error); }
+  .bitacora { max-height: 360px; overflow: auto; font: 13px/1.45 ui-monospace, Consolas, monospace;
+              background: var(--codigo); border-radius: 8px; padding: 10px; }
+  .bitacora div { padding: 2px 0; border-bottom: 1px dashed var(--borde); overflow-wrap: anywhere; }
+  .t-ok { color: var(--ok); } .t-aviso { color: var(--aviso); } .t-error { color: var(--error); }
+  .t-tenue { color: var(--tenue); }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--borde); vertical-align: top; }
+  th { color: var(--tenue); font-weight: 600; }
+  td.num { font-variant-numeric: tabular-nums; }
+  .tabla { overflow-x: auto; }
+  .oculto { display: none; }
+  @media (max-width: 700px) { .capas { grid-template-columns: repeat(2, 1fr); } }
+</style>
+</head>
+<body>
+<main>
+  <h1>Pipeline Agentic MDA</h1>
+  <p class="sub">NL → CIM → PIM → PSM → Código → Docker, en vivo por SSE.</p>
+
+  <section class="panel">
+    <h2>Requisitos</h2>
+    <div class="fila" style="margin-top:0">
+      <select id="caso" aria-label="Caso del corpus"><option value="">Caso del corpus…</option></select>
+    </div>
+    <div style="margin-top:10px">
+      <textarea id="requisitos" placeholder="Describe el negocio y lo que necesita el sistema…"></textarea>
+    </div>
+    <div class="fila">
+      <button id="lanzar">Lanzar ejecución</button>
+      <button id="cancelar" class="peligro" disabled>Cancelar</button>
+      <input type="text" id="runExistente" placeholder="run-… (ver una ejecución existente)" size="30">
+      <button id="ver" class="sec">Ver</button>
+      <span class="estado" id="estado">Sin ejecución</span>
+    </div>
+  </section>
+
+  <section class="panel">
+    <h2>Capas</h2>
+    <div class="capas" id="capas"></div>
+  </section>
+
+  <section class="panel">
+    <h2>Bitácora</h2>
+    <div class="bitacora" id="bitacora"><div class="t-tenue">Los eventos aparecerán aquí.</div></div>
+  </section>
+
+  <section class="panel">
+    <details id="panelLogs">
+      <summary><h2 style="display:inline">Logs de Docker</h2></summary>
+      <pre class="bitacora" id="logs" style="margin-top:10px"></pre>
+    </details>
+  </section>
+
+  <section class="panel oculto" id="panelDocker">
+    <h2>Macro-QA</h2>
+    <p id="resumenDocker" style="margin-top:0"></p>
+    <div class="tabla"><table id="etapas"></table></div>
+    <div class="tabla" style="margin-top:12px"><table id="sondas"></table></div>
+  </section>
+</main>
+
+<script>
+"use strict";
+const CAPAS = ["CIM", "PIM", "PSM", "CODE", "DOCKER"];
+const TIPOS = [
+  "ejecucion_iniciada", "capa_iniciada", "generacion_terminada", "intento_reparacion", "validacion_fallida",
+  "capa_completada", "etapa_macro_qa", "ejecucion_completada", "ejecucion_fallida",
+  "ejecucion_cancelada", "log_macro_qa",
+];
+const TERMINALES = new Set(["ejecucion_completada", "ejecucion_fallida", "ejecucion_cancelada"]);
+const $ = (id) => document.getElementById(id);
+
+let fuente = null;
+let runActual = null;
+
+function texto(etiqueta, contenido, clase) {
+  const el = document.createElement(etiqueta);
+  el.textContent = contenido;
+  if (clase) el.className = clase;
+  return el;
+}
+
+function pintarCapas() {
+  const cont = $("capas");
+  cont.replaceChildren();
+  for (const capa of CAPAS) {
+    const div = document.createElement("div");
+    div.className = "capa";
+    div.id = "capa-" + capa;
+    div.append(texto("b", capa), texto("span", "pendiente"));
+    cont.append(div);
+  }
+}
+
+function marcarCapa(capa, clase, detalle) {
+  const div = $("capa-" + capa);
+  if (!div) return;
+  div.className = "capa " + clase;
+  div.querySelector("span").textContent = detalle;
+}
+
+function anotar(mensaje, clase) {
+  const bit = $("bitacora");
+  if (bit.dataset.vacia !== "no") { bit.replaceChildren(); bit.dataset.vacia = "no"; }
+  bit.append(texto("div", mensaje, clase));
+  bit.scrollTop = bit.scrollHeight;
+}
+
+function hora(iso) {
+  try { return new Date(iso).toLocaleTimeString(); } catch { return ""; }
+}
+
+function manejar(tipo, ev) {
+  const capa = ev.layer;
+  const d = ev.detail || {};
+  const h = hora(ev.timestamp);
+  switch (tipo) {
+    case "ejecucion_iniciada":
+      anotar(`${h}  Ejecución iniciada (${d.modelo || "motor"})`);
+      break;
+    case "capa_iniciada":
+      marcarCapa(capa, "curso", `generando, intento ${ev.attempt}`);
+      anotar(`${h}  ${capa}: generando (intento ${ev.attempt})`);
+      break;
+    case "generacion_terminada": {
+      const tk = (d.tokens || {}).total;
+      if (d.error_transporte) {
+        anotar(`${h}  ${capa}: fallo de transporte: ${d.error_transporte}`, "t-error");
+      } else {
+        marcarCapa(capa, "curso", `validando intento ${ev.attempt}`);
+        anotar(`${h}  ${capa}: generación terminada en ${Number(d.segundos).toFixed(1)} s` +
+               (tk ? `, ${tk} tokens` : ""), "t-tenue");
+      }
+      break;
+    }
+    case "intento_reparacion":
+      marcarCapa(capa, "reparando", `reparando, intento ${ev.attempt}`);
+      anotar(`${h}  ${capa}: reparación, intento ${ev.attempt}`, "t-aviso");
+      break;
+    case "validacion_fallida":
+      marcarCapa(capa, "reparando", `rechazada en intento ${ev.attempt}`);
+      anotar(`${h}  ${capa}: Micro-QA rechazó el intento ${ev.attempt}: ${String(d.errores || "").slice(0, 240)}`, "t-aviso");
+      break;
+    case "capa_completada":
+      marcarCapa(capa, "aprobada", `aprobada en ${ev.attempt} intento(s)`);
+      anotar(`${h}  ${capa}: aprobada${d.reparado ? " tras reparación" : ""}`, "t-ok");
+      break;
+    case "etapa_macro_qa":
+      marcarCapa("DOCKER", "curso", `etapa ${d.nombre}`);
+      anotar(`${h}  DOCKER: ${d.nombre} ${d.exito ? "correcta" : "FALLIDA"} (${Number(d.segundos).toFixed(1)} s)`,
+             d.exito ? "t-tenue" : "t-error");
+      break;
+    case "ejecucion_completada": {
+      const mq = d.macro_qa;
+      anotar(`${h}  Ejecución completada` + (mq ? ` · Macro-QA: ${mq.veredicto}, nivel ${mq.nivel}` : ""), "t-ok");
+      break;
+    }
+    case "ejecucion_fallida":
+      if (capa) marcarCapa(capa, "abortada", d.clasificacion || "abortada");
+      anotar(`${h}  Ejecución terminada sin éxito: ${d.motivo || ""} (${d.clasificacion || ""})`, "t-error");
+      break;
+    case "log_macro_qa": {
+      const pre = $("logs");
+      pre.textContent += d.lineas.map((l) => `[${d.etapa}] ${l}`).join("\n") + "\n";
+      pre.scrollTop = pre.scrollHeight;
+      break;
+    }
+    case "ejecucion_cancelada":
+      if (capa) marcarCapa(capa, "abortada", "cancelada");
+      anotar(`${h}  Ejecución cancelada`, "t-aviso");
+      break;
+  }
+}
+
+function seguir(runId) {
+  if (fuente) fuente.close();
+  runActual = runId;
+  pintarCapas();
+  $("bitacora").dataset.vacia = "";
+  $("bitacora").replaceChildren(texto("div", "Conectando…", "t-tenue"));
+  $("panelDocker").classList.add("oculto");
+  $("logs").textContent = "";
+  $("estado").textContent = runId;
+  $("cancelar").disabled = false;
+
+  fuente = new EventSource(`/runs/${encodeURIComponent(runId)}/events`);
+  for (const tipo of TIPOS) {
+    fuente.addEventListener(tipo, (mensaje) => {
+      manejar(tipo, JSON.parse(mensaje.data));
+      if (TERMINALES.has(tipo)) terminar(runId);
+    });
+  }
+  fuente.onerror = () => {
+    if (fuente && fuente.readyState === EventSource.CLOSED) {
+      anotar("Conexión cerrada.", "t-tenue");
+      $("cancelar").disabled = true;
+    }
+  };
+}
+
+async function terminar(runId) {
+  // Sin esta llamada, EventSource reconectaria al cerrarse el stream.
+  if (fuente) { fuente.close(); fuente = null; }
+  $("cancelar").disabled = true;
+  $("lanzar").disabled = false;
+  try {
+    const r = await fetch(`/runs/${encodeURIComponent(runId)}`);
+    if (r.ok) $("estado").textContent = `${runId} · ${(await r.json()).status}`;
+    const inf = await fetch(`/runs/${encodeURIComponent(runId)}/artifacts/DOCKER`);
+    if (inf.ok) pintarInforme(await inf.json());
+  } catch (e) { anotar("No se pudo leer el resultado: " + e, "t-error"); }
+}
+
+function fila(tabla, celdas, cabecera) {
+  const tr = document.createElement("tr");
+  for (const c of celdas) {
+    const el = texto(cabecera ? "th" : "td", c.v ?? c);
+    if (c.clase) el.className = c.clase;
+    tr.append(el);
+  }
+  tabla.append(tr);
+}
+
+function pintarInforme(inf) {
+  $("panelDocker").classList.remove("oculto");
+  const m = inf.metricas || {};
+  $("resumenDocker").textContent =
+    `Veredicto: ${inf.veredicto} · nivel ${inf.nivel_alcanzado} de 4 · ${inf.motivo}` +
+    (m.rutas_totales ? ` · conformes ${m.conformes}/${m.rutas_totales}, 4xx ${m.rechazos_4xx}, 5xx ${m.errores_5xx}` : "");
+  const et = $("etapas"); et.replaceChildren();
+  fila(et, ["Etapa", "Resultado", "Segundos"], true);
+  for (const e of inf.etapas || []) {
+    fila(et, [e.nombre, { v: e.exito ? "correcta" : "fallida", clase: e.exito ? "t-ok" : "t-error" },
+              { v: Number(e.segundos).toFixed(1), clase: "num" }]);
+  }
+  const so = $("sondas"); so.replaceChildren();
+  if ((inf.sondas || []).length) {
+    fila(so, ["Ruta", "Esperado", "Obtenido", "Clasificación", "Detalle"], true);
+    for (const s of inf.sondas) {
+      const clase = s.clasificacion === "conforme" ? "t-ok" : s.clasificacion === "error_5xx" ? "t-error" : "t-aviso";
+      fila(so, [`${s.metodo} ${s.ruta_invocada}`, { v: s.codigo_esperado, clase: "num" },
+                { v: s.codigo_obtenido ?? "—", clase: "num" }, { v: s.clasificacion, clase },
+                s.excepcion ? `[${s.atribucion}] ${s.excepcion}` : ""]);
+    }
+  }
+}
+
+$("lanzar").addEventListener("click", async () => {
+  const requisitos = $("requisitos").value.trim();
+  if (!requisitos) { anotar("Escribe los requisitos o elige un caso.", "t-aviso"); return; }
+  $("lanzar").disabled = true;
+  try {
+    const r = await fetch("/runs", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ requisitos, caso: $("caso").value || null }),
+    });
+    const cuerpo = await r.json();
+    if (!r.ok) throw new Error(`${r.status}: ${cuerpo.detail}`);
+    seguir(cuerpo.run_id);
+  } catch (e) {
+    anotar("No se pudo lanzar: " + e.message, "t-error");
+    $("lanzar").disabled = false;
+  }
+});
+
+$("cancelar").addEventListener("click", async () => {
+  if (!runActual) return;
+  const r = await fetch(`/runs/${encodeURIComponent(runActual)}/cancel`, { method: "POST" });
+  const cuerpo = await r.json();
+  anotar(r.ok ? "Cancelación solicitada: surte efecto al terminar el nodo en curso."
+              : `No se pudo cancelar: ${cuerpo.detail}`, r.ok ? "t-aviso" : "t-error");
+  $("cancelar").disabled = true;
+});
+
+$("ver").addEventListener("click", () => {
+  const id = $("runExistente").value.trim();
+  if (id) seguir(id);
+});
+
+$("caso").addEventListener("change", async () => {
+  const caso = $("caso").value;
+  if (!caso) return;
+  const r = await fetch(`/corpus/${encodeURIComponent(caso)}`);
+  if (r.ok) $("requisitos").value = (await r.json()).requisitos;
+});
+
+(async () => {
+  pintarCapas();
+  try {
+    const r = await fetch("/corpus");
+    for (const caso of (await r.json()).casos) {
+      const op = texto("option", `${caso.titulo} (v${caso.version_vigente})`);
+      op.value = caso.nombre;
+      $("caso").append(op);
+    }
+  } catch { /* el corpus es opcional */ }
+})();
+</script>
+</body>
+</html>
