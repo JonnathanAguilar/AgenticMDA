@@ -1,0 +1,72 @@
+"""Adaptador de salida: implementacion del puerto Repositorio sobre SQLAlchemy.
+
+Traduce entre la entidad de dominio (una dataclass) y su fila del ORM. Es generico:
+sirve para todas las tablas porque las entidades de dominio tienen, por construccion,
+los mismos campos que las columnas de su tabla.
+Generado automaticamente. No editar a mano.
+"""
+
+from dataclasses import fields
+from typing import Any, Generic, TypeVar
+
+from sqlalchemy import inspect, select
+from sqlalchemy.orm import Session
+
+E = TypeVar("E")
+
+
+class RepositorioSqlAlchemy(Generic[E]):
+    """Repositorio de una entidad de dominio respaldado por un modelo del ORM."""
+
+    def __init__(self, session: Session, entidad: type[E], modelo: type) -> None:
+        self._session = session
+        self._entidad = entidad
+        self._modelo = modelo
+        self._campos = [campo.name for campo in fields(entidad)]
+        self._clave = inspect(modelo).primary_key[0].key
+
+    def _a_entidad(self, fila: Any) -> E:
+        return self._entidad(**{campo: getattr(fila, campo) for campo in self._campos})
+
+    def _fila(self, identificador: Any) -> Any:
+        return self._session.get(self._modelo, identificador)
+
+    def obtener(self, identificador: Any) -> E | None:
+        fila = self._fila(identificador)
+        return None if fila is None else self._a_entidad(fila)
+
+    def listar(self, **filtros: Any) -> list[E]:
+        consulta = select(self._modelo).filter_by(**filtros)
+        return [self._a_entidad(fila) for fila in self._session.scalars(consulta)]
+
+    def agregar(self, entidad: E) -> E:
+        # Los campos vacios se omiten para que los complete la base de datos: claves
+        # generadas y valores por defecto declarados en el PSM.
+        datos = {
+            campo: getattr(entidad, campo)
+            for campo in self._campos
+            if getattr(entidad, campo) is not None
+        }
+        fila = self._modelo(**datos)
+        self._session.add(fila)
+        self._session.flush()
+        self._session.refresh(fila)
+        return self._a_entidad(fila)
+
+    def actualizar(self, entidad: E) -> E:
+        identificador = getattr(entidad, self._clave)
+        fila = self._fila(identificador)
+        if fila is None:
+            raise ValueError(f"No existe el registro {identificador!r} que se quiere actualizar.")
+        for campo in self._campos:
+            if campo != self._clave:
+                setattr(fila, campo, getattr(entidad, campo))
+        self._session.flush()
+        self._session.refresh(fila)
+        return self._a_entidad(fila)
+
+    def eliminar(self, entidad: E) -> None:
+        fila = self._fila(getattr(entidad, self._clave))
+        if fila is not None:
+            self._session.delete(fila)
+            self._session.flush()
