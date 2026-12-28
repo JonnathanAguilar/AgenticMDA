@@ -1,0 +1,48 @@
+"""Adaptador de salida: implementacion del puerto UnidadDeTrabajo sobre SQLAlchemy.
+
+Una sesion de base de datos por peticion HTTP, con un repositorio por tabla. Los
+routers la reciben como dependencia de FastAPI y la entregan al caso de uso tipada
+como el puerto, de modo que la aplicacion no depende de este modulo.
+Generado automaticamente desde el PSM. No editar a mano.
+"""
+
+from collections.abc import Iterator
+
+from sqlalchemy.orm import Session
+
+from app.adapters.outbound.persistence.repositorio_sqlalchemy import RepositorioSqlAlchemy
+{% for repositorio in repositorios %}
+from app.adapters.outbound.persistence.models.{{ repositorio.modulo }} import {{ repositorio.clase_orm }}
+{% endfor %}
+from app.core.database import SessionLocal
+{% for repositorio in repositorios %}
+from app.domain.entities.{{ repositorio.modulo }} import {{ repositorio.clase }}
+{% endfor %}
+
+
+class UnidadDeTrabajoSqlAlchemy:
+    """Implementa `app.domain.ports.unidad_de_trabajo.UnidadDeTrabajo`."""
+
+    def __init__(self, session: Session) -> None:
+        self._session = session
+{% for repositorio in repositorios %}
+        self.{{ repositorio.atributo }} = RepositorioSqlAlchemy(session, {{ repositorio.clase }}, {{ repositorio.clase_orm }})
+{% endfor %}
+
+    def commit(self) -> None:
+        self._session.commit()
+
+    def rollback(self) -> None:
+        self._session.rollback()
+
+
+def get_unidad_de_trabajo() -> Iterator[UnidadDeTrabajoSqlAlchemy]:
+    """Dependencia de FastAPI: una unidad de trabajo por peticion."""
+    sesion = SessionLocal()
+    try:
+        yield UnidadDeTrabajoSqlAlchemy(sesion)
+    except Exception:
+        sesion.rollback()
+        raise
+    finally:
+        sesion.close()
