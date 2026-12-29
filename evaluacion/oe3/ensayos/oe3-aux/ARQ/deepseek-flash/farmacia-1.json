@@ -1,0 +1,115 @@
+{
+ "experimento": "oe3-aux",
+ "agente": "ARQ",
+ "modelo": "deepseek-flash",
+ "caso": "farmacia",
+ "repeticion": 1,
+ "ensayo_id": "ens-cac78eaa332f",
+ "version_entrada": "v5",
+ "hash_entrada": "d84137818ea35723521d25b5f945896491a5f60a7f8dfc82f2f40a002afd8e57",
+ "max_intentos": 3,
+ "prompt": {
+  "version": 1,
+  "estado": "publicada",
+  "hash": "8565671c99c160f51858b24c4c400acdfa9ec793bfea916cf4b73e353f719182"
+ },
+ "creado": "2026-11-10T22:30:32.161929+00:00",
+ "version_modelos": 5,
+ "version_precios": 2,
+ "instrumento_aceptacion": "deepseek-flash",
+ "fase": "oe3-aux",
+ "exploratorio": false,
+ "estado": "valido",
+ "intentos": 1,
+ "detalle_intentos": [
+  {
+   "intento": 1,
+   "desenlace": "valido",
+   "tokens": {
+    "input": 7735,
+    "output": 1410,
+    "total": 9145,
+    "cache_read": 1920
+   },
+   "segundos": 8.701,
+   "retroalimentacion": "",
+   "costo_usd": 0.00172401
+  }
+ ],
+ "tokens": {
+  "input": 7735,
+  "output": 1410,
+  "total": 9145,
+  "cache_read": 1920
+ },
+ "segundos": 8.706,
+ "costo_usd": 0.00172401,
+ "artefacto": {
+  "estilo_recomendado": "hexagonal",
+  "justificacion": "Le recomiendo la arquitectura hexagonal (puertos y adaptadores) para su farmacia, aunque no es la opción más barata de arrancar. La razón es que su sistema no es un simple \"alta, baja y modificación\" de datos: tiene 22 reglas de negocio, de las cuales 5 son cálculos y 14 son validaciones y restricciones, y varias de ellas se cruzan entre sí. El corazón del negocio está en decidir si una venta se permite (existencia total, cantidad pedida, lote caducado), en descontar primero del lote que caduca antes y en calcular el total, el valor del inventario y los totales del período. Si esas reglas quedan mezcladas con las consultas a la base de datos, como ocurre en la arquitectura por capas, cada cambio de regla obliga a tocar código que también habla con la base, y probar que \"no se vende un lote caducado\" exige montar la base de datos entera. Con la hexagonal esas reglas viven aisladas y se pueden probar solas, lo que le da tranquilidad justo en lo que más le duele: que no se pierdan ni queden a medias las ventas, compras y movimientos de existencia (RNF-04). Además, el sistema tiene un solo canal hoy (el navegador del mostrador), pero es muy probable que mañana quiera conectar la facturación con otra herramienta o abrir una segunda caja; con la hexagonal eso se agrega sin reescribir las reglas. El costo que asume es concreto: más archivos, más capas de indirección y un proyecto algo más grande de leer para quien lo mantenga. Si prefiere la alternativa por capas, ganaría simplicidad y velocidad inicial, y cedería precisamente la facilidad de probar y cambiar esas reglas de venta e inventario sin tocar la base de datos.",
+  "factores": [
+   {
+    "referencia": "RN-16",
+    "observacion": "El descuento por lote que caduca antes es una regla de derivación con lógica propia que conviene aislar y probar sin base de datos.",
+    "favorece": "hexagonal"
+   },
+   {
+    "referencia": "RN-15",
+    "observacion": "La validación cruzada de existencia total, cantidad pedida y lote caducado concentra el peso del negocio y exige pruebas aisladas del dominio.",
+    "favorece": "hexagonal"
+   },
+   {
+    "referencia": "RNF-04",
+    "observacion": "Que ventas, compras y movimientos de existencia no se pierdan ni queden a medias obliga a cuidar las transacciones y probar esas reglas con rigor.",
+    "favorece": "hexagonal"
+   },
+   {
+    "referencia": "OP-19",
+    "observacion": "Registrar una venta tiene cuatro precondiciones y dispara descuento por lote, total y factura: es el caso de uso más complejo y el que más se beneficia de estar aislado.",
+    "favorece": "hexagonal"
+   },
+   {
+    "referencia": "RNF-02",
+    "observacion": "Solo dos o tres personas usan la aplicación a la vez, lo que descarta necesidades de escalado que justificarían otras arquitecturas y deja la decisión en el terreno de las reglas.",
+    "favorece": "por_capas"
+   },
+   {
+    "referencia": "RNF-05",
+    "observacion": "Funcionar en un navegador común sin instalar nada apunta a una única aplicación web, lo que reduce la necesidad de múltiples canales hoy.",
+    "favorece": "por_capas"
+   }
+  ],
+  "evaluaciones": [
+   {
+    "estilo": "por_capas",
+    "adecuacion": "media",
+    "ventajas": [
+     "Arranque más rápido y menos archivos para las 10 entidades y 32 operaciones del sistema.",
+     "Las operaciones sencillas de altas, bajas y consultas (OP-05 a OP-16) quedan directas sobre los modelos.",
+     "Un solo canal de entrada (navegador del mostrador, RNF-05) encaja con la estructura rutas-servicios-modelos."
+    ],
+    "desventajas": [
+     "Las reglas de venta e inventario (RN-15, RN-16, RN-22) quedan mezcladas con el acceso a datos y son más difíciles de probar aisladas.",
+     "Un cambio futuro en la persistencia o un segundo canal obligaría a tocar los servicios que ya contienen las reglas.",
+     "El riesgo de dejar una venta a medias (RNF-04) se controla peor cuando la lógica transaccional está dispersa en los servicios."
+    ]
+   },
+   {
+    "estilo": "hexagonal",
+    "adecuacion": "alta",
+    "ventajas": [
+     "Las 22 reglas de negocio, en especial RN-15, RN-16 y RN-22, quedan en un dominio aislado y comprobable sin base de datos.",
+     "Registrar una venta (OP-19) y generar la factura (OP-20) se modelan como casos de uso claros con sus precondiciones.",
+     "Permite añadir más adelante otra caja, integración con facturación electrónica u otro canal sin reescribir las reglas.",
+     "Facilita cumplir RNF-04 al concentrar los movimientos de existencia en casos de uso transaccionales bien delimitados."
+    ],
+    "desventajas": [
+     "Más archivos e indirecciones para un sistema de 10 entidades atendido por dos o tres personas (RNF-02).",
+     "El equipo debe entender puertos y adaptadores, lo que encarece el mantenimiento si el proyecto lo retoma alguien nuevo.",
+     "Las operaciones puramente CRUD (OP-09 a OP-16) resultan más ceremoniosas de lo necesario."
+    ]
+   }
+  ],
+  "estilo_elegido": null
+ }
+}

@@ -1,0 +1,107 @@
+{
+ "experimento": "oe3-aux",
+ "agente": "ARQ",
+ "modelo": "gpt-6.1-sol",
+ "caso": "simple_tienda_barrio",
+ "repeticion": 3,
+ "ensayo_id": "ens-381b9acca6c8",
+ "version_entrada": "v5",
+ "hash_entrada": "405ae9fbe63d8b4735cb183a75447661249c6bbe21adbde436708f1622001c3f",
+ "max_intentos": 3,
+ "prompt": {
+  "version": 1,
+  "estado": "publicada",
+  "hash": "8565671c99c160f51858b24c4c400acdfa9ec793bfea916cf4b73e353f719182"
+ },
+ "creado": "2026-11-10T22:37:19.445959+00:00",
+ "version_modelos": 5,
+ "version_precios": 2,
+ "instrumento_aceptacion": "deepseek-flash",
+ "fase": "oe3-aux",
+ "exploratorio": false,
+ "estado": "valido",
+ "intentos": 1,
+ "detalle_intentos": [
+  {
+   "intento": 1,
+   "desenlace": "valido",
+   "tokens": {
+    "input": 4385,
+    "output": 926,
+    "total": 5311,
+    "cache_read": 4382
+   },
+   "segundos": 18.441,
+   "retroalimentacion": "",
+   "costo_usd": 0.009704200000000001
+  }
+ ],
+ "tokens": {
+  "input": 4385,
+  "output": 926,
+  "total": 5311,
+  "cache_read": 4382
+ },
+ "segundos": 18.445,
+ "costo_usd": 0.009704200000000001,
+ "artefacto": {
+  "estilo_recomendado": "por_capas",
+  "justificacion": "Recomiendo la arquitectura por capas porque el sistema tiene un tamaño acotado —4 entidades y 19 operaciones— y se concentra en mantener categorías, productos y usuarios, registrar movimientos y consultar el inventario. Sus 11 reglas son importantes, pero los dos cálculos consisten en sumar y restar unidades; no requieren una organización más compleja. El punto crítico es guardar cada movimiento junto con el cambio de existencias de forma completa y evitar salidas que dejen el stock negativo, incluso cuando coincidan dos registros. Esto puede resolverse con servicios y transacciones de base de datos, sin añadir puertos y adaptadores. La opción hexagonal facilitaría probar las reglas sin una base de datos y reutilizarlas en futuros canales, pero esos cambios no están solicitados. Elegirla supondría mantener más archivos e interfaces desde el inicio; elegir capas supone aceptar una mayor dependencia de la base de datos y del framework.",
+  "factores": [
+   {
+    "referencia": "RF-01",
+    "observacion": "Las altas, consultas, modificaciones y bajas de categorías, que solo guardan un nombre, encajan en servicios sencillos sin interfaces adicionales.",
+    "favorece": "por_capas"
+   },
+   {
+    "referencia": "RF-02",
+    "observacion": "El mantenimiento de productos con código, precio, categoría y existencias puede organizarse directamente en servicios y modelos de datos.",
+    "favorece": "por_capas"
+   },
+   {
+    "referencia": "RNF-02",
+    "observacion": "Guardar movimiento y existencias en una misma transacción responde a la exigencia de no dejar registros a medias; no requiere separar el dominio mediante puertos.",
+    "favorece": "por_capas"
+   },
+   {
+    "referencia": "RN-07",
+    "observacion": "Aislar la regla de stock no negativo facilitaría probar salidas insuficientes sin depender de la base de datos.",
+    "favorece": "hexagonal"
+   },
+   {
+    "referencia": "RN-08",
+    "observacion": "La salida que agota exactamente las existencias es un caso límite concreto que se beneficiaría de pruebas aisladas del dominio.",
+    "favorece": "hexagonal"
+   }
+  ],
+  "evaluaciones": [
+   {
+    "estilo": "por_capas",
+    "adecuacion": "alta",
+    "ventajas": [
+     "Permite implementar las 19 operaciones sobre las 4 entidades con menos archivos e interfaces.",
+     "Un servicio de movimientos puede coordinar la validación, el cambio de existencias y el registro del usuario dentro de una misma transacción.",
+     "Las consultas de productos por categoría y movimientos por producto acceden directamente a las relaciones del modelo."
+    ],
+    "desventajas": [
+     "Las pruebas completas de rechazo de salidas y actualización de existencias estarán más ligadas a la base de datos.",
+     "Cambiar la persistencia o reutilizar los servicios desde otro canal podría requerir separar después las dependencias del ORM."
+    ]
+   },
+   {
+    "estilo": "hexagonal",
+    "adecuacion": "media",
+    "ventajas": [
+     "Permite probar sin base de datos las cantidades inválidas, las salidas superiores al stock y las que lo dejan exactamente en cero.",
+     "Facilitaría reutilizar las reglas de entradas y salidas si posteriormente se incorpora otra aplicación o una integración."
+    ],
+    "desventajas": [
+     "Añade puertos, adaptadores y conversiones para operaciones sencillas como mantener categorías y consultar productos.",
+     "Para este alcance, el aislamiento exige más estructura pese a que solo hay dos cálculos sencillos y no se solicitan otros canales.",
+     "No elimina la necesidad de transacciones y control de concurrencia en la persistencia para impedir movimientos parciales o existencias negativas."
+    ]
+   }
+  ],
+  "estilo_elegido": null
+ }
+}

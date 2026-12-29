@@ -1,0 +1,117 @@
+{
+ "experimento": "oe3-aux",
+ "agente": "ARQ",
+ "modelo": "gpt-6.1-sol",
+ "caso": "kardex_llantas",
+ "repeticion": 2,
+ "ensayo_id": "ens-92675ea68d5d",
+ "version_entrada": "v5",
+ "hash_entrada": "72955f3ae7a34d025202066a385ee9487dabf9281a368a7c1a5e0cd3215f161f",
+ "max_intentos": 3,
+ "prompt": {
+  "version": 1,
+  "estado": "publicada",
+  "hash": "8565671c99c160f51858b24c4c400acdfa9ec793bfea916cf4b73e353f719182"
+ },
+ "creado": "2026-11-10T22:34:36.093183+00:00",
+ "version_modelos": 5,
+ "version_precios": 2,
+ "instrumento_aceptacion": "deepseek-flash",
+ "fase": "oe3-aux",
+ "exploratorio": false,
+ "estado": "valido",
+ "intentos": 1,
+ "detalle_intentos": [
+  {
+   "intento": 1,
+   "desenlace": "valido",
+   "tokens": {
+    "input": 6475,
+    "output": 1025,
+    "total": 7500,
+    "cache_read": 6472
+   },
+   "segundos": 20.061,
+   "retroalimentacion": "",
+   "costo_usd": 0.0109032
+  }
+ ],
+ "tokens": {
+  "input": 6475,
+  "output": 1025,
+  "total": 7500,
+  "cache_read": 6472
+ },
+ "segundos": 20.069,
+ "costo_usd": 0.0109032,
+ "artefacto": {
+  "estilo_recomendado": "hexagonal",
+  "justificacion": "Recomiendo la arquitectura hexagonal porque el centro del sistema no es solo registrar llantas, clientes y proveedores: es mantener correctos el costo promedio, las existencias y el valor del kardex después de cada compra, venta y ajuste. Con 12 entidades y 36 operaciones, conviene separar esas reglas para comprobarlas sin depender de la base de datos. Esto añade trabajo inicial y más archivos que una arquitectura por capas, pero permite verificar mejor los cálculos y las restricciones que protegen el inventario. Por capas sería más directa para construir los catálogos y también puede cumplir los requisitos; a cambio, las pruebas del kardex quedarían más ligadas al acceso a datos. La recomendación se basa en la importancia de estas reglas, no en suponer futuras integraciones que no están solicitadas.",
+  "factores": [
+   {
+    "referencia": "RN-07",
+    "observacion": "El costo promedio cambia con cada compra y determina la valoración de las salidas; conviene probar estas secuencias sin depender de la base de datos.",
+    "favorece": "hexagonal"
+   },
+   {
+    "referencia": "RN-08",
+    "observacion": "Los saldos en cantidad y valor deben permanecer coherentes después de cada movimiento; aislar el cálculo facilita comprobarlo.",
+    "favorece": "hexagonal"
+   },
+   {
+    "referencia": "RN-04",
+    "observacion": "Ventas y salidas comparten el límite de existencia; una regla independiente del acceso a datos evita implementaciones divergentes.",
+    "favorece": "hexagonal"
+   },
+   {
+    "referencia": "RNF-03",
+    "observacion": "Compras y ventas deben completarse sin registros parciales. Separar su coordinación permite comprobar fallos y definir una transacción común, aunque la atomicidad debe implementarse en la persistencia.",
+    "favorece": "hexagonal"
+   },
+   {
+    "referencia": "RN-09",
+    "observacion": "La corrección mediante ajustes, sin alterar movimientos anteriores, merece una regla explícita y pruebas independientes del framework.",
+    "favorece": "hexagonal"
+   },
+   {
+    "referencia": "RF-02",
+    "observacion": "El mantenimiento de clientes es un conjunto de altas, consultas, modificaciones y bajas que por capas resolvería con menos interfaces y archivos.",
+    "favorece": "por_capas"
+   },
+   {
+    "referencia": "RNF-01",
+    "observacion": "El volumen declarado de unos 200 productos y dos o tres usuarios simultáneos no exige una separación adicional por rendimiento; favorece una implementación directa.",
+    "favorece": "por_capas"
+   }
+  ],
+  "evaluaciones": [
+   {
+    "estilo": "por_capas",
+    "adecuacion": "media",
+    "ventajas": [
+     "Permite implementar los catálogos de llantas, clientes y proveedores con menos archivos e interfaces.",
+     "Facilita agrupar compra o venta, sus líneas y sus movimientos en una transacción cercana al acceso a datos."
+    ],
+    "desventajas": [
+     "Al quedar las reglas cerca del ORM, comprobar secuencias de compras, ventas y ajustes con costo promedio exige más preparación de datos o una separación adicional.",
+     "Los cambios en persistencia pueden afectar servicios que combinan control de existencias, valoración y registro del kardex."
+    ]
+   },
+   {
+    "estilo": "hexagonal",
+    "adecuacion": "alta",
+    "ventajas": [
+     "Permite probar el costo promedio y los saldos del kardex con secuencias de compras y salidas sin levantar la base de datos.",
+     "Mantiene las restricciones de existencia y las correcciones por ajustes separadas de las rutas HTTP y de los modelos de persistencia.",
+     "Permite comprobar que compras y ventas solicitan guardar todos sus cambios como una unidad, además de verificar la atomicidad con pruebas de base de datos."
+    ],
+    "desventajas": [
+     "Añade interfaces, adaptadores y conversiones para un sistema cuyos catálogos de clientes y proveedores son sencillos.",
+     "Exige más trabajo inicial para coordinar transacciones y evitar que dos ventas simultáneas consuman la misma existencia; el aislamiento del dominio no resuelve eso por sí solo.",
+     "La capacidad de cambiar de base de datos o añadir canales no aporta un beneficio inmediato, pues esos cambios no están solicitados."
+    ]
+   }
+  ],
+  "estilo_elegido": null
+ }
+}

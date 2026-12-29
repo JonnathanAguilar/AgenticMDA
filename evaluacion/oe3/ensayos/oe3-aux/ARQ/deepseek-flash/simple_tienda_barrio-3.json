@@ -1,0 +1,109 @@
+{
+ "experimento": "oe3-aux",
+ "agente": "ARQ",
+ "modelo": "deepseek-flash",
+ "caso": "simple_tienda_barrio",
+ "repeticion": 3,
+ "ensayo_id": "ens-57707afc6cef",
+ "version_entrada": "v5",
+ "hash_entrada": "405ae9fbe63d8b4735cb183a75447661249c6bbe21adbde436708f1622001c3f",
+ "max_intentos": 3,
+ "prompt": {
+  "version": 1,
+  "estado": "publicada",
+  "hash": "8565671c99c160f51858b24c4c400acdfa9ec793bfea916cf4b73e353f719182"
+ },
+ "creado": "2026-11-10T22:37:01.967537+00:00",
+ "version_modelos": 5,
+ "version_precios": 2,
+ "instrumento_aceptacion": "deepseek-flash",
+ "fase": "oe3-aux",
+ "exploratorio": false,
+ "estado": "valido",
+ "intentos": 1,
+ "detalle_intentos": [
+  {
+   "intento": 1,
+   "desenlace": "valido",
+   "tokens": {
+    "input": 4958,
+    "output": 1139,
+    "total": 6097,
+    "cache_read": 4736
+   },
+   "segundos": 7.011,
+   "retroalimentacion": "",
+   "costo_usd": 0.0007309080000000001
+  }
+ ],
+ "tokens": {
+  "input": 4958,
+  "output": 1139,
+  "total": 6097,
+  "cache_read": 4736
+ },
+ "segundos": 7.015,
+ "costo_usd": 0.0007309080000000001,
+ "artefacto": {
+  "estilo_recomendado": "por_capas",
+  "justificacion": "Su sistema es pequeño y muy concreto: cuatro entidades (categoría, producto, movimiento y usuario), diecinueve operaciones que en su mayoría son altas, consultas y modificaciones, y un único canal de entrada (el personal de la tienda). Las reglas que de verdad tienen peso son pocas y muy claras: que la existencia suba al entrar y baje al salir, que nunca quede negativa y que un movimiento rechazado no deje nada a medias. Eso se resuelve bien con una arquitectura por capas: rutas que atienden al dependiente, servicios que aplican esas reglas y modelos que guardan los datos. Usted gana simplicidad, menos archivos que mantener y un sistema que cualquier programador puede retomar sin ceremonia. La arquitectura hexagonal le daría un aislamiento elegante del dominio, pero a esta escala añadiría capas de interfaces y adaptadores para reglas que caben en dos o tres servicios; ese costo no se recupera hoy. Si más adelante la tienda crece (por ejemplo, una aplicación para el dueño además de la del dependiente, o un cambio de base de datos), la alternativa hexagonal sería la correcta; hoy cedería demasiado tiempo y claridad por un beneficio futuro que aún no necesita.",
+  "factores": [
+   {
+    "referencia": "RNF-02",
+    "observacion": "La fiabilidad exigida (no perder movimientos ni dejar existencias a medias) se cubre con transacciones en la capa de servicios, sin necesidad de aislar el dominio en puertos y adaptadores.",
+    "favorece": "por_capas"
+   },
+   {
+    "referencia": "RN-07",
+    "observacion": "La regla de que la existencia nunca quede negativa es una validación puntual en el registro de salidas; se implementa directamente en el servicio de movimientos.",
+    "favorece": "por_capas"
+   },
+   {
+    "referencia": "OP-10",
+    "observacion": "register_exit concentra las reglas de cálculo y validación (RN-04, RN-06, RN-07, RN-08, RN-09), pero es una sola operación acotada, no un dominio extenso que justifique una capa hexagonal completa.",
+    "favorece": "por_capas"
+   },
+   {
+    "referencia": "RNF-03",
+    "observacion": "La seguridad se limita a credenciales por persona y a dejar constancia del usuario en cada movimiento; se resuelve con autenticación y la relación movement -> system_user, sin arquitectura adicional.",
+    "favorece": "por_capas"
+   },
+   {
+    "referencia": "RNF-01",
+    "observacion": "La facilidad de uso con mensajes claros cuando se rechaza un registro se atiende en la capa de rutas y en los mensajes de validación, no requiere aislar el dominio.",
+    "favorece": "por_capas"
+   }
+  ],
+  "evaluaciones": [
+   {
+    "estilo": "por_capas",
+    "adecuacion": "alta",
+    "ventajas": [
+     "Menos archivos y menos indirecciones para las 19 operaciones, casi todas CRUD sobre 4 entidades.",
+     "Las reglas de existencia (RN-05 a RN-09) caben en el servicio de movimientos y se leen de un vistazo.",
+     "Un solo canal de entrada (el personal de la tienda) encaja con rutas -> servicios -> modelos.",
+     "Puesta en marcha y mantenimiento más baratos para una tienda de barrio."
+    ],
+    "desventajas": [
+     "Las reglas de negocio quedan mezcladas con el acceso a datos, lo que dificulta probarlas sin base de datos.",
+     "Si mañana se añade otra aplicación o se cambia la persistencia, habrá que tocar los servicios existentes."
+    ]
+   },
+   {
+    "estilo": "hexagonal",
+    "adecuacion": "media",
+    "ventajas": [
+     "Permitiría probar aisladas las reglas de existencia y de rechazo de movimientos (RN-07, RN-09) sin base de datos.",
+     "Facilitaría añadir más adelante otro canal, como una aplicación para el dueño, sin tocar el dominio.",
+     "Dejaría preparado un cambio de base de datos o de framework web sin reescribir las reglas."
+    ],
+    "desventajas": [
+     "Multiplicaría archivos e interfaces para solo 4 entidades y 19 operaciones, con más trabajo de mantenimiento.",
+     "El costo de puertos y adaptadores no se compensa con reglas que son pocas y sencillas.",
+     "Retrasa la entrega de un sistema que el dependiente necesita ya para dejar el cuaderno."
+    ]
+   }
+  ],
+  "estilo_elegido": null
+ }
+}

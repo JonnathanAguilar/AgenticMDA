@@ -1,0 +1,75 @@
+classDiagram
+  direction LR
+  class category {
+    <<entity>>
+    +name: texto [1]
+    +create_category(name: texto) category
+    +list_categories(name: texto) lista~category~
+    +update_category(category_id: referencia, name: texto) category
+    +delete_category(category_id: referencia) category
+    +get_category(category_id: referencia) category
+  }
+  class product {
+    <<entity>>
+    +code: texto [1]
+    +name: texto [1]
+    +sale_price: decimal [1]
+    +available_quantity: entero [1] = 0
+    +is_active: booleano [1] = true
+    +create_product(code: texto, name: texto, category_id: referencia, sale_price: decimal) product
+    +list_products(name: texto) lista~product~
+    +update_product(product_id: referencia, code: texto, name: texto, category_id: referencia, sale_price: decimal) product
+    +deactivate_product(product_id: referencia) product
+    +reactivate_product(product_id: referencia) product
+    +inventory_report_by_category(category_id: referencia) lista~resultado~
+    +get_product(product_id: referencia) product
+  }
+  class stock_movement {
+    <<entity>>
+    +movement_type: enumeracion [1]
+    +quantity: entero [1]
+    +movement_datetime: fecha_hora [1] = ahora
+    +adjustment_reason: texto [0..1]
+    +register_stock_entry(product_id: referencia, quantity: entero, user_id: referencia) stock_movement
+    +register_stock_return(product_id: referencia, quantity: entero, user_id: referencia) stock_movement
+    +register_stock_adjustment(product_id: referencia, quantity: entero, adjustment_reason: texto, user_id: referencia) stock_movement
+    +list_product_movements(product_id: referencia) lista~stock_movement~
+    +list_stock_movements() lista~stock_movement~
+  }
+  class sale {
+    <<entity>>
+    +sale_datetime: fecha_hora [1] = ahora
+    +register_sale(user_id: referencia, lines: lista~sale_line~) sale
+    +list_sales() lista~sale~
+  }
+  class sale_line {
+    <<entity>>
+    +quantity: entero [1]
+    +unit_price: decimal [1]
+    +line_amount: decimal [1]
+    +sales_report_by_date_range(start_date: fecha, end_date: fecha) lista~resultado~
+  }
+  class user {
+    <<entity>>
+    +username: texto [1]
+    +full_name: texto [1]
+    +role: enumeracion [1]
+    +is_active: booleano [1] = true
+    +create_user(username: texto, full_name: texto, role: enumeracion) user
+    +list_users(username: texto) lista~user~
+    +update_user(user_id: referencia, full_name: texto, role: enumeracion, is_active: booleano) user
+    +get_user(user_id: referencia) user
+    +delete_user(user_id: referencia) user
+  }
+  product "*" --> "1" category : REL-01
+  stock_movement "*" --> "1" product : REL-02
+  sale "1" *-- "1..*" sale_line : REL-03
+  sale_line "*" --> "1" product : REL-04
+  stock_movement "*" --> "1" user : REL-05
+  sale "*" --> "1" user : REL-06
+  note for category "inv RN-01: category.allInstances()->isUnique(c | c.name)"
+  note for product "inv RN-03: product.allInstances()->isUnique(p | p.code)\ninv RN-06: self.available_quantity >= 0\ninv RN-05: self.available_quantity >= 0\ninv RN-04: category.allInstances()->includes(self.category)"
+  note for stock_movement "inv RN-10: self.movement_type = 'ajuste' implies self.adjustment_reason <> null\ninv RN-09: self.quantity > 0"
+  note for sale "inv RN-11: self.sale_line->collect(l | l.line_amount)->sum() >= 0"
+  note for sale_line "inv RN-11: self.line_amount = self.quantity * self.unit_price\ninv RN-11: self.quantity > 0"
+  note for user "inv RN-18: self.role = 'dueno' or self.role = 'store_clerk'\ninv RN-18: user.allInstances()->isUnique(u | u.username)"

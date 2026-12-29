@@ -1,0 +1,1382 @@
+{
+ "experimento": "oe3-v3",
+ "agente": "PIM",
+ "modelo": "gpt-6.1-sol",
+ "caso": "facturacion_tienda",
+ "repeticion": 1,
+ "ensayo_id": "ens-fcbb1a8240ab",
+ "version_entrada": "v5",
+ "hash_entrada": "c709a88bbd5ffb405baa3d80cd5b2102a2b32fc64ccba76419274ae4af8021f9",
+ "max_intentos": 3,
+ "prompt": {
+  "version": 12,
+  "estado": "publicada",
+  "hash": "4a694f1affce9da1030604fc38fade79b1551460b5abda26a4a2ba7d1b3d6d19"
+ },
+ "creado": "2026-11-04T01:17:23.609229+00:00",
+ "version_modelos": 5,
+ "version_precios": 2,
+ "instrumento_aceptacion": "deepseek-flash",
+ "fase": "oe3-v3",
+ "exploratorio": false,
+ "estado": "valido",
+ "intentos": 2,
+ "detalle_intentos": [
+  {
+   "intento": 1,
+   "desenlace": "rechazado",
+   "tokens": {
+    "input": 41958,
+    "output": 39574,
+    "total": 81532,
+    "cache_read": 41949
+   },
+   "segundos": 729.041,
+   "retroalimentacion": "- Campo '(raiz)': Value error, Estas altas tienen postcondiciones sin OCL:\n- OP-12 (register_sale): ['Se asigna automáticamente a la nueva factura un número único de 17 caracteres con el formato establecimiento-punto de emisión-secuencial, por ejemplo 001-001-000000123, usando el siguiente secuencial al último emitido y sin reutilizar números anulados. La composición textual y la asignación correlativa no son expresables en el subconjunto OCL admitido.']\nEn un alta cada postcondicion dice que valor queda en la fila nueva: escribela en OCL (self.x = ...). Si describe un valor que ya cubre 'valor_inicial' (la fecha y hora del alta, el estado inicial), quitala: no hace falta.",
+   "costo_usd": 0.3999529
+  },
+  {
+   "intento": 2,
+   "desenlace": "valido",
+   "tokens": {
+    "input": 73539,
+    "output": 36154,
+    "total": 109693,
+    "cache_read": 55714,
+    "cache_creation": 17816
+   },
+   "segundos": 73.873,
+   "retroalimentacion": "",
+   "costo_usd": 0.40276140000000005
+  }
+ ],
+ "tokens": {
+  "input": 115497,
+  "output": 75728,
+  "total": 191225,
+  "cache_read": 97663,
+  "cache_creation": 17816
+ },
+ "segundos": 803.442,
+ "costo_usd": 0.8027143,
+ "artefacto": {
+  "resumen": "Modelo lógico de productos, clientes, ventas, líneas de venta y facturas. El registro de una venta calcula el descuento, el IVA y el total, conserva los precios vendidos, descuenta las existencias y emite su factura en una misma operación. Las facturas conservan los datos de identificación originales del destinatario; su anulación mantiene el comprobante, registra el motivo y repone las existencias. Las consultas de cierre excluyen las facturas anuladas. Los avisos de reposición y los informes son resultados calculados, no entidades independientes. El envío al SRI queda fuera del modelo.",
+  "entidades": [
+   {
+    "identificador": "product",
+    "descripcion": "Producto del catálogo, con precio vigente, existencia, mínimo de reposición y disponibilidad para nuevas ventas.",
+    "atributos": [
+     {
+      "nombre": "name",
+      "tipo_logico": "texto",
+      "obligatorio": true,
+      "descripcion": "Nombre que identifica el producto en el catálogo.",
+      "valores_admitidos": [],
+      "valor_inicial": null,
+      "longitud_minima": null,
+      "longitud_maxima": null
+     },
+     {
+      "nombre": "price",
+      "tipo_logico": "decimal",
+      "obligatorio": true,
+      "descripcion": "Precio unitario vigente para nuevas ventas.",
+      "valores_admitidos": [],
+      "valor_inicial": null,
+      "longitud_minima": null,
+      "longitud_maxima": null
+     },
+     {
+      "nombre": "stock",
+      "tipo_logico": "decimal",
+      "obligatorio": true,
+      "descripcion": "Cantidad disponible para vender.",
+      "valores_admitidos": [],
+      "valor_inicial": null,
+      "longitud_minima": null,
+      "longitud_maxima": null
+     },
+     {
+      "nombre": "minimum_stock",
+      "tipo_logico": "decimal",
+      "obligatorio": true,
+      "descripcion": "Cantidad por debajo de la cual se solicita reposición.",
+      "valores_admitidos": [],
+      "valor_inicial": null,
+      "longitud_minima": null,
+      "longitud_maxima": null
+     },
+     {
+      "nombre": "is_active",
+      "tipo_logico": "booleano",
+      "obligatorio": true,
+      "descripcion": "Indica si el producto está disponible para nuevas ventas.",
+      "valores_admitidos": [],
+      "valor_inicial": "true",
+      "longitud_minima": null,
+      "longitud_maxima": null
+     }
+    ],
+    "identificador_natural": [
+     "name"
+    ],
+    "invariantes": [
+     {
+      "origen_cim": "RN-05",
+      "texto": "La existencia de un producto no puede ser negativa.",
+      "ocl": "self.stock >= 0"
+     }
+    ]
+   },
+   {
+    "identificador": "customer",
+    "descripcion": "Cliente cuyos datos se conservan para reutilizarlos al emitir facturas.",
+    "atributos": [
+     {
+      "nombre": "full_name",
+      "tipo_logico": "texto",
+      "obligatorio": true,
+      "descripcion": "Nombre completo del cliente.",
+      "valores_admitidos": [],
+      "valor_inicial": null,
+      "longitud_minima": null,
+      "longitud_maxima": null
+     },
+     {
+      "nombre": "document_number",
+      "tipo_logico": "texto",
+      "obligatorio": true,
+      "descripcion": "Cédula o RUC del cliente.",
+      "valores_admitidos": [],
+      "valor_inicial": null,
+      "longitud_minima": null,
+      "longitud_maxima": null
+     },
+     {
+      "nombre": "phone",
+      "tipo_logico": "texto",
+      "obligatorio": true,
+      "descripcion": "Teléfono del cliente.",
+      "valores_admitidos": [],
+      "valor_inicial": null,
+      "longitud_minima": null,
+      "longitud_maxima": null
+     },
+     {
+      "nombre": "address",
+      "tipo_logico": "texto",
+      "obligatorio": true,
+      "descripcion": "Dirección del cliente.",
+      "valores_admitidos": [],
+      "valor_inicial": null,
+      "longitud_minima": null,
+      "longitud_maxima": null
+     },
+     {
+      "nombre": "is_active",
+      "tipo_logico": "booleano",
+      "obligatorio": true,
+      "descripcion": "Indica si el cliente sigue disponible en el catálogo de clientes.",
+      "valores_admitidos": [],
+      "valor_inicial": "true",
+      "longitud_minima": null,
+      "longitud_maxima": null
+     }
+    ],
+    "identificador_natural": [
+     "document_number"
+    ],
+    "invariantes": [
+     {
+      "origen_cim": "RN-14",
+      "texto": "No existen dos clientes con la misma cédula o RUC, incluidos los dados de baja.",
+      "ocl": "customer.allInstances()->isUnique(c | c.document_number)"
+     }
+    ]
+   },
+   {
+    "identificador": "sale",
+    "descripcion": "Venta registrada con sus líneas, descuento y valores calculados; queda respaldada por una factura.",
+    "atributos": [
+     {
+      "nombre": "discount_percentage",
+      "tipo_logico": "decimal",
+      "obligatorio": true,
+      "descripcion": "Porcentaje de descuento aplicado antes del IVA.",
+      "valores_admitidos": [],
+      "valor_inicial": "0",
+      "longitud_minima": null,
+      "longitud_maxima": null
+     },
+     {
+      "nombre": "subtotal",
+      "tipo_logico": "decimal",
+      "obligatorio": true,
+      "descripcion": "Suma de los importes de las líneas después de aplicar el descuento y antes del IVA.",
+      "valores_admitidos": [],
+      "valor_inicial": null,
+      "longitud_minima": null,
+      "longitud_maxima": null
+     },
+     {
+      "nombre": "vat_amount",
+      "tipo_logico": "decimal",
+      "obligatorio": true,
+      "descripcion": "IVA del 15% sobre el subtotal descontado.",
+      "valores_admitidos": [],
+      "valor_inicial": null,
+      "longitud_minima": null,
+      "longitud_maxima": null
+     },
+     {
+      "nombre": "total",
+      "tipo_logico": "decimal",
+      "obligatorio": true,
+      "descripcion": "Valor final de la venta.",
+      "valores_admitidos": [],
+      "valor_inicial": null,
+      "longitud_minima": null,
+      "longitud_maxima": null
+     }
+    ],
+    "identificador_natural": [],
+    "invariantes": [
+     {
+      "origen_cim": "RN-12",
+      "texto": "Toda venta tiene al menos una línea.",
+      "ocl": "self.sale_line->notEmpty()"
+     },
+     {
+      "origen_cim": "RN-03",
+      "texto": "El porcentaje de descuento está entre cero y diez.",
+      "ocl": "self.discount_percentage >= 0 and self.discount_percentage <= 10"
+     },
+     {
+      "origen_cim": "RN-04",
+      "texto": "El subtotal corresponde al valor de los productos después del descuento.",
+      "ocl": "self.subtotal = self.sale_line->collect(l | l.line_amount)->sum() * (1 - self.discount_percentage / 100)"
+     },
+     {
+      "origen_cim": "RN-01",
+      "texto": "El IVA equivale al 15% del subtotal.",
+      "ocl": "self.vat_amount = self.subtotal * 0.15"
+     },
+     {
+      "origen_cim": "RN-02",
+      "texto": "El total es el subtotal más el IVA.",
+      "ocl": "self.total = self.subtotal + self.vat_amount"
+     }
+    ]
+   },
+   {
+    "identificador": "sale_line",
+    "descripcion": "Producto y cantidad incluidos en una venta, con el precio unitario histórico y el importe de la línea.",
+    "atributos": [
+     {
+      "nombre": "quantity",
+      "tipo_logico": "decimal",
+      "obligatorio": true,
+      "descripcion": "Cantidad de producto vendida.",
+      "valores_admitidos": [],
+      "valor_inicial": null,
+      "longitud_minima": null,
+      "longitud_maxima": null
+     },
+     {
+      "nombre": "unit_price",
+      "tipo_logico": "decimal",
+      "obligatorio": true,
+      "descripcion": "Precio del producto capturado al registrar la venta; no cambia con el catálogo.",
+      "valores_admitidos": [],
+      "valor_inicial": null,
+      "longitud_minima": null,
+      "longitud_maxima": null
+     },
+     {
+      "nombre": "line_amount",
+      "tipo_logico": "decimal",
+      "obligatorio": true,
+      "descripcion": "Cantidad multiplicada por el precio unitario, antes del descuento general.",
+      "valores_admitidos": [],
+      "valor_inicial": null,
+      "longitud_minima": null,
+      "longitud_maxima": null
+     }
+    ],
+    "identificador_natural": [],
+    "invariantes": [
+     {
+      "origen_cim": "RN-05",
+      "texto": "La cantidad vendida en cada línea es positiva.",
+      "ocl": "self.quantity > 0"
+     },
+     {
+      "origen_cim": "RN-04",
+      "texto": "El importe de cada línea es la cantidad multiplicada por el precio conservado para esa venta.",
+      "ocl": "self.line_amount = self.quantity * self.unit_price"
+     }
+    ]
+   },
+   {
+    "identificador": "invoice",
+    "descripcion": "Comprobante conservado de una venta. Sus importes y datos del destinatario son copias históricas; solo puede pasar de emitida a anulada.",
+    "atributos": [
+     {
+      "nombre": "invoice_number",
+      "tipo_logico": "texto",
+      "obligatorio": true,
+      "descripcion": "Número asignado automáticamente con establecimiento, punto de emisión y secuencial, en el formato 001-001-000000123.",
+      "valores_admitidos": [],
+      "valor_inicial": null,
+      "longitud_minima": 17,
+      "longitud_maxima": 17
+     },
+     {
+      "nombre": "issue_datetime",
+      "tipo_logico": "fecha_hora",
+      "obligatorio": true,
+      "descripcion": "Fecha y hora de emisión del comprobante.",
+      "valores_admitidos": [],
+      "valor_inicial": "ahora",
+      "longitud_minima": null,
+      "longitud_maxima": null
+     },
+     {
+      "nombre": "status",
+      "tipo_logico": "enumeracion",
+      "obligatorio": true,
+      "descripcion": "Estado del comprobante, que siempre se conserva.",
+      "valores_admitidos": [
+       "emitida",
+       "anulada"
+      ],
+      "valor_inicial": "emitida",
+      "longitud_minima": null,
+      "longitud_maxima": null
+     },
+     {
+      "nombre": "subtotal",
+      "tipo_logico": "decimal",
+      "obligatorio": true,
+      "descripcion": "Subtotal sin IVA conservado al emitir.",
+      "valores_admitidos": [],
+      "valor_inicial": null,
+      "longitud_minima": null,
+      "longitud_maxima": null
+     },
+     {
+      "nombre": "vat_amount",
+      "tipo_logico": "decimal",
+      "obligatorio": true,
+      "descripcion": "Valor del IVA conservado al emitir.",
+      "valores_admitidos": [],
+      "valor_inicial": null,
+      "longitud_minima": null,
+      "longitud_maxima": null
+     },
+     {
+      "nombre": "total",
+      "tipo_logico": "decimal",
+      "obligatorio": true,
+      "descripcion": "Total conservado al emitir.",
+      "valores_admitidos": [],
+      "valor_inicial": null,
+      "longitud_minima": null,
+      "longitud_maxima": null
+     },
+     {
+      "nombre": "recipient_name",
+      "tipo_logico": "texto",
+      "obligatorio": true,
+      "descripcion": "Nombre histórico del destinatario o denominación Consumidor final.",
+      "valores_admitidos": [],
+      "valor_inicial": "Consumidor final",
+      "longitud_minima": null,
+      "longitud_maxima": null
+     },
+     {
+      "nombre": "recipient_document_number",
+      "tipo_logico": "texto",
+      "obligatorio": false,
+      "descripcion": "Cédula o RUC conservado al emitir; ausente para consumidor final.",
+      "valores_admitidos": [],
+      "valor_inicial": null,
+      "longitud_minima": null,
+      "longitud_maxima": null
+     },
+     {
+      "nombre": "recipient_phone",
+      "tipo_logico": "texto",
+      "obligatorio": false,
+      "descripcion": "Teléfono conservado al emitir; ausente para consumidor final.",
+      "valores_admitidos": [],
+      "valor_inicial": null,
+      "longitud_minima": null,
+      "longitud_maxima": null
+     },
+     {
+      "nombre": "recipient_address",
+      "tipo_logico": "texto",
+      "obligatorio": false,
+      "descripcion": "Dirección conservada al emitir; ausente para consumidor final.",
+      "valores_admitidos": [],
+      "valor_inicial": null,
+      "longitud_minima": null,
+      "longitud_maxima": null
+     },
+     {
+      "nombre": "void_reason",
+      "tipo_logico": "texto",
+      "obligatorio": false,
+      "descripcion": "Motivo registrado cuando se anula la factura.",
+      "valores_admitidos": [],
+      "valor_inicial": null,
+      "longitud_minima": null,
+      "longitud_maxima": null
+     }
+    ],
+    "identificador_natural": [
+     "invoice_number"
+    ],
+    "invariantes": [
+     {
+      "origen_cim": "RN-08",
+      "texto": "Cada factura tiene un número único, incluso si se encuentra anulada.",
+      "ocl": "invoice.allInstances()->isUnique(i | i.invoice_number)"
+     },
+     {
+      "origen_cim": "RN-09",
+      "texto": "Toda factura anulada conserva un motivo de anulación.",
+      "ocl": "self.status = 'anulada' implies (self.void_reason <> null and self.void_reason <> '')"
+     },
+     {
+      "origen_cim": "RN-11",
+      "texto": "La factura contiene los datos completos del destinatario o únicamente la denominación Consumidor final.",
+      "ocl": "(self.recipient_name = 'Consumidor final' and self.recipient_document_number = null and self.recipient_phone = null and self.recipient_address = null) or (self.recipient_name <> '' and self.recipient_document_number <> null and self.recipient_document_number <> '' and self.recipient_phone <> null and self.recipient_phone <> '' and self.recipient_address <> null and self.recipient_address <> '')"
+     }
+    ]
+   }
+  ],
+  "relaciones": [
+   {
+    "identificador": "REL-01",
+    "origen": "sale",
+    "destino": "sale_line",
+    "cardinalidad": "uno_a_muchos",
+    "obligatoria": true,
+    "descripcion": "Cada venta contiene una o más líneas; cada línea pertenece exclusivamente a una venta."
+   },
+   {
+    "identificador": "REL-02",
+    "origen": "sale_line",
+    "destino": "product",
+    "cardinalidad": "muchos_a_uno",
+    "obligatoria": true,
+    "descripcion": "Cada línea identifica un producto; un producto puede aparecer en muchas líneas históricas."
+   },
+   {
+    "identificador": "REL-03",
+    "origen": "sale",
+    "destino": "invoice",
+    "cardinalidad": "uno_a_uno",
+    "obligatoria": true,
+    "descripcion": "Cada venta se registra con una única factura y cada factura respalda una única venta. La corrección se registra como una nueva venta con una nueva factura."
+   },
+   {
+    "identificador": "REL-04",
+    "origen": "invoice",
+    "destino": "customer",
+    "cardinalidad": "muchos_a_uno",
+    "obligatoria": false,
+    "descripcion": "Una factura puede utilizar un cliente registrado. Los datos del destinatario se copian en la factura para que las correcciones posteriores del cliente no alteren el comprobante."
+   }
+  ],
+  "operaciones": [
+   {
+    "identificador": "OP-01",
+    "nombre": "register_product",
+    "origen_cim": "HU-01",
+    "otras_historias": [],
+    "entidad_propietaria": "product",
+    "descripcion": "Registra un producto con su precio inicial, existencia y mínimo de aviso.",
+    "entradas": [
+     {
+      "nombre": "name",
+      "tipo_logico": "texto",
+      "tipo_elemento": null,
+      "obligatorio": true,
+      "descripcion": "Nombre identificador del producto.",
+      "coincidencia": null
+     },
+     {
+      "nombre": "price",
+      "tipo_logico": "decimal",
+      "tipo_elemento": null,
+      "obligatorio": true,
+      "descripcion": "Precio inicial.",
+      "coincidencia": null
+     },
+     {
+      "nombre": "stock",
+      "tipo_logico": "decimal",
+      "tipo_elemento": null,
+      "obligatorio": true,
+      "descripcion": "Existencia inicial.",
+      "coincidencia": null
+     },
+     {
+      "nombre": "minimum_stock",
+      "tipo_logico": "decimal",
+      "tipo_elemento": null,
+      "obligatorio": true,
+      "descripcion": "Cantidad mínima de aviso.",
+      "coincidencia": null
+     }
+    ],
+    "salida": "Producto registrado con todos sus atributos.",
+    "salida_es_coleccion": false,
+    "naturaleza": "creacion",
+    "resultado": [],
+    "precondiciones": [
+     {
+      "texto": "El nombre no está vacío ni identifica otro producto.",
+      "ocl": "name <> '' and product.allInstances()->forAll(p | p.name <> name)"
+     },
+     {
+      "texto": "La existencia inicial no es negativa.",
+      "ocl": "stock >= 0"
+     }
+    ],
+    "postcondiciones": [
+     {
+      "texto": "El producto conserva los datos recibidos.",
+      "ocl": "self.name = name and self.price = price and self.stock = stock and self.minimum_stock = minimum_stock"
+     }
+    ]
+   },
+   {
+    "identificador": "OP-02",
+    "nombre": "get_product",
+    "origen_cim": "HU-01",
+    "otras_historias": [],
+    "entidad_propietaria": "product",
+    "descripcion": "Consulta todos los datos de un producto, incluso si está dado de baja.",
+    "entradas": [
+     {
+      "nombre": "product_id",
+      "tipo_logico": "referencia",
+      "tipo_elemento": null,
+      "obligatorio": true,
+      "descripcion": "Identificador del producto.",
+      "coincidencia": null
+     }
+    ],
+    "salida": "Producto consultado con todos sus atributos.",
+    "salida_es_coleccion": false,
+    "naturaleza": "consulta",
+    "resultado": [],
+    "precondiciones": [
+     {
+      "texto": "El producto existe.",
+      "ocl": "product.allInstances()->exists(p | p = product_id)"
+     }
+    ],
+    "postcondiciones": [
+     {
+      "texto": "Se devuelve el producto identificado.",
+      "ocl": "result = self"
+     }
+    ]
+   },
+   {
+    "identificador": "OP-03",
+    "nombre": "list_products",
+    "origen_cim": "HU-01",
+    "otras_historias": [],
+    "entidad_propietaria": "product",
+    "descripcion": "Lista los productos y permite limitar el listado a los activos o a los dados de baja.",
+    "entradas": [
+     {
+      "nombre": "is_active",
+      "tipo_logico": "booleano",
+      "tipo_elemento": null,
+      "obligatorio": false,
+      "descripcion": "Estado por el que se filtra; si se omite, se incluyen ambos estados.",
+      "coincidencia": null
+     }
+    ],
+    "salida": "Colección de productos con todos sus atributos.",
+    "salida_es_coleccion": true,
+    "naturaleza": "listado",
+    "resultado": [],
+    "precondiciones": [
+     {
+      "texto": "El listado no requiere condiciones previas.",
+      "ocl": "true"
+     }
+    ],
+    "postcondiciones": [
+     {
+      "texto": "Se devuelven todos los productos que cumplen el filtro de estado.",
+      "ocl": "result = product.allInstances()->select(p | is_active = null or p.is_active = is_active)"
+     }
+    ]
+   },
+   {
+    "identificador": "OP-04",
+    "nombre": "update_product",
+    "origen_cim": "HU-01",
+    "otras_historias": [],
+    "entidad_propietaria": "product",
+    "descripcion": "Corrige el nombre, la existencia y el mínimo de aviso sin modificar el precio.",
+    "entradas": [
+     {
+      "nombre": "product_id",
+      "tipo_logico": "referencia",
+      "tipo_elemento": null,
+      "obligatorio": true,
+      "descripcion": "Producto que se corrige.",
+      "coincidencia": null
+     },
+     {
+      "nombre": "name",
+      "tipo_logico": "texto",
+      "tipo_elemento": null,
+      "obligatorio": true,
+      "descripcion": "Nombre corregido.",
+      "coincidencia": null
+     },
+     {
+      "nombre": "stock",
+      "tipo_logico": "decimal",
+      "tipo_elemento": null,
+      "obligatorio": true,
+      "descripcion": "Existencia corregida.",
+      "coincidencia": null
+     },
+     {
+      "nombre": "minimum_stock",
+      "tipo_logico": "decimal",
+      "tipo_elemento": null,
+      "obligatorio": true,
+      "descripcion": "Mínimo de aviso corregido.",
+      "coincidencia": null
+     }
+    ],
+    "salida": "Producto actualizado con todos sus atributos.",
+    "salida_es_coleccion": false,
+    "naturaleza": "actualizacion",
+    "resultado": [],
+    "precondiciones": [
+     {
+      "texto": "El producto existe.",
+      "ocl": "product.allInstances()->exists(p | p = product_id)"
+     },
+     {
+      "texto": "El nombre no está vacío ni corresponde a otro producto y la existencia no es negativa.",
+      "ocl": "name <> '' and stock >= 0 and product.allInstances()->forAll(p | p = self or p.name <> name)"
+     }
+    ],
+    "postcondiciones": [
+     {
+      "texto": "Se guardan las correcciones sin cambiar el precio.",
+      "ocl": "self.name = name and self.stock = stock and self.minimum_stock = minimum_stock and self.price = self.price@pre"
+     }
+    ]
+   },
+   {
+    "identificador": "OP-05",
+    "nombre": "change_product_price",
+    "origen_cim": "HU-12",
+    "otras_historias": [
+     "HU-01"
+    ],
+    "entidad_propietaria": "product",
+    "descripcion": "Cambia el precio vigente del producto conservando los precios de todas las líneas ya registradas.",
+    "entradas": [
+     {
+      "nombre": "product_id",
+      "tipo_logico": "referencia",
+      "tipo_elemento": null,
+      "obligatorio": true,
+      "descripcion": "Producto cuyo precio cambia.",
+      "coincidencia": null
+     },
+     {
+      "nombre": "price",
+      "tipo_logico": "decimal",
+      "tipo_elemento": null,
+      "obligatorio": true,
+      "descripcion": "Nuevo precio unitario.",
+      "coincidencia": null
+     }
+    ],
+    "salida": "Producto con el precio actualizado.",
+    "salida_es_coleccion": false,
+    "naturaleza": "actualizacion",
+    "resultado": [],
+    "precondiciones": [
+     {
+      "texto": "El producto existe.",
+      "ocl": "product.allInstances()->exists(p | p = product_id)"
+     }
+    ],
+    "postcondiciones": [
+     {
+      "texto": "El producto queda con el precio recibido.",
+      "ocl": "self.price = price"
+     },
+     {
+      "texto": "Las líneas de ventas anteriores conservan su precio e importe.",
+      "ocl": "sale_line.allInstances()->forAll(l | l.unit_price = l.unit_price@pre and l.line_amount = l.line_amount@pre)"
+     }
+    ]
+   },
+   {
+    "identificador": "OP-06",
+    "nombre": "deactivate_product",
+    "origen_cim": "HU-01",
+    "otras_historias": [],
+    "entidad_propietaria": "product",
+    "descripcion": "Da de baja un producto sin eliminar sus referencias históricas.",
+    "entradas": [
+     {
+      "nombre": "product_id",
+      "tipo_logico": "referencia",
+      "tipo_elemento": null,
+      "obligatorio": true,
+      "descripcion": "Producto que se da de baja.",
+      "coincidencia": null
+     }
+    ],
+    "salida": "Producto marcado como no disponible para vender.",
+    "salida_es_coleccion": false,
+    "naturaleza": "eliminacion",
+    "resultado": [],
+    "precondiciones": [
+     {
+      "texto": "El producto existe.",
+      "ocl": "product.allInstances()->exists(p | p = product_id)"
+     }
+    ],
+    "postcondiciones": [
+     {
+      "texto": "El producto deja de estar activo.",
+      "ocl": "self.is_active = false"
+     }
+    ]
+   },
+   {
+    "identificador": "OP-07",
+    "nombre": "register_customer",
+    "origen_cim": "HU-02",
+    "otras_historias": [],
+    "entidad_propietaria": "customer",
+    "descripcion": "Registra los datos reutilizables de un cliente, rechazando documentos duplicados.",
+    "entradas": [
+     {
+      "nombre": "full_name",
+      "tipo_logico": "texto",
+      "tipo_elemento": null,
+      "obligatorio": true,
+      "descripcion": "Nombre completo.",
+      "coincidencia": null
+     },
+     {
+      "nombre": "document_number",
+      "tipo_logico": "texto",
+      "tipo_elemento": null,
+      "obligatorio": true,
+      "descripcion": "Cédula o RUC.",
+      "coincidencia": null
+     },
+     {
+      "nombre": "phone",
+      "tipo_logico": "texto",
+      "tipo_elemento": null,
+      "obligatorio": true,
+      "descripcion": "Teléfono.",
+      "coincidencia": null
+     },
+     {
+      "nombre": "address",
+      "tipo_logico": "texto",
+      "tipo_elemento": null,
+      "obligatorio": true,
+      "descripcion": "Dirección.",
+      "coincidencia": null
+     }
+    ],
+    "salida": "Cliente registrado con todos sus atributos.",
+    "salida_es_coleccion": false,
+    "naturaleza": "creacion",
+    "resultado": [],
+    "precondiciones": [
+     {
+      "texto": "Se reciben todos los datos del cliente.",
+      "ocl": "full_name <> '' and document_number <> '' and phone <> '' and address <> ''"
+     },
+     {
+      "texto": "No existe otro cliente con el mismo documento.",
+      "ocl": "customer.allInstances()->forAll(c | c.document_number <> document_number)"
+     }
+    ],
+    "postcondiciones": [
+     {
+      "texto": "Se conservan los datos recibidos.",
+      "ocl": "self.full_name = full_name and self.document_number = document_number and self.phone = phone and self.address = address"
+     }
+    ]
+   },
+   {
+    "identificador": "OP-08",
+    "nombre": "get_customer",
+    "origen_cim": "HU-02",
+    "otras_historias": [],
+    "entidad_propietaria": "customer",
+    "descripcion": "Consulta todos los datos de un cliente.",
+    "entradas": [
+     {
+      "nombre": "customer_id",
+      "tipo_logico": "referencia",
+      "tipo_elemento": null,
+      "obligatorio": true,
+      "descripcion": "Identificador del cliente.",
+      "coincidencia": null
+     }
+    ],
+    "salida": "Cliente consultado con todos sus atributos.",
+    "salida_es_coleccion": false,
+    "naturaleza": "consulta",
+    "resultado": [],
+    "precondiciones": [
+     {
+      "texto": "El cliente existe.",
+      "ocl": "customer.allInstances()->exists(c | c = customer_id)"
+     }
+    ],
+    "postcondiciones": [
+     {
+      "texto": "Se devuelve el cliente identificado.",
+      "ocl": "result = self"
+     }
+    ]
+   },
+   {
+    "identificador": "OP-09",
+    "nombre": "list_customers",
+    "origen_cim": "HU-02",
+    "otras_historias": [],
+    "entidad_propietaria": "customer",
+    "descripcion": "Lista los clientes registrados y permite filtrar su estado de baja.",
+    "entradas": [
+     {
+      "nombre": "is_active",
+      "tipo_logico": "booleano",
+      "tipo_elemento": null,
+      "obligatorio": false,
+      "descripcion": "Estado que se desea consultar; si se omite, se incluyen ambos estados.",
+      "coincidencia": null
+     }
+    ],
+    "salida": "Colección de clientes con todos sus atributos.",
+    "salida_es_coleccion": true,
+    "naturaleza": "listado",
+    "resultado": [],
+    "precondiciones": [
+     {
+      "texto": "El listado no requiere condiciones previas.",
+      "ocl": "true"
+     }
+    ],
+    "postcondiciones": [
+     {
+      "texto": "Se incluyen todos los clientes que cumplen el filtro.",
+      "ocl": "result = customer.allInstances()->select(c | is_active = null or c.is_active = is_active)"
+     }
+    ]
+   },
+   {
+    "identificador": "OP-10",
+    "nombre": "update_customer",
+    "origen_cim": "HU-02",
+    "otras_historias": [],
+    "entidad_propietaria": "customer",
+    "descripcion": "Corrige los datos de un cliente sin alterar los datos históricos de las facturas emitidas.",
+    "entradas": [
+     {
+      "nombre": "customer_id",
+      "tipo_logico": "referencia",
+      "tipo_elemento": null,
+      "obligatorio": true,
+      "descripcion": "Cliente que se corrige.",
+      "coincidencia": null
+     },
+     {
+      "nombre": "full_name",
+      "tipo_logico": "texto",
+      "tipo_elemento": null,
+      "obligatorio": true,
+      "descripcion": "Nombre corregido.",
+      "coincidencia": null
+     },
+     {
+      "nombre": "document_number",
+      "tipo_logico": "texto",
+      "tipo_elemento": null,
+      "obligatorio": true,
+      "descripcion": "Cédula o RUC corregido.",
+      "coincidencia": null
+     },
+     {
+      "nombre": "phone",
+      "tipo_logico": "texto",
+      "tipo_elemento": null,
+      "obligatorio": true,
+      "descripcion": "Teléfono corregido.",
+      "coincidencia": null
+     },
+     {
+      "nombre": "address",
+      "tipo_logico": "texto",
+      "tipo_elemento": null,
+      "obligatorio": true,
+      "descripcion": "Dirección corregida.",
+      "coincidencia": null
+     }
+    ],
+    "salida": "Cliente actualizado con todos sus atributos.",
+    "salida_es_coleccion": false,
+    "naturaleza": "actualizacion",
+    "resultado": [],
+    "precondiciones": [
+     {
+      "texto": "El cliente existe.",
+      "ocl": "customer.allInstances()->exists(c | c = customer_id)"
+     },
+     {
+      "texto": "Los datos están completos y el documento no pertenece a otro cliente.",
+      "ocl": "full_name <> '' and document_number <> '' and phone <> '' and address <> '' and customer.allInstances()->forAll(c | c = self or c.document_number <> document_number)"
+     }
+    ],
+    "postcondiciones": [
+     {
+      "texto": "Se guardan las correcciones.",
+      "ocl": "self.full_name = full_name and self.document_number = document_number and self.phone = phone and self.address = address"
+     },
+     {
+      "texto": "Los datos históricos del destinatario de las facturas no cambian.",
+      "ocl": "invoice.allInstances()->forAll(i | i.recipient_name = i.recipient_name@pre and i.recipient_document_number = i.recipient_document_number@pre and i.recipient_phone = i.recipient_phone@pre and i.recipient_address = i.recipient_address@pre)"
+     }
+    ]
+   },
+   {
+    "identificador": "OP-11",
+    "nombre": "deactivate_customer",
+    "origen_cim": "HU-02",
+    "otras_historias": [],
+    "entidad_propietaria": "customer",
+    "descripcion": "Da de baja un cliente del catálogo, conservando sus referencias en comprobantes anteriores, conforme a RF-02.",
+    "entradas": [
+     {
+      "nombre": "customer_id",
+      "tipo_logico": "referencia",
+      "tipo_elemento": null,
+      "obligatorio": true,
+      "descripcion": "Cliente que se da de baja.",
+      "coincidencia": null
+     }
+    ],
+    "salida": "Cliente dado de baja.",
+    "salida_es_coleccion": false,
+    "naturaleza": "eliminacion",
+    "resultado": [],
+    "precondiciones": [
+     {
+      "texto": "El cliente existe.",
+      "ocl": "customer.allInstances()->exists(c | c = customer_id)"
+     }
+    ],
+    "postcondiciones": [
+     {
+      "texto": "El cliente deja de estar activo.",
+      "ocl": "self.is_active = false"
+     }
+    ]
+   },
+   {
+    "identificador": "OP-12",
+    "nombre": "register_sale",
+    "origen_cim": "HU-03",
+    "otras_historias": [
+     "HU-04",
+     "HU-05",
+     "HU-06",
+     "HU-08",
+     "HU-09"
+    ],
+    "entidad_propietaria": "sale",
+    "descripcion": "Registra atómicamente la venta, sus líneas y su factura. Calcula los importes, verifica y descuenta las existencias. Permite reutilizar un cliente registrado, indicar directamente sus datos o facturar a consumidor final. Una venta rechazada no deja factura ni altera existencias.",
+    "entradas": [
+     {
+      "nombre": "lines",
+      "tipo_logico": "lista",
+      "tipo_elemento": "sale_line",
+      "obligatorio": true,
+      "descripcion": "Líneas con la referencia al producto y la cantidad. El precio unitario y el importe se calculan al registrar y no son valores elegidos por quien vende.",
+      "coincidencia": null
+     },
+     {
+      "nombre": "discount_percentage",
+      "tipo_logico": "decimal",
+      "tipo_elemento": null,
+      "obligatorio": false,
+      "descripcion": "Descuento de cero a diez por ciento; si se omite, se aplica cero.",
+      "coincidencia": null
+     },
+     {
+      "nombre": "customer_id",
+      "tipo_logico": "referencia",
+      "tipo_elemento": null,
+      "obligatorio": false,
+      "descripcion": "Cliente registrado cuyos datos se copiarán en la factura. Es alternativo a indicar directamente los datos del destinatario.",
+      "coincidencia": null
+     },
+     {
+      "nombre": "recipient_name",
+      "tipo_logico": "texto",
+      "tipo_elemento": null,
+      "obligatorio": false,
+      "descripcion": "Nombre indicado directamente para la factura.",
+      "coincidencia": null
+     },
+     {
+      "nombre": "recipient_document_number",
+      "tipo_logico": "texto",
+      "tipo_elemento": null,
+      "obligatorio": false,
+      "descripcion": "Cédula o RUC indicado directamente.",
+      "coincidencia": null
+     },
+     {
+      "nombre": "recipient_phone",
+      "tipo_logico": "texto",
+      "tipo_elemento": null,
+      "obligatorio": false,
+      "descripcion": "Teléfono indicado directamente.",
+      "coincidencia": null
+     },
+     {
+      "nombre": "recipient_address",
+      "tipo_logico": "texto",
+      "tipo_elemento": null,
+      "obligatorio": false,
+      "descripcion": "Dirección indicada directamente.",
+      "coincidencia": null
+     }
+    ],
+    "salida": "Venta registrada con sus atributos calculados y vinculada a sus líneas y a la factura emitida.",
+    "salida_es_coleccion": false,
+    "naturaleza": "creacion",
+    "resultado": [],
+    "precondiciones": [
+     {
+      "texto": "La venta contiene al menos una línea y todas las cantidades son positivas.",
+      "ocl": "lines->notEmpty() and lines->forAll(l | l.quantity > 0)"
+     },
+     {
+      "texto": "El descuento omitido equivale a cero; cualquier descuento indicado está entre cero y diez por ciento.",
+      "ocl": "discount_percentage = null or (discount_percentage >= 0 and discount_percentage <= 10)"
+     },
+     {
+      "texto": "Todos los productos existen y están disponibles para vender.",
+      "ocl": "lines->forAll(l | product.allInstances()->exists(p | p = l.product and p.is_active = true))"
+     },
+     {
+      "texto": "La existencia cubre la cantidad total solicitada de cada producto, aun cuando figure en varias líneas.",
+      "ocl": "lines->forAll(l | product.allInstances()->any(p | p = l.product).stock >= lines->select(k | k.product = l.product)->collect(k | k.quantity)->sum())"
+     },
+     {
+      "texto": "Si se elige un cliente registrado, existe, está activo y no se mezclan sus datos con datos directos.",
+      "ocl": "customer_id <> null implies (customer.allInstances()->exists(c | c = customer_id and c.is_active = true) and recipient_name = null and recipient_document_number = null and recipient_phone = null and recipient_address = null)"
+     },
+     {
+      "texto": "Sin cliente registrado, se omiten todos los datos para consumidor final o se indican completos.",
+      "ocl": "customer_id = null implies ((recipient_name = null and recipient_document_number = null and recipient_phone = null and recipient_address = null) or (recipient_name <> null and recipient_name <> '' and recipient_document_number <> null and recipient_document_number <> '' and recipient_phone <> null and recipient_phone <> '' and recipient_address <> null and recipient_address <> ''))"
+     }
+    ],
+    "postcondiciones": [
+     {
+      "texto": "Las líneas recibidas quedan vinculadas a la nueva venta.",
+      "ocl": "self.sale_line = lines and lines->forAll(l | l.sale = self)"
+     },
+     {
+      "texto": "Cada línea conserva el precio vigente y calcula su importe.",
+      "ocl": "lines->forAll(l | l.unit_price = product.allInstances()->any(p | p = l.product).price and l.line_amount = l.quantity * l.unit_price)"
+     },
+     {
+      "texto": "Si se indicó un descuento, se guarda ese porcentaje.",
+      "ocl": "discount_percentage <> null implies self.discount_percentage = discount_percentage"
+     },
+     {
+      "texto": "Si se omitió el descuento, el porcentaje queda en cero.",
+      "ocl": "discount_percentage = null implies self.discount_percentage = 0"
+     },
+     {
+      "texto": "Se calculan el subtotal descontado, el IVA y el total.",
+      "ocl": "self.subtotal = self.sale_line->collect(l | l.line_amount)->sum() * (1 - self.discount_percentage / 100) and self.vat_amount = self.subtotal * 0.15 and self.total = self.subtotal + self.vat_amount"
+     },
+     {
+      "texto": "La existencia de cada producto disminuye en la suma de sus cantidades vendidas.",
+      "ocl": "lines->forAll(l | product.allInstances()->any(p | p = l.product).stock = product.allInstances()->any(p | p = l.product).stock@pre - lines->select(k | k.product = l.product)->collect(k | k.quantity)->sum())"
+     },
+     {
+      "texto": "Se crea la factura exclusiva de la venta y se copian sus importes.",
+      "ocl": "self.invoice.sale = self and self.invoice.subtotal = self.subtotal and self.invoice.vat_amount = self.vat_amount and self.invoice.total = self.total"
+     },
+     {
+      "texto": "La factura queda relacionada con el cliente seleccionado, o sin cliente registrado cuando no se selecciona uno.",
+      "ocl": "self.invoice.customer = customer_id"
+     },
+     {
+      "texto": "Si se seleccionó un cliente registrado, sus datos se copian como datos históricos del destinatario.",
+      "ocl": "customer_id <> null implies (self.invoice.recipient_name = customer.allInstances()->any(c | c = customer_id).full_name and self.invoice.recipient_document_number = customer.allInstances()->any(c | c = customer_id).document_number and self.invoice.recipient_phone = customer.allInstances()->any(c | c = customer_id).phone and self.invoice.recipient_address = customer.allInstances()->any(c | c = customer_id).address)"
+     },
+     {
+      "texto": "Si se indicaron directamente los datos del destinatario, la factura conserva esos datos.",
+      "ocl": "(customer_id = null and recipient_name <> null) implies (self.invoice.recipient_name = recipient_name and self.invoice.recipient_document_number = recipient_document_number and self.invoice.recipient_phone = recipient_phone and self.invoice.recipient_address = recipient_address)"
+     },
+     {
+      "texto": "Si no se indicó un cliente ni sus datos, la factura sale a consumidor final.",
+      "ocl": "(customer_id = null and recipient_name = null) implies (self.invoice.recipient_name = 'Consumidor final' and self.invoice.recipient_document_number = null and self.invoice.recipient_phone = null and self.invoice.recipient_address = null)"
+     }
+    ]
+   },
+   {
+    "identificador": "OP-13",
+    "nombre": "list_restock_products",
+    "origen_cim": "HU-07",
+    "otras_historias": [],
+    "entidad_propietaria": "product",
+    "descripcion": "Obtiene el aviso calculado de productos cuya existencia está por debajo del mínimo.",
+    "entradas": [],
+    "salida": "Productos con existencia inferior a su mínimo, con todos sus atributos.",
+    "salida_es_coleccion": true,
+    "naturaleza": "listado",
+    "resultado": [],
+    "precondiciones": [
+     {
+      "texto": "El aviso no requiere condiciones previas.",
+      "ocl": "true"
+     }
+    ],
+    "postcondiciones": [
+     {
+      "texto": "El aviso incluye exactamente los productos cuya existencia es inferior al mínimo.",
+      "ocl": "result = product.allInstances()->select(p | p.stock < p.minimum_stock)"
+     }
+    ]
+   },
+   {
+    "identificador": "OP-14",
+    "nombre": "get_invoice",
+    "origen_cim": "HU-08",
+    "otras_historias": [
+     "HU-09",
+     "HU-10"
+    ],
+    "entidad_propietaria": "invoice",
+    "descripcion": "Consulta el comprobante conservado, incluidos sus importes, destinatario, estado y eventual motivo de anulación.",
+    "entradas": [
+     {
+      "nombre": "invoice_id",
+      "tipo_logico": "referencia",
+      "tipo_elemento": null,
+      "obligatorio": true,
+      "descripcion": "Factura que se consulta.",
+      "coincidencia": null
+     }
+    ],
+    "salida": "Factura con todos sus atributos.",
+    "salida_es_coleccion": false,
+    "naturaleza": "consulta",
+    "resultado": [],
+    "precondiciones": [
+     {
+      "texto": "La factura existe, independientemente de su estado.",
+      "ocl": "invoice.allInstances()->exists(i | i = invoice_id)"
+     }
+    ],
+    "postcondiciones": [
+     {
+      "texto": "Se devuelve la factura identificada.",
+      "ocl": "result = self"
+     }
+    ]
+   },
+   {
+    "identificador": "OP-15",
+    "nombre": "void_invoice",
+    "origen_cim": "HU-10",
+    "otras_historias": [
+     "HU-06",
+     "HU-12"
+    ],
+    "entidad_propietaria": "invoice",
+    "descripcion": "Anula una factura una sola vez, conserva sus datos y sus líneas, registra el motivo y devuelve las cantidades a la existencia. La corrección se registra posteriormente mediante una nueva venta y una nueva factura.",
+    "entradas": [
+     {
+      "nombre": "invoice_id",
+      "tipo_logico": "referencia",
+      "tipo_elemento": null,
+      "obligatorio": true,
+      "descripcion": "Factura que se anula.",
+      "coincidencia": null
+     },
+     {
+      "nombre": "void_reason",
+      "tipo_logico": "texto",
+      "tipo_elemento": null,
+      "obligatorio": true,
+      "descripcion": "Motivo de la anulación.",
+      "coincidencia": null
+     }
+    ],
+    "salida": "Factura conservada y marcada como anulada.",
+    "salida_es_coleccion": false,
+    "naturaleza": "eliminacion",
+    "resultado": [],
+    "precondiciones": [
+     {
+      "texto": "La factura existe.",
+      "ocl": "invoice.allInstances()->exists(i | i = invoice_id)"
+     },
+     {
+      "texto": "La factura todavía está emitida y se proporciona un motivo.",
+      "ocl": "self.status = 'emitida' and void_reason <> ''"
+     }
+    ],
+    "postcondiciones": [
+     {
+      "texto": "La factura queda anulada con el motivo recibido.",
+      "ocl": "self.status = 'anulada' and self.void_reason = void_reason"
+     },
+     {
+      "texto": "Se conserva la identidad, la fecha, los importes, el destinatario y las relaciones de la factura.",
+      "ocl": "self.invoice_number = self.invoice_number@pre and self.issue_datetime = self.issue_datetime@pre and self.subtotal = self.subtotal@pre and self.vat_amount = self.vat_amount@pre and self.total = self.total@pre and self.recipient_name = self.recipient_name@pre and self.recipient_document_number = self.recipient_document_number@pre and self.recipient_phone = self.recipient_phone@pre and self.recipient_address = self.recipient_address@pre and self.sale = self.sale@pre and self.customer = self.customer@pre"
+     },
+     {
+      "texto": "Se conservan las cantidades, los productos y los precios originales de las líneas.",
+      "ocl": "self.sale.sale_line->forAll(l | l.product = l.product@pre and l.quantity = l.quantity@pre and l.unit_price = l.unit_price@pre and l.line_amount = l.line_amount@pre)"
+     },
+     {
+      "texto": "Cada producto recupera la suma de sus cantidades incluidas en la factura.",
+      "ocl": "self.sale.sale_line->forAll(l | product.allInstances()->any(p | p = l.product).stock = product.allInstances()->any(p | p = l.product).stock@pre + self.sale.sale_line->select(k | k.product = l.product)->collect(k | k.quantity)->sum())"
+     }
+    ]
+   },
+   {
+    "identificador": "OP-16",
+    "nombre": "get_daily_summary",
+    "origen_cim": "HU-11",
+    "otras_historias": [],
+    "entidad_propietaria": "invoice",
+    "descripcion": "Calcula el total vendido y la cantidad de facturas del día solicitado, excluyendo las anuladas. Es una consulta agregada y no identifica una factura individual.",
+    "entradas": [
+     {
+      "nombre": "summary_date",
+      "tipo_logico": "fecha",
+      "tipo_elemento": null,
+      "obligatorio": true,
+      "descripcion": "Día para el que se calcula el cierre.",
+      "coincidencia": null
+     }
+    ],
+    "salida": "Objeto con el total vendido y la cantidad de facturas vigentes del día.",
+    "salida_es_coleccion": false,
+    "naturaleza": "consulta",
+    "resultado": [
+     {
+      "nombre": "sold_amount",
+      "tipo_logico": "decimal",
+      "descripcion": "Suma del total de las facturas emitidas durante el día solicitado que no están anuladas."
+     },
+     {
+      "nombre": "invoice_count",
+      "tipo_logico": "entero",
+      "descripcion": "Cantidad de facturas del día solicitado que no están anuladas."
+     }
+    ],
+    "precondiciones": [
+     {
+      "texto": "Puede consultarse cualquier día, aunque no tenga ventas.",
+      "ocl": "true"
+     }
+    ],
+    "postcondiciones": [
+     {
+      "texto": "El total vendido incluye únicamente las facturas vigentes emitidas en el día solicitado.",
+      "ocl": "result.sold_amount = invoice.allInstances()->select(i | i.issue_datetime = summary_date and i.status = 'emitida')->collect(i | i.total)->sum()"
+     },
+     {
+      "texto": "La cantidad de facturas excluye las anuladas.",
+      "ocl": "result.invoice_count = invoice.allInstances()->select(i | i.issue_datetime = summary_date and i.status = 'emitida')->size()"
+     }
+    ]
+   },
+   {
+    "identificador": "OP-17",
+    "nombre": "list_daily_best_selling_products",
+    "origen_cim": "HU-11",
+    "otras_historias": [],
+    "entidad_propietaria": "product",
+    "descripcion": "Lista los productos vendidos durante el día, agrupados por producto y ordenados de mayor a menor cantidad vendida, sin incluir facturas anuladas.",
+    "entradas": [
+     {
+      "nombre": "summary_date",
+      "tipo_logico": "fecha",
+      "tipo_elemento": null,
+      "obligatorio": true,
+      "descripcion": "Día cuyas cantidades vendidas se analizan.",
+      "coincidencia": null
+     }
+    ],
+    "salida": "Una fila por producto vendido, con nombre y cantidad total vendida, en orden descendente de cantidad.",
+    "salida_es_coleccion": true,
+    "naturaleza": "listado",
+    "resultado": [
+     {
+      "nombre": "name",
+      "tipo_logico": "texto",
+      "descripcion": "Nombre del producto."
+     },
+     {
+      "nombre": "quantity_sold",
+      "tipo_logico": "decimal",
+      "descripcion": "Suma de cantidades vendidas del producto en facturas vigentes del día."
+     }
+    ],
+    "precondiciones": [
+     {
+      "texto": "Puede consultarse cualquier día, aunque no tenga ventas.",
+      "ocl": "true"
+     }
+    ],
+    "postcondiciones": [
+     {
+      "texto": "La cantidad de cada fila suma únicamente sus líneas correspondientes al día y a facturas no anuladas.",
+      "ocl": "result->forAll(r | r.quantity_sold = sale_line.allInstances()->select(l | l.product.name = r.name and l.sale.invoice.issue_datetime = summary_date and l.sale.invoice.status = 'emitida')->collect(l | l.quantity)->sum())"
+     },
+     {
+      "texto": "Cada producto vendido aparece una sola vez y no se incluyen productos sin ventas vigentes ese día.",
+      "ocl": "result->isUnique(r | r.name) and result->forAll(r | r.quantity_sold > 0 and product.allInstances()->exists(p | p.name = r.name)) and result->size() = product.allInstances()->select(p | sale_line.allInstances()->exists(l | l.product = p and l.sale.invoice.issue_datetime = summary_date and l.sale.invoice.status = 'emitida'))->size()"
+     },
+     {
+      "texto": "Las filas se presentan de mayor a menor quantity_sold; los empates pueden aparecer en cualquier orden. El subconjunto OCL admitido no dispone de una operación de ordenación.",
+      "ocl": null
+     }
+    ]
+   }
+  ]
+ }
+}

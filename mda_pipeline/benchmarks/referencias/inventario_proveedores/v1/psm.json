@@ -1,0 +1,1263 @@
+{
+  "pila": "fastapi_postgresql",
+  "estilo_arquitectonico": "por_capas",
+  "justificacion_pila": "La arquitectura por capas sobre FastAPI y PostgreSQL es idónea para este dominio de gestión de inventario. PostgreSQL proporciona integridad referencial nativa mediante claves foráneas, restricciones CHECK para enumeraciones y valores por defecto (CURRENT_TIMESTAMP, gen_random_uuid()), garantizando la trazabilidad inmutable de movimientos y auditoría. FastAPI expone operaciones de dominio como endpoints REST con validación automática de esquemas. La separación en capas (modelos, repositorios, servicios, rutas) permite aislar la lógica de cálculo de costos promedio, generación de alertas y reportes, facilitando mantenimiento y testing. Los tipos NUMERIC con precisión aseguran exactitud en cálculos monetarios. Las restricciones de verificación materializan reglas de negocio (cantidades positivas, mínimos válidos). La trazabilidad se logra mediante columnas de auditoría (registered_by, registration_date) y registros inmutables (damage, loss) que no pueden eliminarse.",
+  "tablas": [
+    {
+      "nombre": "warehouses",
+      "origen_pim": "warehouse",
+      "columnas": [
+        {
+          "nombre": "warehouse_id",
+          "tipo_sql": "VARCHAR",
+          "longitud": 50,
+          "precision": null,
+          "nulable": false,
+          "clave_primaria": true,
+          "valor_por_defecto": null,
+          "descripcion": "Identificador único de la bodega"
+        },
+        {
+          "nombre": "name",
+          "tipo_sql": "VARCHAR",
+          "longitud": 255,
+          "precision": null,
+          "nulable": false,
+          "clave_primaria": false,
+          "valor_por_defecto": null,
+          "descripcion": "Nombre o descripción de la bodega"
+        },
+        {
+          "nombre": "location",
+          "tipo_sql": "TEXT",
+          "longitud": null,
+          "precision": null,
+          "nulable": true,
+          "clave_primaria": false,
+          "valor_por_defecto": null,
+          "descripcion": "Ubicación física de la bodega"
+        }
+      ],
+      "claves_foraneas": [],
+      "restricciones": []
+    },
+    {
+      "nombre": "materials",
+      "origen_pim": "material",
+      "columnas": [
+        {
+          "nombre": "material_id",
+          "tipo_sql": "VARCHAR",
+          "longitud": 50,
+          "precision": null,
+          "nulable": false,
+          "clave_primaria": true,
+          "valor_por_defecto": null,
+          "descripcion": "Identificador único del material en el sistema"
+        },
+        {
+          "nombre": "name",
+          "tipo_sql": "VARCHAR",
+          "longitud": 255,
+          "precision": null,
+          "nulable": false,
+          "clave_primaria": false,
+          "valor_por_defecto": null,
+          "descripcion": "Nombre descriptivo del material de construcción"
+        },
+        {
+          "nombre": "current_quantity",
+          "tipo_sql": "NUMERIC",
+          "longitud": null,
+          "precision": "15,4",
+          "nulable": false,
+          "clave_primaria": false,
+          "valor_por_defecto": {
+            "clase": "literal",
+            "valor": "0"
+          },
+          "descripcion": "Cantidad actual disponible del material en bodega"
+        },
+        {
+          "nombre": "minimum_quantity",
+          "tipo_sql": "NUMERIC",
+          "longitud": null,
+          "precision": "15,4",
+          "nulable": false,
+          "clave_primaria": false,
+          "valor_por_defecto": {
+            "clase": "literal",
+            "valor": "0"
+          },
+          "descripcion": "Cantidad mínima de stock por debajo de la cual se genera alerta de reorden"
+        },
+        {
+          "nombre": "average_cost",
+          "tipo_sql": "NUMERIC",
+          "longitud": null,
+          "precision": "12,2",
+          "nulable": false,
+          "clave_primaria": false,
+          "valor_por_defecto": {
+            "clase": "literal",
+            "valor": "0.00"
+          },
+          "descripcion": "Costo promedio ponderado del material considerando todas las compras realizadas"
+        },
+        {
+          "nombre": "unit_of_measure",
+          "tipo_sql": "VARCHAR",
+          "longitud": 50,
+          "precision": null,
+          "nulable": false,
+          "clave_primaria": false,
+          "valor_por_defecto": null,
+          "descripcion": "Unidad de medida fija del material que no puede cambiar una vez asignada"
+        },
+        {
+          "nombre": "warehouse_id",
+          "tipo_sql": "VARCHAR",
+          "longitud": 50,
+          "precision": null,
+          "nulable": false,
+          "clave_primaria": false,
+          "valor_por_defecto": null,
+          "descripcion": "Referencia a la bodega donde se almacena el material"
+        }
+      ],
+      "claves_foraneas": [
+        {
+          "columna": "warehouse_id",
+          "tabla_referenciada": "warehouses",
+          "columna_referenciada": "warehouse_id",
+          "al_borrar": "RESTRICT"
+        }
+      ],
+      "restricciones": [
+        {
+          "nombre": "ck_current_quantity_positive",
+          "tipo": "verificacion",
+          "expresion": "current_quantity >= 0",
+          "origen_cim": null
+        },
+        {
+          "nombre": "ck_minimum_quantity_positive",
+          "tipo": "verificacion",
+          "expresion": "minimum_quantity >= 0",
+          "origen_cim": null
+        },
+        {
+          "nombre": "ck_average_cost_positive",
+          "tipo": "verificacion",
+          "expresion": "average_cost >= 0",
+          "origen_cim": null
+        }
+      ]
+    },
+    {
+      "nombre": "suppliers",
+      "origen_pim": "supplier",
+      "columnas": [
+        {
+          "nombre": "supplier_id",
+          "tipo_sql": "VARCHAR",
+          "longitud": 50,
+          "precision": null,
+          "nulable": false,
+          "clave_primaria": true,
+          "valor_por_defecto": null,
+          "descripcion": "Identificador único del proveedor en el sistema"
+        },
+        {
+          "nombre": "name",
+          "tipo_sql": "VARCHAR",
+          "longitud": 255,
+          "precision": null,
+          "nulable": false,
+          "clave_primaria": false,
+          "valor_por_defecto": null,
+          "descripcion": "Nombre legal de la empresa proveedora"
+        },
+        {
+          "nombre": "ruc",
+          "tipo_sql": "VARCHAR",
+          "longitud": 50,
+          "precision": null,
+          "nulable": false,
+          "clave_primaria": false,
+          "valor_por_defecto": null,
+          "descripcion": "Número de RUC único que identifica al proveedor de forma única"
+        },
+        {
+          "nombre": "contact_person",
+          "tipo_sql": "VARCHAR",
+          "longitud": 255,
+          "precision": null,
+          "nulable": false,
+          "clave_primaria": false,
+          "valor_por_defecto": null,
+          "descripcion": "Nombre del representante o persona de contacto del proveedor"
+        },
+        {
+          "nombre": "phone",
+          "tipo_sql": "VARCHAR",
+          "longitud": 20,
+          "precision": null,
+          "nulable": false,
+          "clave_primaria": false,
+          "valor_por_defecto": null,
+          "descripcion": "Número de teléfono de contacto del proveedor"
+        },
+        {
+          "nombre": "payment_term",
+          "tipo_sql": "INTEGER",
+          "longitud": null,
+          "precision": null,
+          "nulable": false,
+          "clave_primaria": false,
+          "valor_por_defecto": null,
+          "descripcion": "Número de días de crédito que el proveedor otorga para pagar una compra"
+        }
+      ],
+      "claves_foraneas": [],
+      "restricciones": [
+        {
+          "nombre": "uq_supplier_ruc",
+          "tipo": "unica",
+          "expresion": "ruc",
+          "origen_cim": null
+        },
+        {
+          "nombre": "ck_payment_term_positive",
+          "tipo": "verificacion",
+          "expresion": "payment_term > 0",
+          "origen_cim": null
+        }
+      ]
+    },
+    {
+      "nombre": "purchase_orders",
+      "origen_pim": "purchase_order",
+      "columnas": [
+        {
+          "nombre": "purchase_order_id",
+          "tipo_sql": "VARCHAR",
+          "longitud": 50,
+          "precision": null,
+          "nulable": false,
+          "clave_primaria": true,
+          "valor_por_defecto": null,
+          "descripcion": "Identificador único de la orden de compra"
+        },
+        {
+          "nombre": "material_id",
+          "tipo_sql": "VARCHAR",
+          "longitud": 50,
+          "precision": null,
+          "nulable": false,
+          "clave_primaria": false,
+          "valor_por_defecto": null,
+          "descripcion": "Referencia al material que se está comprando"
+        },
+        {
+          "nombre": "supplier_id",
+          "tipo_sql": "VARCHAR",
+          "longitud": 50,
+          "precision": null,
+          "nulable": false,
+          "clave_primaria": false,
+          "valor_por_defecto": null,
+          "descripcion": "Referencia al proveedor del que se está comprando"
+        },
+        {
+          "nombre": "quantity",
+          "tipo_sql": "NUMERIC",
+          "longitud": null,
+          "precision": "15,4",
+          "nulable": false,
+          "clave_primaria": false,
+          "valor_por_defecto": null,
+          "descripcion": "Cantidad de material solicitada en la orden de compra"
+        },
+        {
+          "nombre": "approved_by",
+          "tipo_sql": "VARCHAR",
+          "longitud": 100,
+          "precision": null,
+          "nulable": false,
+          "clave_primaria": false,
+          "valor_por_defecto": null,
+          "descripcion": "Identificador del jefe de compras que aprobó la orden"
+        },
+        {
+          "nombre": "approval_date",
+          "tipo_sql": "TIMESTAMP",
+          "longitud": null,
+          "precision": null,
+          "nulable": false,
+          "clave_primaria": false,
+          "valor_por_defecto": {
+            "clase": "funcion",
+            "valor": "CURRENT_TIMESTAMP"
+          },
+          "descripcion": "Fecha y hora en que se aprobó la orden de compra"
+        }
+      ],
+      "claves_foraneas": [
+        {
+          "columna": "material_id",
+          "tabla_referenciada": "materials",
+          "columna_referenciada": "material_id",
+          "al_borrar": "RESTRICT"
+        },
+        {
+          "columna": "supplier_id",
+          "tabla_referenciada": "suppliers",
+          "columna_referenciada": "supplier_id",
+          "al_borrar": "RESTRICT"
+        }
+      ],
+      "restricciones": [
+        {
+          "nombre": "ck_purchase_order_quantity_positive",
+          "tipo": "verificacion",
+          "expresion": "quantity > 0",
+          "origen_cim": null
+        }
+      ]
+    },
+    {
+      "nombre": "inbound_movements",
+      "origen_pim": "inbound_movement",
+      "columnas": [
+        {
+          "nombre": "inbound_movement_id",
+          "tipo_sql": "VARCHAR",
+          "longitud": 50,
+          "precision": null,
+          "nulable": false,
+          "clave_primaria": true,
+          "valor_por_defecto": null,
+          "descripcion": "Identificador único del movimiento de entrada"
+        },
+        {
+          "nombre": "material_id",
+          "tipo_sql": "VARCHAR",
+          "longitud": 50,
+          "precision": null,
+          "nulable": false,
+          "clave_primaria": false,
+          "valor_por_defecto": null,
+          "descripcion": "Referencia al material que ingresa a bodega"
+        },
+        {
+          "nombre": "supplier_id",
+          "tipo_sql": "VARCHAR",
+          "longitud": 50,
+          "precision": null,
+          "nulable": false,
+          "clave_primaria": false,
+          "valor_por_defecto": null,
+          "descripcion": "Referencia al proveedor del que proviene el material"
+        },
+        {
+          "nombre": "quantity",
+          "tipo_sql": "NUMERIC",
+          "longitud": null,
+          "precision": "15,4",
+          "nulable": false,
+          "clave_primaria": false,
+          "valor_por_defecto": null,
+          "descripcion": "Cantidad de material que ingresa a bodega"
+        },
+        {
+          "nombre": "unit_price",
+          "tipo_sql": "NUMERIC",
+          "longitud": null,
+          "precision": "12,2",
+          "nulable": false,
+          "clave_primaria": false,
+          "valor_por_defecto": null,
+          "descripcion": "Precio unitario pagado por el material en esta compra"
+        },
+        {
+          "nombre": "registered_by",
+          "tipo_sql": "VARCHAR",
+          "longitud": 100,
+          "precision": null,
+          "nulable": false,
+          "clave_primaria": false,
+          "valor_por_defecto": null,
+          "descripcion": "Identificador del bodeguero que registró la entrada"
+        },
+        {
+          "nombre": "registration_date",
+          "tipo_sql": "TIMESTAMP",
+          "longitud": null,
+          "precision": null,
+          "nulable": false,
+          "clave_primaria": false,
+          "valor_por_defecto": {
+            "clase": "funcion",
+            "valor": "CURRENT_TIMESTAMP"
+          },
+          "descripcion": "Fecha y hora en que se registró la entrada a bodega"
+        }
+      ],
+      "claves_foraneas": [
+        {
+          "columna": "material_id",
+          "tabla_referenciada": "materials",
+          "columna_referenciada": "material_id",
+          "al_borrar": "RESTRICT"
+        },
+        {
+          "columna": "supplier_id",
+          "tabla_referenciada": "suppliers",
+          "columna_referenciada": "supplier_id",
+          "al_borrar": "RESTRICT"
+        }
+      ],
+      "restricciones": [
+        {
+          "nombre": "ck_inbound_quantity_positive",
+          "tipo": "verificacion",
+          "expresion": "quantity > 0",
+          "origen_cim": null
+        },
+        {
+          "nombre": "ck_inbound_unit_price_positive",
+          "tipo": "verificacion",
+          "expresion": "unit_price > 0",
+          "origen_cim": null
+        }
+      ]
+    },
+    {
+      "nombre": "outbound_movements",
+      "origen_pim": "outbound_movement",
+      "columnas": [
+        {
+          "nombre": "outbound_movement_id",
+          "tipo_sql": "VARCHAR",
+          "longitud": 50,
+          "precision": null,
+          "nulable": false,
+          "clave_primaria": true,
+          "valor_por_defecto": null,
+          "descripcion": "Identificador único del movimiento de salida"
+        },
+        {
+          "nombre": "material_id",
+          "tipo_sql": "VARCHAR",
+          "longitud": 50,
+          "precision": null,
+          "nulable": false,
+          "clave_primaria": false,
+          "valor_por_defecto": null,
+          "descripcion": "Referencia al material que sale de bodega"
+        },
+        {
+          "nombre": "quantity",
+          "tipo_sql": "NUMERIC",
+          "longitud": null,
+          "precision": "15,4",
+          "nulable": false,
+          "clave_primaria": false,
+          "valor_por_defecto": null,
+          "descripcion": "Cantidad de material que sale de bodega"
+        },
+        {
+          "nombre": "registered_by",
+          "tipo_sql": "VARCHAR",
+          "longitud": 100,
+          "precision": null,
+          "nulable": false,
+          "clave_primaria": false,
+          "valor_por_defecto": null,
+          "descripcion": "Identificador del bodeguero que registró la salida"
+        },
+        {
+          "nombre": "registration_date",
+          "tipo_sql": "TIMESTAMP",
+          "longitud": null,
+          "precision": null,
+          "nulable": false,
+          "clave_primaria": false,
+          "valor_por_defecto": {
+            "clase": "funcion",
+            "valor": "CURRENT_TIMESTAMP"
+          },
+          "descripcion": "Fecha y hora en que se registró la salida de bodega"
+        }
+      ],
+      "claves_foraneas": [
+        {
+          "columna": "material_id",
+          "tabla_referenciada": "materials",
+          "columna_referenciada": "material_id",
+          "al_borrar": "RESTRICT"
+        }
+      ],
+      "restricciones": [
+        {
+          "nombre": "ck_outbound_quantity_positive",
+          "tipo": "verificacion",
+          "expresion": "quantity > 0",
+          "origen_cim": null
+        }
+      ]
+    },
+    {
+      "nombre": "damages",
+      "origen_pim": "damage",
+      "columnas": [
+        {
+          "nombre": "damage_id",
+          "tipo_sql": "VARCHAR",
+          "longitud": 50,
+          "precision": null,
+          "nulable": false,
+          "clave_primaria": true,
+          "valor_por_defecto": null,
+          "descripcion": "Identificador único del registro de daño"
+        },
+        {
+          "nombre": "material_id",
+          "tipo_sql": "VARCHAR",
+          "longitud": 50,
+          "precision": null,
+          "nulable": false,
+          "clave_primaria": false,
+          "valor_por_defecto": null,
+          "descripcion": "Referencia al material que se dañó"
+        },
+        {
+          "nombre": "quantity",
+          "tipo_sql": "NUMERIC",
+          "longitud": null,
+          "precision": "15,4",
+          "nulable": false,
+          "clave_primaria": false,
+          "valor_por_defecto": null,
+          "descripcion": "Cantidad de material dañado"
+        },
+        {
+          "nombre": "reason",
+          "tipo_sql": "TEXT",
+          "longitud": null,
+          "precision": null,
+          "nulable": false,
+          "clave_primaria": false,
+          "valor_por_defecto": null,
+          "descripcion": "Motivo o descripción del daño ocurrido"
+        },
+        {
+          "nombre": "registered_by",
+          "tipo_sql": "VARCHAR",
+          "longitud": 100,
+          "precision": null,
+          "nulable": false,
+          "clave_primaria": false,
+          "valor_por_defecto": null,
+          "descripcion": "Identificador del bodeguero que registró el daño"
+        },
+        {
+          "nombre": "registration_date",
+          "tipo_sql": "TIMESTAMP",
+          "longitud": null,
+          "precision": null,
+          "nulable": false,
+          "clave_primaria": false,
+          "valor_por_defecto": {
+            "clase": "funcion",
+            "valor": "CURRENT_TIMESTAMP"
+          },
+          "descripcion": "Fecha y hora en que se registró el daño"
+        }
+      ],
+      "claves_foraneas": [
+        {
+          "columna": "material_id",
+          "tabla_referenciada": "materials",
+          "columna_referenciada": "material_id",
+          "al_borrar": "RESTRICT"
+        }
+      ],
+      "restricciones": [
+        {
+          "nombre": "ck_damage_quantity_positive",
+          "tipo": "verificacion",
+          "expresion": "quantity > 0",
+          "origen_cim": null
+        }
+      ]
+    },
+    {
+      "nombre": "losses",
+      "origen_pim": "loss",
+      "columnas": [
+        {
+          "nombre": "loss_id",
+          "tipo_sql": "VARCHAR",
+          "longitud": 50,
+          "precision": null,
+          "nulable": false,
+          "clave_primaria": true,
+          "valor_por_defecto": null,
+          "descripcion": "Identificador único del registro de pérdida"
+        },
+        {
+          "nombre": "material_id",
+          "tipo_sql": "VARCHAR",
+          "longitud": 50,
+          "precision": null,
+          "nulable": false,
+          "clave_primaria": false,
+          "valor_por_defecto": null,
+          "descripcion": "Referencia al material que se perdió"
+        },
+        {
+          "nombre": "quantity",
+          "tipo_sql": "NUMERIC",
+          "longitud": null,
+          "precision": "15,4",
+          "nulable": false,
+          "clave_primaria": false,
+          "valor_por_defecto": null,
+          "descripcion": "Cantidad de material perdido"
+        },
+        {
+          "nombre": "reason",
+          "tipo_sql": "TEXT",
+          "longitud": null,
+          "precision": null,
+          "nulable": false,
+          "clave_primaria": false,
+          "valor_por_defecto": null,
+          "descripcion": "Motivo o descripción de la pérdida"
+        },
+        {
+          "nombre": "registered_by",
+          "tipo_sql": "VARCHAR",
+          "longitud": 100,
+          "precision": null,
+          "nulable": false,
+          "clave_primaria": false,
+          "valor_por_defecto": null,
+          "descripcion": "Identificador del bodeguero que registró la pérdida"
+        },
+        {
+          "nombre": "registration_date",
+          "tipo_sql": "TIMESTAMP",
+          "longitud": null,
+          "precision": null,
+          "nulable": false,
+          "clave_primaria": false,
+          "valor_por_defecto": {
+            "clase": "funcion",
+            "valor": "CURRENT_TIMESTAMP"
+          },
+          "descripcion": "Fecha y hora en que se registró la pérdida"
+        }
+      ],
+      "claves_foraneas": [
+        {
+          "columna": "material_id",
+          "tabla_referenciada": "materials",
+          "columna_referenciada": "material_id",
+          "al_borrar": "RESTRICT"
+        }
+      ],
+      "restricciones": [
+        {
+          "nombre": "ck_loss_quantity_positive",
+          "tipo": "verificacion",
+          "expresion": "quantity > 0",
+          "origen_cim": null
+        }
+      ]
+    },
+    {
+      "nombre": "stock_alerts",
+      "origen_pim": "stock_alert",
+      "columnas": [
+        {
+          "nombre": "stock_alert_id",
+          "tipo_sql": "VARCHAR",
+          "longitud": 50,
+          "precision": null,
+          "nulable": false,
+          "clave_primaria": true,
+          "valor_por_defecto": null,
+          "descripcion": "Identificador único de la alerta de stock"
+        },
+        {
+          "nombre": "material_id",
+          "tipo_sql": "VARCHAR",
+          "longitud": 50,
+          "precision": null,
+          "nulable": false,
+          "clave_primaria": false,
+          "valor_por_defecto": null,
+          "descripcion": "Referencia al material cuyo inventario está bajo el mínimo"
+        },
+        {
+          "nombre": "current_quantity",
+          "tipo_sql": "NUMERIC",
+          "longitud": null,
+          "precision": "15,4",
+          "nulable": false,
+          "clave_primaria": false,
+          "valor_por_defecto": null,
+          "descripcion": "Cantidad actual del material cuando se generó la alerta"
+        },
+        {
+          "nombre": "minimum_quantity",
+          "tipo_sql": "NUMERIC",
+          "longitud": null,
+          "precision": "15,4",
+          "nulable": false,
+          "clave_primaria": false,
+          "valor_por_defecto": null,
+          "descripcion": "Cantidad mínima establecida para el material"
+        },
+        {
+          "nombre": "suggested_supplier_id",
+          "tipo_sql": "VARCHAR",
+          "longitud": 50,
+          "precision": null,
+          "nulable": false,
+          "clave_primaria": false,
+          "valor_por_defecto": null,
+          "descripcion": "Referencia al proveedor que ha ofrecido el mejor precio unitario recientemente"
+        },
+        {
+          "nombre": "alert_date",
+          "tipo_sql": "TIMESTAMP",
+          "longitud": null,
+          "precision": null,
+          "nulable": false,
+          "clave_primaria": false,
+          "valor_por_defecto": {
+            "clase": "funcion",
+            "valor": "CURRENT_TIMESTAMP"
+          },
+          "descripcion": "Fecha y hora en que se generó la alerta"
+        },
+        {
+          "nombre": "is_active",
+          "tipo_sql": "BOOLEAN",
+          "longitud": null,
+          "precision": null,
+          "nulable": false,
+          "clave_primaria": false,
+          "valor_por_defecto": {
+            "clase": "literal",
+            "valor": "true"
+          },
+          "descripcion": "Indica si la alerta está activa o ha sido resuelta"
+        }
+      ],
+      "claves_foraneas": [
+        {
+          "columna": "material_id",
+          "tabla_referenciada": "materials",
+          "columna_referenciada": "material_id",
+          "al_borrar": "RESTRICT"
+        },
+        {
+          "columna": "suggested_supplier_id",
+          "tabla_referenciada": "suppliers",
+          "columna_referenciada": "supplier_id",
+          "al_borrar": "RESTRICT"
+        }
+      ],
+      "restricciones": []
+    },
+    {
+      "nombre": "valuation_reports",
+      "origen_pim": "valuation_report",
+      "columnas": [
+        {
+          "nombre": "valuation_report_id",
+          "tipo_sql": "VARCHAR",
+          "longitud": 50,
+          "precision": null,
+          "nulable": false,
+          "clave_primaria": true,
+          "valor_por_defecto": null,
+          "descripcion": "Identificador único del reporte de valoración"
+        },
+        {
+          "nombre": "report_month",
+          "tipo_sql": "DATE",
+          "longitud": null,
+          "precision": null,
+          "nulable": false,
+          "clave_primaria": false,
+          "valor_por_defecto": null,
+          "descripcion": "Mes y año del reporte de valoración"
+        },
+        {
+          "nombre": "total_value",
+          "tipo_sql": "NUMERIC",
+          "longitud": null,
+          "precision": "15,2",
+          "nulable": false,
+          "clave_primaria": false,
+          "valor_por_defecto": null,
+          "descripcion": "Valor total del inventario calculado como suma de cantidad por costo promedio de cada material"
+        },
+        {
+          "nombre": "generated_date",
+          "tipo_sql": "TIMESTAMP",
+          "longitud": null,
+          "precision": null,
+          "nulable": false,
+          "clave_primaria": false,
+          "valor_por_defecto": {
+            "clase": "funcion",
+            "valor": "CURRENT_TIMESTAMP"
+          },
+          "descripcion": "Fecha y hora en que se generó el reporte"
+        }
+      ],
+      "claves_foraneas": [],
+      "restricciones": []
+    },
+    {
+      "nombre": "purchase_reports",
+      "origen_pim": "purchase_report",
+      "columnas": [
+        {
+          "nombre": "purchase_report_id",
+          "tipo_sql": "VARCHAR",
+          "longitud": 50,
+          "precision": null,
+          "nulable": false,
+          "clave_primaria": true,
+          "valor_por_defecto": null,
+          "descripcion": "Identificador único del reporte de compras"
+        },
+        {
+          "nombre": "report_month",
+          "tipo_sql": "DATE",
+          "longitud": null,
+          "precision": null,
+          "nulable": false,
+          "clave_primaria": false,
+          "valor_por_defecto": null,
+          "descripcion": "Mes y año del reporte de compras"
+        },
+        {
+          "nombre": "generated_date",
+          "tipo_sql": "TIMESTAMP",
+          "longitud": null,
+          "precision": null,
+          "nulable": false,
+          "clave_primaria": false,
+          "valor_por_defecto": {
+            "clase": "funcion",
+            "valor": "CURRENT_TIMESTAMP"
+          },
+          "descripcion": "Fecha y hora en que se generó el reporte"
+        }
+      ],
+      "claves_foraneas": [],
+      "restricciones": []
+    },
+    {
+      "nombre": "movement_reports",
+      "origen_pim": "movement_report",
+      "columnas": [
+        {
+          "nombre": "movement_report_id",
+          "tipo_sql": "VARCHAR",
+          "longitud": 50,
+          "precision": null,
+          "nulable": false,
+          "clave_primaria": true,
+          "valor_por_defecto": null,
+          "descripcion": "Identificador único del reporte de movimientos"
+        },
+        {
+          "nombre": "report_period_start",
+          "tipo_sql": "DATE",
+          "longitud": null,
+          "precision": null,
+          "nulable": false,
+          "clave_primaria": false,
+          "valor_por_defecto": null,
+          "descripcion": "Fecha de inicio del período analizado"
+        },
+        {
+          "nombre": "report_period_end",
+          "tipo_sql": "DATE",
+          "longitud": null,
+          "precision": null,
+          "nulable": false,
+          "clave_primaria": false,
+          "valor_por_defecto": null,
+          "descripcion": "Fecha de fin del período analizado"
+        },
+        {
+          "nombre": "generated_date",
+          "tipo_sql": "TIMESTAMP",
+          "longitud": null,
+          "precision": null,
+          "nulable": false,
+          "clave_primaria": false,
+          "valor_por_defecto": {
+            "clase": "funcion",
+            "valor": "CURRENT_TIMESTAMP"
+          },
+          "descripcion": "Fecha y hora en que se generó el reporte"
+        }
+      ],
+      "claves_foraneas": [],
+      "restricciones": []
+    }
+  ],
+  "rutas": [
+    {
+      "metodo": "POST",
+      "ruta": "/inbound-movements",
+      "origen_pim": "OP-01",
+      "descripcion": "Registra la entrada de un material a bodega desde un proveedor, incluyendo cantidad, precio unitario y trazabilidad del registro.",
+      "esquema_entrada": [
+        "material_id",
+        "supplier_id",
+        "quantity",
+        "unit_price",
+        "registered_by"
+      ],
+      "esquema_salida": [
+        "inbound_movement_id",
+        "material_id",
+        "supplier_id",
+        "quantity",
+        "unit_price",
+        "registered_by",
+        "registration_date"
+      ],
+      "campos_derivados": [],
+      "codigo_exito": 201
+    },
+    {
+      "metodo": "POST",
+      "ruta": "/outbound-movements",
+      "origen_pim": "OP-02",
+      "descripcion": "Registra la salida de un material de bodega hacia un cliente, incluyendo cantidad y trazabilidad del registro.",
+      "esquema_entrada": [
+        "material_id",
+        "quantity",
+        "registered_by"
+      ],
+      "esquema_salida": [
+        "outbound_movement_id",
+        "material_id",
+        "quantity",
+        "registered_by",
+        "registration_date"
+      ],
+      "campos_derivados": [],
+      "codigo_exito": 201
+    },
+    {
+      "metodo": "POST",
+      "ruta": "/damages",
+      "origen_pim": "OP-03",
+      "descripcion": "Registra un daño de material en bodega, incluyendo cantidad, motivo y trazabilidad del registro sin permitir eliminación posterior.",
+      "esquema_entrada": [
+        "material_id",
+        "quantity",
+        "reason",
+        "registered_by"
+      ],
+      "esquema_salida": [
+        "damage_id",
+        "material_id",
+        "quantity",
+        "reason",
+        "registered_by",
+        "registration_date"
+      ],
+      "campos_derivados": [],
+      "codigo_exito": 201
+    },
+    {
+      "metodo": "POST",
+      "ruta": "/losses",
+      "origen_pim": "OP-04",
+      "descripcion": "Registra una pérdida de material en bodega, incluyendo cantidad, motivo y trazabilidad del registro sin permitir eliminación posterior.",
+      "esquema_entrada": [
+        "material_id",
+        "quantity",
+        "reason",
+        "registered_by"
+      ],
+      "esquema_salida": [
+        "loss_id",
+        "material_id",
+        "quantity",
+        "reason",
+        "registered_by",
+        "registration_date"
+      ],
+      "campos_derivados": [],
+      "codigo_exito": 201
+    },
+    {
+      "metodo": "GET",
+      "ruta": "/materials",
+      "origen_pim": "OP-05",
+      "descripcion": "Consulta el inventario actual de todos los materiales en bodega, mostrando cantidad, unidad de medida y costo promedio.",
+      "esquema_entrada": [],
+      "esquema_salida": [
+        "material_id",
+        "name",
+        "current_quantity",
+        "unit_of_measure",
+        "average_cost",
+        "minimum_quantity"
+      ],
+      "campos_derivados": [],
+      "codigo_exito": 200
+    },
+    {
+      "metodo": "GET",
+      "ruta": "/stock-alerts",
+      "origen_pim": "OP-06",
+      "descripcion": "Obtiene todas las alertas de stock activas, mostrando el material, cantidad actual, mínimo establecido y proveedor sugerido con mejor precio.",
+      "esquema_entrada": [],
+      "esquema_salida": [
+        "stock_alert_id",
+        "material_id",
+        "current_quantity",
+        "minimum_quantity",
+        "suggested_supplier_id",
+        "alert_date",
+        "is_active"
+      ],
+      "campos_derivados": [],
+      "codigo_exito": 200
+    },
+    {
+      "metodo": "PATCH",
+      "ruta": "/materials/{material_id}/minimum-quantity",
+      "origen_pim": "OP-07",
+      "descripcion": "Establece o modifica la cantidad mínima de stock para un material, que determina cuándo se genera una alerta de reorden.",
+      "esquema_entrada": [
+        "minimum_quantity"
+      ],
+      "esquema_salida": [
+        "material_id",
+        "minimum_quantity"
+      ],
+      "campos_derivados": [],
+      "codigo_exito": 200
+    },
+    {
+      "metodo": "POST",
+      "ruta": "/purchase-orders",
+      "origen_pim": "OP-08",
+      "descripcion": "Aprueba una orden de compra a un proveedor especificando material, cantidad y proveedor, registrando quién aprobó y cuándo.",
+      "esquema_entrada": [
+        "material_id",
+        "supplier_id",
+        "quantity",
+        "approved_by"
+      ],
+      "esquema_salida": [
+        "purchase_order_id",
+        "material_id",
+        "supplier_id",
+        "quantity",
+        "approved_by",
+        "approval_date"
+      ],
+      "campos_derivados": [],
+      "codigo_exito": 201
+    },
+    {
+      "metodo": "POST",
+      "ruta": "/suppliers",
+      "origen_pim": "OP-09",
+      "descripcion": "Registra un nuevo proveedor con su información completa: nombre, RUC, contacto, teléfono y plazo de pago.",
+      "esquema_entrada": [
+        "name",
+        "ruc",
+        "contact_person",
+        "phone",
+        "payment_term"
+      ],
+      "esquema_salida": [
+        "supplier_id",
+        "name",
+        "ruc",
+        "contact_person",
+        "phone",
+        "payment_term"
+      ],
+      "campos_derivados": [],
+      "codigo_exito": 201
+    },
+    {
+      "metodo": "PUT",
+      "ruta": "/suppliers/{supplier_id}",
+      "origen_pim": "OP-10",
+      "descripcion": "Modifica la información de un proveedor existente: nombre, contacto, teléfono y plazo de pago.",
+      "esquema_entrada": [
+        "name",
+        "contact_person",
+        "phone",
+        "payment_term"
+      ],
+      "esquema_salida": [
+        "supplier_id",
+        "name",
+        "ruc",
+        "contact_person",
+        "phone",
+        "payment_term"
+      ],
+      "campos_derivados": [],
+      "codigo_exito": 200
+    },
+    {
+      "metodo": "POST",
+      "ruta": "/valuation-reports",
+      "origen_pim": "OP-11",
+      "descripcion": "Genera un reporte mensual del valor total del inventario en bodega, calculado multiplicando cantidad por costo promedio de cada material.",
+      "esquema_entrada": [
+        "report_month"
+      ],
+      "esquema_salida": [
+        "valuation_report_id",
+        "report_month",
+        "total_value",
+        "generated_date"
+      ],
+      "campos_derivados": [
+        {
+          "nombre": "total_value",
+          "tipo_logico": "decimal",
+          "descripcion": "Suma de cantidad actual multiplicada por costo promedio de cada material en bodega"
+        }
+      ],
+      "codigo_exito": 201
+    },
+    {
+      "metodo": "POST",
+      "ruta": "/purchase-reports",
+      "origen_pim": "OP-12",
+      "descripcion": "Genera un reporte mensual del volumen y costo total de compras realizadas a cada proveedor.",
+      "esquema_entrada": [
+        "report_month"
+      ],
+      "esquema_salida": [
+        "purchase_report_id",
+        "report_month",
+        "generated_date"
+      ],
+      "campos_derivados": [],
+      "codigo_exito": 201
+    },
+    {
+      "metodo": "POST",
+      "ruta": "/movement-reports",
+      "origen_pim": "OP-13",
+      "descripcion": "Genera un reporte de materiales que no han tenido movimiento de entrada ni salida en un período específico.",
+      "esquema_entrada": [
+        "period_start",
+        "period_end"
+      ],
+      "esquema_salida": [
+        "movement_report_id",
+        "report_period_start",
+        "report_period_end",
+        "generated_date"
+      ],
+      "campos_derivados": [],
+      "codigo_exito": 201
+    }
+  ],
+  "estructura_directorios": [
+    "app/__init__.py",
+    "app/main.py",
+    "app/config.py",
+    "app/models/__init__.py",
+    "app/models/warehouse.py",
+    "app/models/material.py",
+    "app/models/supplier.py",
+    "app/models/purchase_order.py",
+    "app/models/inbound_movement.py",
+    "app/models/outbound_movement.py",
+    "app/models/damage.py",
+    "app/models/loss.py",
+    "app/models/stock_alert.py",
+    "app/models/valuation_report.py",
+    "app/models/purchase_report.py",
+    "app/models/movement_report.py",
+    "app/schemas/__init__.py",
+    "app/schemas/warehouse.py",
+    "app/schemas/material.py",
+    "app/schemas/supplier.py",
+    "app/schemas/purchase_order.py",
+    "app/schemas/inbound_movement.py",
+    "app/schemas/outbound_movement.py",
+    "app/schemas/damage.py",
+    "app/schemas/loss.py",
+    "app/schemas/stock_alert.py",
+    "app/schemas/valuation_report.py",
+    "app/schemas/purchase_report.py",
+    "app/schemas/movement_report.py",
+    "app/repositories/__init__.py",
+    "app/repositories/warehouse_repository.py",
+    "app/repositories/material_repository.py",
+    "app/repositories/supplier_repository.py",
+    "app/repositories/purchase_order_repository.py",
+    "app/repositories/inbound_movement_repository.py",
+    "app/repositories/outbound_movement_repository.py",
+    "app/repositories/damage_repository.py",
+    "app/repositories/loss_repository.py",
+    "app/repositories/stock_alert_repository.py",
+    "app/repositories/valuation_report_repository.py",
+    "app/repositories/purchase_report_repository.py",
+    "app/repositories/movement_report_repository.py",
+    "app/services/__init__.py",
+    "app/services/warehouse_service.py",
+    "app/services/material_service.py",
+    "app/services/supplier_service.py",
+    "app/services/purchase_order_service.py",
+    "app/services/inbound_movement_service.py",
+    "app/services/outbound_movement_service.py",
+    "app/services/damage_service.py",
+    "app/services/loss_service.py",
+    "app/services/stock_alert_service.py",
+    "app/services/valuation_report_service.py",
+    "app/services/purchase_report_service.py",
+    "app/services/movement_report_service.py",
+    "app/routes/__init__.py",
+    "app/routes/materials.py",
+    "app/routes/suppliers.py",
+    "app/routes/purchase_orders.py",
+    "app/routes/inbound_movements.py",
+    "app/routes/outbound_movements.py",
+    "app/routes/damages.py",
+    "app/routes/losses.py",
+    "app/routes/stock_alerts.py",
+    "app/routes/valuation_reports.py",
+    "app/routes/purchase_reports.py",
+    "app/routes/movement_reports.py",
+    "app/utils/__init__.py",
+    "app/utils/database.py",
+    "app/utils/exceptions.py",
+    "requirements.txt",
+    "alembic.ini",
+    "alembic/env.py",
+    "alembic/script.py.mako",
+    "alembic/versions/__init__.py"
+  ]
+}

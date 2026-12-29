@@ -1,0 +1,114 @@
+{
+ "experimento": "oe3-aux",
+ "agente": "ARQ",
+ "modelo": "gpt-6.1-sol",
+ "caso": "tienda_mascotas",
+ "repeticion": 3,
+ "ensayo_id": "ens-e15319e25104",
+ "version_entrada": "v5",
+ "hash_entrada": "d1d9a97d54650d0c38a893976fc615cc62e3799d2fd0416dc0fa2cb6bb4ba449",
+ "max_intentos": 3,
+ "prompt": {
+  "version": 1,
+  "estado": "publicada",
+  "hash": "8565671c99c160f51858b24c4c400acdfa9ec793bfea916cf4b73e353f719182"
+ },
+ "creado": "2026-11-10T22:38:11.113723+00:00",
+ "version_modelos": 5,
+ "version_precios": 2,
+ "instrumento_aceptacion": "deepseek-flash",
+ "fase": "oe3-aux",
+ "exploratorio": false,
+ "estado": "valido",
+ "intentos": 1,
+ "detalle_intentos": [
+  {
+   "intento": 1,
+   "desenlace": "valido",
+   "tokens": {
+    "input": 5573,
+    "output": 1034,
+    "total": 6607,
+    "cache_read": 5570
+   },
+   "segundos": 20.893,
+   "retroalimentacion": "",
+   "costo_usd": 0.010903
+  }
+ ],
+ "tokens": {
+  "input": 5573,
+  "output": 1034,
+  "total": 6607,
+  "cache_read": 5570
+ },
+ "segundos": 20.901,
+ "costo_usd": 0.010903,
+ "artefacto": {
+  "estilo_recomendado": "por_capas",
+  "justificacion": "Recomiendo una arquitectura por capas porque la tienda tiene un sistema acotado: 4 entidades, 2 relaciones y 22 operaciones, con acceso web y sin integraciones ni cambios de almacenamiento previstos en los requisitos. Las 16 reglas requieren cuidado, especialmente al vender, ajustar existencias y conservar precios históricos, pero pueden concentrarse en servicios bien delimitados sin añadir interfaces para cada acceso a datos. La fiabilidad dependerá de guardar juntos el movimiento y el cambio de stock, y de controlar las ventas simultáneas; ninguno de los dos estilos lo garantiza por sí solo. La arquitectura hexagonal facilitaría probar las reglas sin base de datos, pero introduciría más archivos y separaciones para este alcance. Si la elige, ganará aislamiento del negocio a cambio de mayor trabajo inicial; con capas, cede parte de esa independencia y necesitará más pruebas con la base de datos.",
+  "factores": [
+   {
+    "referencia": "RNF-05",
+    "observacion": "Solo se exige una aplicación web; no hay otros canales declarados que justifiquen separar adaptadores de entrada.",
+    "favorece": "por_capas"
+   },
+   {
+    "referencia": "RNF-03",
+    "observacion": "Guardar el movimiento y actualizar el stock en una misma transacción se resuelve directamente desde los servicios y el ORM; separar puertos no garantiza esa consistencia.",
+    "favorece": "por_capas"
+   },
+   {
+    "referencia": "RN-01",
+    "observacion": "La unicidad de categorías es una restricción sencilla que puede apoyarse en la base de datos, sin un dominio independiente.",
+    "favorece": "por_capas"
+   },
+   {
+    "referencia": "RN-07",
+    "observacion": "El rechazo de salidas superiores al stock merece pruebas aisladas de la regla, además de pruebas de concurrencia con la base de datos.",
+    "favorece": "hexagonal"
+   },
+   {
+    "referencia": "RN-08",
+    "observacion": "Aislar la captura del precio al vender facilita comprobar que los cambios posteriores del catálogo no alteran las ventas registradas.",
+    "favorece": "hexagonal"
+   },
+   {
+    "referencia": "RN-12",
+    "observacion": "La prohibición de movimientos para productos inactivos es una regla compartida por los cuatro tipos de movimiento y se beneficia de pruebas independientes.",
+    "favorece": "hexagonal"
+   }
+  ],
+  "evaluaciones": [
+   {
+    "estilo": "por_capas",
+    "adecuacion": "alta",
+    "ventajas": [
+     "Permite implementar el catálogo y la administración de usuarios con pocos componentes para las 4 entidades.",
+     "Facilita coordinar desde un servicio la transacción que registra un movimiento y actualiza la existencia.",
+     "Permite resolver los reportes por categoría y fechas con consultas directas del ORM."
+    ],
+    "desventajas": [
+     "Las pruebas completas de ventas y ajustes dependerán más de una base de datos de prueba.",
+     "Si las reglas se dispersan entre rutas y modelos, puede aplicarse de forma inconsistente la prohibición de movimientos sobre productos inactivos.",
+     "Añadir otra aplicación o cambiar la persistencia exigiría revisar servicios ligados al ORM."
+    ]
+   },
+   {
+    "estilo": "hexagonal",
+    "adecuacion": "media",
+    "ventajas": [
+     "Permite probar sin base de datos el rechazo por stock insuficiente, los ajustes sin motivo y los movimientos de productos inactivos.",
+     "Separa las reglas del precio histórico y del cálculo de ventas del framework web y del almacenamiento.",
+     "Facilitaría reutilizar los casos de uso de movimientos si posteriormente se incorporara otra aplicación."
+    ],
+    "desventajas": [
+     "Añade interfaces, adaptadores y conversiones para un modelo de solo 4 entidades y 2 relaciones.",
+     "Introduce trabajo adicional en altas y consultas sencillas de categorías y usuarios, sin una necesidad declarada de múltiples canales.",
+     "No evita implementar y probar transacciones y control de concurrencia en la persistencia para impedir ventas simultáneas que dejen stock negativo."
+    ]
+   }
+  ],
+  "estilo_elegido": null
+ }
+}

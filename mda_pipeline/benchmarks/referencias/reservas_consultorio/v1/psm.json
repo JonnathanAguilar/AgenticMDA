@@ -1,0 +1,712 @@
+{
+  "pila": "fastapi_postgresql",
+  "estilo_arquitectonico": "por_capas",
+  "justificacion_pila": "El mapeo físico se ajusta a FastAPI con PostgreSQL porque: (1) Las entidades con relaciones complejas (appointment con 4 claves foráneas) requieren integridad referencial que PostgreSQL garantiza nativamente. (2) Los estados de cita (agendada, confirmada, atendida, no_asistio) se modelan como VARCHAR con CHECK, permitiendo validación en la base de datos. (3) La información sensible (allergies, medical_conditions) se almacena en la tabla patients pero se controla el acceso en la capa de aplicación FastAPI mediante decoradores de autorización. (4) Los reportes semanales se materializan como tabla persistente (weekly_reports) con cálculos agregados (total_attended, total_no_show) que se populan mediante triggers o lógica de aplicación, evitando cálculos en tiempo de consulta. (5) Las duraciones se almacenan como INTEGER en minutos para facilitar cálculos de disponibilidad. (6) Los identificadores únicos (patient_id, dentist_id, etc.) se generan como UUID para escalabilidad distribuida. (7) Las fechas de nacimiento y horarios se tipan como DATE y TIMESTAMP respectivamente para validación nativa del motor. (8) Las restricciones UNIQUE en cedula y professional_license garantizan identificadores naturales sin duplicados.",
+  "tablas": [
+    {
+      "nombre": "patients",
+      "origen_pim": "patient",
+      "columnas": [
+        {
+          "nombre": "patient_id",
+          "tipo_sql": "UUID",
+          "longitud": null,
+          "precision": null,
+          "nulable": false,
+          "clave_primaria": true,
+          "valor_por_defecto": {
+            "clase": "funcion",
+            "valor": "gen_random_uuid()"
+          },
+          "descripcion": "Identificador único del paciente, generado automáticamente"
+        },
+        {
+          "nombre": "full_name",
+          "tipo_sql": "VARCHAR",
+          "longitud": 255,
+          "precision": null,
+          "nulable": false,
+          "clave_primaria": false,
+          "valor_por_defecto": null,
+          "descripcion": "Nombre completo del paciente"
+        },
+        {
+          "nombre": "cedula",
+          "tipo_sql": "VARCHAR",
+          "longitud": 20,
+          "precision": null,
+          "nulable": false,
+          "clave_primaria": false,
+          "valor_por_defecto": null,
+          "descripcion": "Número de cédula de identidad del paciente"
+        },
+        {
+          "nombre": "phone",
+          "tipo_sql": "VARCHAR",
+          "longitud": 20,
+          "precision": null,
+          "nulable": false,
+          "clave_primaria": false,
+          "valor_por_defecto": null,
+          "descripcion": "Número de teléfono de contacto del paciente"
+        },
+        {
+          "nombre": "birth_date",
+          "tipo_sql": "DATE",
+          "longitud": null,
+          "precision": null,
+          "nulable": false,
+          "clave_primaria": false,
+          "valor_por_defecto": null,
+          "descripcion": "Fecha de nacimiento del paciente"
+        },
+        {
+          "nombre": "allergies",
+          "tipo_sql": "TEXT",
+          "longitud": null,
+          "precision": null,
+          "nulable": true,
+          "clave_primaria": false,
+          "valor_por_defecto": null,
+          "descripcion": "Descripción de alergias del paciente, información sensible solo visible para doctoras"
+        },
+        {
+          "nombre": "medical_conditions",
+          "tipo_sql": "TEXT",
+          "longitud": null,
+          "precision": null,
+          "nulable": true,
+          "clave_primaria": false,
+          "valor_por_defecto": null,
+          "descripcion": "Descripción de condiciones médicas del paciente, información sensible solo visible para doctoras"
+        },
+        {
+          "nombre": "no_show_count",
+          "tipo_sql": "INTEGER",
+          "longitud": null,
+          "precision": null,
+          "nulable": false,
+          "clave_primaria": false,
+          "valor_por_defecto": {
+            "clase": "literal",
+            "valor": "0"
+          },
+          "descripcion": "Número acumulado de inasistencias del paciente"
+        }
+      ],
+      "claves_foraneas": [],
+      "restricciones": [
+        {
+          "nombre": "uk_cedula",
+          "tipo": "unica",
+          "expresion": "cedula",
+          "origen_cim": null
+        }
+      ]
+    },
+    {
+      "nombre": "dentists",
+      "origen_pim": "dentist",
+      "columnas": [
+        {
+          "nombre": "dentist_id",
+          "tipo_sql": "UUID",
+          "longitud": null,
+          "precision": null,
+          "nulable": false,
+          "clave_primaria": true,
+          "valor_por_defecto": {
+            "clase": "funcion",
+            "valor": "gen_random_uuid()"
+          },
+          "descripcion": "Identificador único de la doctora, generado automáticamente"
+        },
+        {
+          "nombre": "full_name",
+          "tipo_sql": "VARCHAR",
+          "longitud": 255,
+          "precision": null,
+          "nulable": false,
+          "clave_primaria": false,
+          "valor_por_defecto": null,
+          "descripcion": "Nombre completo de la doctora"
+        },
+        {
+          "nombre": "professional_license",
+          "tipo_sql": "VARCHAR",
+          "longitud": 50,
+          "precision": null,
+          "nulable": false,
+          "clave_primaria": false,
+          "valor_por_defecto": null,
+          "descripcion": "Número de cédula profesional de la doctora"
+        }
+      ],
+      "claves_foraneas": [],
+      "restricciones": [
+        {
+          "nombre": "uk_professional_license",
+          "tipo": "unica",
+          "expresion": "professional_license",
+          "origen_cim": null
+        }
+      ]
+    },
+    {
+      "nombre": "treatments",
+      "origen_pim": "treatment",
+      "columnas": [
+        {
+          "nombre": "treatment_id",
+          "tipo_sql": "UUID",
+          "longitud": null,
+          "precision": null,
+          "nulable": false,
+          "clave_primaria": true,
+          "valor_por_defecto": {
+            "clase": "funcion",
+            "valor": "gen_random_uuid()"
+          },
+          "descripcion": "Identificador único del tratamiento, generado automáticamente"
+        },
+        {
+          "nombre": "name",
+          "tipo_sql": "VARCHAR",
+          "longitud": 255,
+          "precision": null,
+          "nulable": false,
+          "clave_primaria": false,
+          "valor_por_defecto": null,
+          "descripcion": "Nombre del tratamiento odontológico"
+        },
+        {
+          "nombre": "duration_minutes",
+          "tipo_sql": "INTEGER",
+          "longitud": null,
+          "precision": null,
+          "nulable": false,
+          "clave_primaria": false,
+          "valor_por_defecto": null,
+          "descripcion": "Duración del tratamiento en minutos"
+        }
+      ],
+      "claves_foraneas": [],
+      "restricciones": [
+        {
+          "nombre": "uk_treatment_name",
+          "tipo": "unica",
+          "expresion": "name",
+          "origen_cim": null
+        }
+      ]
+    },
+    {
+      "nombre": "dental_units",
+      "origen_pim": "dental_unit",
+      "columnas": [
+        {
+          "nombre": "dental_unit_id",
+          "tipo_sql": "UUID",
+          "longitud": null,
+          "precision": null,
+          "nulable": false,
+          "clave_primaria": true,
+          "valor_por_defecto": {
+            "clase": "funcion",
+            "valor": "gen_random_uuid()"
+          },
+          "descripcion": "Identificador único de la unidad dental, generado automáticamente"
+        },
+        {
+          "nombre": "unit_number",
+          "tipo_sql": "INTEGER",
+          "longitud": null,
+          "precision": null,
+          "nulable": false,
+          "clave_primaria": false,
+          "valor_por_defecto": null,
+          "descripcion": "Número de la unidad dental en el consultorio"
+        }
+      ],
+      "claves_foraneas": [],
+      "restricciones": [
+        {
+          "nombre": "uk_unit_number",
+          "tipo": "unica",
+          "expresion": "unit_number",
+          "origen_cim": null
+        }
+      ]
+    },
+    {
+      "nombre": "appointments",
+      "origen_pim": "appointment",
+      "columnas": [
+        {
+          "nombre": "appointment_id",
+          "tipo_sql": "UUID",
+          "longitud": null,
+          "precision": null,
+          "nulable": false,
+          "clave_primaria": true,
+          "valor_por_defecto": {
+            "clase": "funcion",
+            "valor": "gen_random_uuid()"
+          },
+          "descripcion": "Identificador único de la cita, generado automáticamente"
+        },
+        {
+          "nombre": "patient_id",
+          "tipo_sql": "UUID",
+          "longitud": null,
+          "precision": null,
+          "nulable": false,
+          "clave_primaria": false,
+          "valor_por_defecto": null,
+          "descripcion": "Referencia al paciente que recibe la atención"
+        },
+        {
+          "nombre": "dentist_id",
+          "tipo_sql": "UUID",
+          "longitud": null,
+          "precision": null,
+          "nulable": false,
+          "clave_primaria": false,
+          "valor_por_defecto": null,
+          "descripcion": "Referencia a la doctora que atiende la cita"
+        },
+        {
+          "nombre": "treatment_id",
+          "tipo_sql": "UUID",
+          "longitud": null,
+          "precision": null,
+          "nulable": false,
+          "clave_primaria": false,
+          "valor_por_defecto": null,
+          "descripcion": "Referencia al tratamiento a realizar"
+        },
+        {
+          "nombre": "dental_unit_id",
+          "tipo_sql": "UUID",
+          "longitud": null,
+          "precision": null,
+          "nulable": false,
+          "clave_primaria": false,
+          "valor_por_defecto": null,
+          "descripcion": "Referencia a la unidad dental donde se realiza la cita"
+        },
+        {
+          "nombre": "scheduled_datetime",
+          "tipo_sql": "TIMESTAMP",
+          "longitud": null,
+          "precision": null,
+          "nulable": false,
+          "clave_primaria": false,
+          "valor_por_defecto": null,
+          "descripcion": "Fecha y hora en que está agendada la cita"
+        },
+        {
+          "nombre": "duration_minutes",
+          "tipo_sql": "INTEGER",
+          "longitud": null,
+          "precision": null,
+          "nulable": false,
+          "clave_primaria": false,
+          "valor_por_defecto": null,
+          "descripcion": "Duración de la cita en minutos, determinada por el tratamiento"
+        },
+        {
+          "nombre": "status",
+          "tipo_sql": "VARCHAR",
+          "longitud": 20,
+          "precision": null,
+          "nulable": false,
+          "clave_primaria": false,
+          "valor_por_defecto": {
+            "clase": "literal",
+            "valor": "agendada"
+          },
+          "descripcion": "Estado actual de la cita en su ciclo de vida"
+        },
+        {
+          "nombre": "emergency_authorized",
+          "tipo_sql": "BOOLEAN",
+          "longitud": null,
+          "precision": null,
+          "nulable": false,
+          "clave_primaria": false,
+          "valor_por_defecto": {
+            "clase": "literal",
+            "valor": "false"
+          },
+          "descripcion": "Indica si un cambio o cancelación fue autorizado por la doctora como emergencia"
+        }
+      ],
+      "claves_foraneas": [
+        {
+          "columna": "patient_id",
+          "tabla_referenciada": "patients",
+          "columna_referenciada": "patient_id",
+          "al_borrar": "RESTRICT"
+        },
+        {
+          "columna": "dentist_id",
+          "tabla_referenciada": "dentists",
+          "columna_referenciada": "dentist_id",
+          "al_borrar": "RESTRICT"
+        },
+        {
+          "columna": "treatment_id",
+          "tabla_referenciada": "treatments",
+          "columna_referenciada": "treatment_id",
+          "al_borrar": "RESTRICT"
+        },
+        {
+          "columna": "dental_unit_id",
+          "tabla_referenciada": "dental_units",
+          "columna_referenciada": "dental_unit_id",
+          "al_borrar": "RESTRICT"
+        }
+      ],
+      "restricciones": [
+        {
+          "nombre": "ck_appointment_status",
+          "tipo": "verificacion",
+          "expresion": "status IN ('agendada', 'confirmada', 'atendida', 'no_asistio')",
+          "origen_cim": null
+        }
+      ]
+    },
+    {
+      "nombre": "weekly_reports",
+      "origen_pim": "weekly_report",
+      "columnas": [
+        {
+          "nombre": "report_id",
+          "tipo_sql": "UUID",
+          "longitud": null,
+          "precision": null,
+          "nulable": false,
+          "clave_primaria": true,
+          "valor_por_defecto": {
+            "clase": "funcion",
+            "valor": "gen_random_uuid()"
+          },
+          "descripcion": "Identificador único del reporte semanal, generado automáticamente"
+        },
+        {
+          "nombre": "dentist_id",
+          "tipo_sql": "UUID",
+          "longitud": null,
+          "precision": null,
+          "nulable": false,
+          "clave_primaria": false,
+          "valor_por_defecto": null,
+          "descripcion": "Referencia a la doctora cuyo desempeño se reporta"
+        },
+        {
+          "nombre": "week_start_date",
+          "tipo_sql": "DATE",
+          "longitud": null,
+          "precision": null,
+          "nulable": false,
+          "clave_primaria": false,
+          "valor_por_defecto": null,
+          "descripcion": "Fecha de inicio de la semana del reporte"
+        },
+        {
+          "nombre": "week_end_date",
+          "tipo_sql": "DATE",
+          "longitud": null,
+          "precision": null,
+          "nulable": false,
+          "clave_primaria": false,
+          "valor_por_defecto": null,
+          "descripcion": "Fecha de fin de la semana del reporte"
+        },
+        {
+          "nombre": "total_attended",
+          "tipo_sql": "INTEGER",
+          "longitud": null,
+          "precision": null,
+          "nulable": false,
+          "clave_primaria": false,
+          "valor_por_defecto": null,
+          "descripcion": "Total de citas atendidas durante la semana"
+        },
+        {
+          "nombre": "total_no_show",
+          "tipo_sql": "INTEGER",
+          "longitud": null,
+          "precision": null,
+          "nulable": false,
+          "clave_primaria": false,
+          "valor_por_defecto": null,
+          "descripcion": "Total de citas donde el paciente no asistió durante la semana"
+        },
+        {
+          "nombre": "treatment_breakdown",
+          "tipo_sql": "TEXT",
+          "longitud": null,
+          "precision": null,
+          "nulable": false,
+          "clave_primaria": false,
+          "valor_por_defecto": null,
+          "descripcion": "Desglose de tratamientos realizados y su frecuencia durante la semana"
+        }
+      ],
+      "claves_foraneas": [
+        {
+          "columna": "dentist_id",
+          "tabla_referenciada": "dentists",
+          "columna_referenciada": "dentist_id",
+          "al_borrar": "RESTRICT"
+        }
+      ],
+      "restricciones": []
+    }
+  ],
+  "rutas": [
+    {
+      "metodo": "GET",
+      "ruta": "/available-slots",
+      "origen_pim": "OP-01",
+      "descripcion": "Consultar los horarios disponibles de una doctora y unidades dentales dentro del horario de atención, reflejando las citas ya agendadas y sus duraciones",
+      "esquema_entrada": [
+        "dentist_id",
+        "date"
+      ],
+      "esquema_salida": [
+        "dentist_id",
+        "start_time",
+        "end_time",
+        "max_duration_available"
+      ],
+      "campos_derivados": [
+        {
+          "nombre": "start_time",
+          "tipo_logico": "fecha_hora",
+          "descripcion": "Hora de inicio de la franja horaria disponible"
+        },
+        {
+          "nombre": "end_time",
+          "tipo_logico": "fecha_hora",
+          "descripcion": "Hora de fin de la franja horaria disponible"
+        },
+        {
+          "nombre": "max_duration_available",
+          "tipo_logico": "entero",
+          "descripcion": "Duración máxima en minutos que puede ocuparse en esta franja"
+        }
+      ],
+      "codigo_exito": 200
+    },
+    {
+      "metodo": "POST",
+      "ruta": "/appointments",
+      "origen_pim": "OP-02",
+      "descripcion": "Agendar una cita nueva seleccionando el paciente, la doctora, el tipo de tratamiento y la hora, creando automáticamente el registro con duración según el tratamiento",
+      "esquema_entrada": [
+        "patient_id",
+        "dentist_id",
+        "treatment_id",
+        "scheduled_datetime",
+        "dental_unit_id"
+      ],
+      "esquema_salida": [
+        "appointment_id",
+        "patient_id",
+        "dentist_id",
+        "treatment_id",
+        "dental_unit_id",
+        "scheduled_datetime",
+        "duration_minutes",
+        "status",
+        "emergency_authorized"
+      ],
+      "campos_derivados": [],
+      "codigo_exito": 201
+    },
+    {
+      "metodo": "PUT",
+      "ruta": "/appointments/{appointment_id}/reschedule",
+      "origen_pim": "OP-03",
+      "descripcion": "Cambiar una cita de hora cuando el paciente lo solicita, validando que haya al menos veinticuatro horas de anticipación o autorización de emergencia de la doctora",
+      "esquema_entrada": [
+        "new_scheduled_datetime",
+        "new_dental_unit_id",
+        "emergency_authorization"
+      ],
+      "esquema_salida": [
+        "appointment_id",
+        "patient_id",
+        "dentist_id",
+        "treatment_id",
+        "dental_unit_id",
+        "scheduled_datetime",
+        "duration_minutes",
+        "status",
+        "emergency_authorized"
+      ],
+      "campos_derivados": [],
+      "codigo_exito": 200
+    },
+    {
+      "metodo": "DELETE",
+      "ruta": "/appointments/{appointment_id}",
+      "origen_pim": "OP-04",
+      "descripcion": "Cancelar una cita cuando el paciente lo solicita, validando que haya al menos veinticuatro horas de anticipación o autorización de emergencia de la doctora",
+      "esquema_entrada": [
+        "emergency_authorization"
+      ],
+      "esquema_salida": [
+        "appointment_id",
+        "status"
+      ],
+      "campos_derivados": [],
+      "codigo_exito": 200
+    },
+    {
+      "metodo": "PATCH",
+      "ruta": "/appointments/{appointment_id}/confirm",
+      "origen_pim": "OP-05",
+      "descripcion": "Confirmar con el paciente un día antes de la cita que asistirá, marcando la cita como confirmada después de contactarlo",
+      "esquema_entrada": [
+        "patient_confirmed"
+      ],
+      "esquema_salida": [
+        "appointment_id",
+        "status"
+      ],
+      "campos_derivados": [],
+      "codigo_exito": 200
+    },
+    {
+      "metodo": "PATCH",
+      "ruta": "/appointments/{appointment_id}/outcome",
+      "origen_pim": "OP-06",
+      "descripcion": "Registrar si un paciente asistió o no a la cita después de que se atienda, actualizando el estado y el contador de inasistencias",
+      "esquema_entrada": [
+        "attended"
+      ],
+      "esquema_salida": [
+        "appointment_id",
+        "status",
+        "no_show_count"
+      ],
+      "campos_derivados": [
+        {
+          "nombre": "no_show_count",
+          "tipo_logico": "entero",
+          "descripcion": "Contador actualizado de inasistencias del paciente"
+        }
+      ],
+      "codigo_exito": 200
+    },
+    {
+      "metodo": "GET",
+      "ruta": "/patients/{patient_id}/medical-info",
+      "origen_pim": "OP-07",
+      "descripcion": "Consultar información médica sensible del paciente, como alergias y condiciones de salud, con acceso restringido solo a doctoras",
+      "esquema_entrada": [],
+      "esquema_salida": [
+        "patient_id",
+        "full_name",
+        "allergies",
+        "medical_conditions"
+      ],
+      "campos_derivados": [],
+      "codigo_exito": 200
+    },
+    {
+      "metodo": "POST",
+      "ruta": "/appointments/{appointment_id}/authorize-emergency",
+      "origen_pim": "OP-08",
+      "descripcion": "Autorizar un cambio o cancelación de cita con menos de veinticuatro horas como emergencia, permitiendo flexibilidad en situaciones urgentes",
+      "esquema_entrada": [
+        "change_type"
+      ],
+      "esquema_salida": [
+        "appointment_id",
+        "emergency_authorized"
+      ],
+      "campos_derivados": [],
+      "codigo_exito": 200
+    },
+    {
+      "metodo": "POST",
+      "ruta": "/weekly-reports",
+      "origen_pim": "OP-09",
+      "descripcion": "Generar un reporte semanal con el número de citas atendidas, no asistidas y desglose de tratamientos realizados, filtrable por semana y doctora",
+      "esquema_entrada": [
+        "week_start_date",
+        "dentist_id"
+      ],
+      "esquema_salida": [
+        "report_id",
+        "dentist_id",
+        "week_start_date",
+        "week_end_date",
+        "total_attended",
+        "total_no_show",
+        "treatment_breakdown"
+      ],
+      "campos_derivados": [],
+      "codigo_exito": 201
+    }
+  ],
+  "estructura_directorios": [
+    "app/__init__.py",
+    "app/main.py",
+    "app/config.py",
+    "app/models/__init__.py",
+    "app/models/patient.py",
+    "app/models/dentist.py",
+    "app/models/treatment.py",
+    "app/models/dental_unit.py",
+    "app/models/appointment.py",
+    "app/models/weekly_report.py",
+    "app/schemas/__init__.py",
+    "app/schemas/patient_schema.py",
+    "app/schemas/dentist_schema.py",
+    "app/schemas/treatment_schema.py",
+    "app/schemas/dental_unit_schema.py",
+    "app/schemas/appointment_schema.py",
+    "app/schemas/weekly_report_schema.py",
+    "app/repositories/__init__.py",
+    "app/repositories/patient_repository.py",
+    "app/repositories/dentist_repository.py",
+    "app/repositories/treatment_repository.py",
+    "app/repositories/dental_unit_repository.py",
+    "app/repositories/appointment_repository.py",
+    "app/repositories/weekly_report_repository.py",
+    "app/services/__init__.py",
+    "app/services/appointment_service.py",
+    "app/services/patient_service.py",
+    "app/services/dentist_service.py",
+    "app/services/treatment_service.py",
+    "app/services/dental_unit_service.py",
+    "app/services/weekly_report_service.py",
+    "app/services/availability_service.py",
+    "app/routers/__init__.py",
+    "app/routers/appointments.py",
+    "app/routers/patients.py",
+    "app/routers/dentists.py",
+    "app/routers/treatments.py",
+    "app/routers/dental_units.py",
+    "app/routers/weekly_reports.py",
+    "app/utils/__init__.py",
+    "app/utils/auth.py",
+    "app/utils/validators.py",
+    "app/utils/exceptions.py",
+    "app/database.py",
+    "requirements.txt",
+    "alembic/env.py",
+    "alembic/script.py.mako",
+    "alembic/versions/__init__.py",
+    "tests/__init__.py",
+    "tests/test_appointments.py",
+    "tests/test_patients.py",
+    "tests/test_availability.py"
+  ]
+}

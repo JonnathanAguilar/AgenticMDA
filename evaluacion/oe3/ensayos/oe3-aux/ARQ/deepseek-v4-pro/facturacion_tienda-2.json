@@ -1,0 +1,101 @@
+{
+ "experimento": "oe3-aux",
+ "agente": "ARQ",
+ "modelo": "deepseek-v4-pro",
+ "caso": "facturacion_tienda",
+ "repeticion": 2,
+ "ensayo_id": "ens-bbdf8defe6cc",
+ "version_entrada": "v5",
+ "hash_entrada": "52a38ef738725b17ab8d7e7cbfc5de38bd4a0cc6f850b32c771b7d6b956253a8",
+ "max_intentos": 3,
+ "prompt": {
+  "version": 1,
+  "estado": "publicada",
+  "hash": "8565671c99c160f51858b24c4c400acdfa9ec793bfea916cf4b73e353f719182"
+ },
+ "creado": "2026-11-10T22:33:30.083517+00:00",
+ "version_modelos": 5,
+ "version_precios": 2,
+ "instrumento_aceptacion": "deepseek-flash",
+ "fase": "oe3-aux",
+ "exploratorio": false,
+ "estado": "valido",
+ "intentos": 1,
+ "detalle_intentos": [
+  {
+   "intento": 1,
+   "desenlace": "valido",
+   "tokens": {
+    "input": 6525,
+    "output": 1237,
+    "total": 7762,
+    "cache_read": 6400
+   },
+   "segundos": 10.957,
+   "retroalimentacion": "",
+   "costo_usd": 0.00267256
+  }
+ ],
+ "tokens": {
+  "input": 6525,
+  "output": 1237,
+  "total": 7762,
+  "cache_read": 6400
+ },
+ "segundos": 10.962,
+ "costo_usd": 0.00267256,
+ "artefacto": {
+  "estilo_recomendado": "por_capas",
+  "justificacion": "Para su tienda de abarrotes, le recomiendo la arquitectura por capas. Su sistema es pequeño: 5 entidades, 18 operaciones y un solo canal de entrada (la caja y la bodega usan la misma aplicación web). La mayor parte del trabajo es registrar, consultar y modificar productos, clientes y ventas, con reglas que, aunque hay varias, son en su mayoría sencillas y directas: calcular IVA del 15%, aplicar un descuento máximo del 10%, no vender más de lo que hay en existencia. Nada de esto exige aislar el dominio en una capa aparte con puertos y adaptadores; hacerlo le añadiría archivos e indirecciones que hoy no le dan ningún beneficio, y encarecería el mantenimiento para un equipo pequeño. La arquitectura hexagonal se justificaría si las reglas de negocio fueran el corazón del sistema y hubiera que probarlas aisladas de la base de datos o cambiar la persistencia o añadir canales; aquí las reglas son pocas y simples, y no hay previsión de cambiar de base de datos ni de añadir otra aplicación. Lo que sí le importa de verdad —que no se pierda una venta, que la factura no se altere, que cada quien haga solo lo suyo— se resuelve igual de bien en ambas arquitecturas, porque depende de la base de datos y del control de acceso, no de cómo se organicen las carpetas. Si eligiera hexagonal, ganaría poder probar las reglas de cálculo por separado y prepararse para un futuro cambio de persistencia, pero pagaría hoy más complejidad y más código que su sistema no necesita.",
+  "factores": [
+   {
+    "referencia": "RNF-05",
+    "observacion": "Pide responder con rapidez al registrar una venta con varias cajas a la vez; la arquitectura por capas tiene menos indirecciones y menos capas intermedias, lo que favorece un camino corto y directo entre la petición y la base de datos.",
+    "favorece": "por_capas"
+   },
+   {
+    "referencia": "RN-01",
+    "observacion": "El cálculo del IVA del 15% es una regla sencilla y estable; no justifica por sí sola aislar el dominio en una capa hexagonal con puertos y adaptadores.",
+    "favorece": "por_capas"
+   },
+   {
+    "referencia": "RNF-03",
+    "observacion": "Exige no perder ventas ni dejar operaciones a medias; esto se garantiza con transacciones en la base de datos, algo que ambas arquitecturas logran, por lo que no inclina la balanza hacia la hexagonal.",
+    "favorece": "por_capas"
+   },
+   {
+    "referencia": "OP-10",
+    "observacion": "Registrar una venta concentra 6 precondiciones (validar existencia, calcular subtotal, IVA, total, descuento); es la operación con más lógica, pero sigue siendo un flujo CRUD con cálculos simples, manejable sin aislar el dominio.",
+    "favorece": "por_capas"
+   }
+  ],
+  "evaluaciones": [
+   {
+    "estilo": "por_capas",
+    "adecuacion": "alta",
+    "ventajas": [
+     "Con 5 entidades y 18 operaciones, el código queda corto y directo: rutas HTTP, servicios y modelos ORM, sin capas intermedias que mantener.",
+     "El flujo de registrar una venta (OP-10) y calcular IVA, descuento y total se resuelve en un servicio simple, con acceso directo a la base de datos para descontar existencia en la misma transacción.",
+     "Las reglas de autorización (solo el dueño anula facturas y cambia precios, RN-13) se implementan como validaciones en el servicio, sin necesidad de puertos."
+    ],
+    "desventajas": [
+     "Las reglas de cálculo (IVA, descuento) quedan mezcladas con el acceso a datos, por lo que probarlas exige levantar la base de datos o usar mocks.",
+     "Si mañana se quisiera cambiar la persistencia o añadir otro canal (por ejemplo, una app móvil), habría que refactorizar los servicios para separar la lógica."
+    ]
+   },
+   {
+    "estilo": "hexagonal",
+    "adecuacion": "media",
+    "ventajas": [
+     "Permitiría probar las reglas de cálculo (RN-01, RN-02, RN-03) y las validaciones de existencia (RN-05) aisladas de la base de datos, lo que da más confianza en el cálculo del total.",
+     "Facilitaría cambiar la persistencia o añadir un segundo canal (otra aplicación o integración futura con el SRI) sin tocar el dominio."
+    ],
+    "desventajas": [
+     "Para 5 entidades y 18 operaciones, añade muchos archivos e indirecciones (puertos, adaptadores) que hoy no aportan beneficio y encarecen el mantenimiento.",
+     "El equipo es pequeño y el sistema es mayormente CRUD; la ceremonia extra de la hexagonal ralentiza los cambios sin una contrapartida clara en este sistema."
+    ]
+   }
+  ],
+  "estilo_elegido": null
+ }
+}

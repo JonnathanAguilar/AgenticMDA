@@ -1,0 +1,117 @@
+{
+ "experimento": "oe3-aux",
+ "agente": "ARQ",
+ "modelo": "gpt-6.1-sol",
+ "caso": "facturacion_tienda",
+ "repeticion": 2,
+ "ensayo_id": "ens-c21444aba14a",
+ "version_entrada": "v5",
+ "hash_entrada": "52a38ef738725b17ab8d7e7cbfc5de38bd4a0cc6f850b32c771b7d6b956253a8",
+ "max_intentos": 3,
+ "prompt": {
+  "version": 1,
+  "estado": "publicada",
+  "hash": "8565671c99c160f51858b24c4c400acdfa9ec793bfea916cf4b73e353f719182"
+ },
+ "creado": "2026-11-10T22:33:41.388749+00:00",
+ "version_modelos": 5,
+ "version_precios": 2,
+ "instrumento_aceptacion": "deepseek-flash",
+ "fase": "oe3-aux",
+ "exploratorio": false,
+ "estado": "valido",
+ "intentos": 1,
+ "detalle_intentos": [
+  {
+   "intento": 1,
+   "desenlace": "valido",
+   "tokens": {
+    "input": 5765,
+    "output": 1035,
+    "total": 6800,
+    "cache_read": 5762
+   },
+   "segundos": 20.262,
+   "retroalimentacion": "",
+   "costo_usd": 0.010932200000000001
+  }
+ ],
+ "tokens": {
+  "input": 5765,
+  "output": 1035,
+  "total": 6800,
+  "cache_read": 5762
+ },
+ "segundos": 20.268,
+ "costo_usd": 0.010932200000000001,
+ "artefacto": {
+  "estilo_recomendado": "hexagonal",
+  "justificacion": "Recomiendo la arquitectura hexagonal. Aunque el sistema es pequeño —5 entidades y 18 operaciones—, su parte principal no consiste solo en guardar y consultar datos: vender y anular facturas exige coordinar descuentos, impuestos, existencias, documentos que no pueden modificarse y resultados del día. Separar estas reglas permite comprobarlas sin depender de la base de datos y reduce el riesgo de romper una al cambiar otra. La arquitectura por capas sería más rápida y económica de construir, especialmente para productos y clientes, pero dejaría las reglas de facturación más ligadas al almacenamiento. Para esta tienda, el beneficio de proteger y probar esas reglas compensa una separación moderada, sin añadir servicios separados ni preparar integraciones no solicitadas. En cualquier opción harán falta transacciones, controles de concurrencia y respaldos: el estilo por sí solo no evita pérdidas ni ventas a medias.",
+  "factores": [
+   {
+    "referencia": "RF-01",
+    "observacion": "El mantenimiento de productos es sencillo y se resuelve directamente con servicios y modelos de datos, sin interfaces adicionales.",
+    "favorece": "por_capas"
+   },
+   {
+    "referencia": "RN-01",
+    "observacion": "El IVA debe calcularse sobre el importe ya descontado; aislar el cálculo permite probar sus combinaciones sin base de datos.",
+    "favorece": "hexagonal"
+   },
+   {
+    "referencia": "RN-06",
+    "observacion": "Vender descuenta existencias y anular las repone; conviene concentrar ambas reglas para comprobar su coherencia.",
+    "favorece": "hexagonal"
+   },
+   {
+    "referencia": "RN-09",
+    "observacion": "La factura emitida solo admite anulación y conservación, no edición; esta restricción merece protección independiente de las rutas HTTP.",
+    "favorece": "hexagonal"
+   },
+   {
+    "referencia": "RNF-03",
+    "observacion": "Separar el caso de uso de venta permite probar su comportamiento ante fallos del almacenamiento; la implementación seguirá necesitando una transacción que abarque toda la operación.",
+    "favorece": "hexagonal"
+   },
+   {
+    "referencia": "RNF-04",
+    "observacion": "La prohibición de alterar facturas y el registro de quién anula conviene verificarlos en el caso de uso, además de protegerlos en la persistencia.",
+    "favorece": "hexagonal"
+   },
+   {
+    "referencia": "OP-10",
+    "observacion": "Registrar una venta concentra seis precondiciones y coordina varias entidades; merece un caso de uso explícito y pruebas independientes del ORM.",
+    "favorece": "hexagonal"
+   }
+  ],
+  "evaluaciones": [
+   {
+    "estilo": "por_capas",
+    "adecuacion": "media",
+    "ventajas": [
+     "Reduce el trabajo inicial de las altas, consultas y modificaciones de productos y clientes.",
+     "Permite coordinar venta, factura y existencias directamente mediante una transacción del ORM, con menos componentes."
+    ],
+    "desventajas": [
+     "Los cálculos y las restricciones de facturación quedan más ligados a los modelos ORM, dificultando probarlos sin preparar datos persistidos.",
+     "La venta y la anulación pueden acumular reglas de existencias, conservación de facturas y permisos en servicios muy dependientes del almacenamiento."
+    ]
+   },
+   {
+    "estilo": "hexagonal",
+    "adecuacion": "alta",
+    "ventajas": [
+     "Permite probar descuento máximo, orden del descuento e IVA y total sin levantar la base de datos.",
+     "Hace explícitos los casos de vender y anular, facilitando comprobar la restitución de existencias y la protección de facturas emitidas.",
+     "Permite simular fallos de persistencia para verificar cómo responde el caso de uso sin mezclar esas pruebas con el framework web."
+    ],
+    "desventajas": [
+     "Añade interfaces, adaptadores y conversiones también para operaciones simples de productos y clientes.",
+     "Exige diseñar cuidadosamente la transacción entre venta, factura y existencias; las pruebas aisladas no sustituyen las pruebas reales con varias cajas.",
+     "La independencia frente a otros canales o bases de datos aporta poco valor inmediato: no se han solicitado esos cambios y el envío al SRI está fuera del alcance."
+    ]
+   }
+  ],
+  "estilo_elegido": null
+ }
+}

@@ -1,0 +1,1977 @@
+{
+ "experimento": "oe3-v3",
+ "agente": "PIM",
+ "modelo": "deepseek-flash",
+ "caso": "farmacia",
+ "repeticion": 2,
+ "ensayo_id": "ens-98dda95b78be",
+ "version_entrada": "v5",
+ "hash_entrada": "b524e38a9ed9759aab78389dd27421b45f79a821cf4a3eddc2cf2d33aeaf8524",
+ "max_intentos": 3,
+ "prompt": {
+  "version": 12,
+  "estado": "publicada",
+  "hash": "4a694f1affce9da1030604fc38fade79b1551460b5abda26a4a2ba7d1b3d6d19"
+ },
+ "creado": "2026-11-04T03:15:40.525581+00:00",
+ "version_modelos": 5,
+ "version_precios": 2,
+ "instrumento_aceptacion": "deepseek-flash",
+ "fase": "oe3-v3",
+ "exploratorio": false,
+ "estado": "valido",
+ "intentos": 2,
+ "detalle_intentos": [
+  {
+   "intento": 1,
+   "desenlace": "rechazado",
+   "tokens": {
+    "input": 52812,
+    "output": 42186,
+    "total": 94998,
+    "cache_read": 52224
+   },
+   "segundos": 48.71,
+   "retroalimentacion": "- Campo '(raiz)': Value error, Estas altas dejan atributos obligatorios sin valor:\n- OP-21 (generate_invoice) crea 'invoice' sin dar valor a ['invoice_number']\nPara cada uno: recibelo como entrada, dale 'valor_inicial', asignalo en una postcondicion (self.x = ...) o, si se conoce despues del alta (lo fija otra operacion), marca el atributo con obligatorio false.\nEstas operaciones aceptan referencias que se pueden contradecir:\n- OP-18 (register_purchase): cada elemento de 'lines' (purchase_line) trae un 'batch' y un 'product', y el 'batch' ya es de un 'product'; nada exige que sean el mismo: anade la precondicion lines->forAll(l | l.batch.product = l.product)\nLo mas simple es anadir esa precondicion tal cual. Otra opcion: si una referencia sale de la otra, no la pidas y tomala de la que ya la tiene.\nEl acceso lo pone la plataforma, no el modelo del negocio:\n- OP-01 (authenticate_user) es un inicio o cierre de sesion: borrala y pon su historia HU-01 en 'otras_historias' del alta de la persona (la plataforma da el ingreso)\nLa plataforma ya da cuentas con la clave cifrada, el inicio de sesion, el cambio de clave y la gestion de cuentas del administrador. En el PIM no van contrasenas ni operaciones de inicio de sesion: quitalas. Si el negocio registra a sus empleados, modela a la persona sin credenciales (p. ej. full_name, username, active) con su alta; si su historia era «crear usuarios», esa alta la formaliza.",
+   "costo_usd": 0.051112943999999993
+  },
+  {
+   "intento": 2,
+   "desenlace": "valido",
+   "tokens": {
+    "input": 96453,
+    "output": 41459,
+    "total": 137912,
+    "cache_read": 52608
+   },
+   "segundos": 47.133,
+   "retroalimentacion": "",
+   "costo_usd": 0.063219948
+  }
+ ],
+ "tokens": {
+  "input": 149265,
+  "output": 83645,
+  "total": 232910,
+  "cache_read": 104832
+ },
+ "segundos": 96.202,
+ "costo_usd": 0.11433289199999999,
+ "artefacto": {
+  "resumen": "Modelo lógico de la farmacia: catálogo de medicamentos (product) con existencia llevada por lote (batch), compras a proveedores con sus líneas (purchase / purchase_line), ventas con sus líneas (sale / sale_line) que descuentan primero el lote que caduca antes, factura imprimible (invoice) emitida como consumidor final o con datos de cliente (customer), usuarios (user) administrados solo por el dueño, y dos consultas de reporte: ventas por rango de fechas y estado del inventario valorizado. El ingreso con usuario y clave lo resuelve la plataforma, por lo que el modelo no guarda claves ni operaciones de sesión.",
+  "entidades": [
+   {
+    "identificador": "product",
+    "descripcion": "Medicamento que la farmacia vende, con su presentación y su precio de venta vigente.",
+    "atributos": [
+     {
+      "nombre": "name",
+      "tipo_logico": "texto",
+      "obligatorio": true,
+      "descripcion": "Nombre del medicamento.",
+      "valores_admitidos": [],
+      "valor_inicial": null,
+      "longitud_minima": 1,
+      "longitud_maxima": 120
+     },
+     {
+      "nombre": "presentation",
+      "tipo_logico": "texto",
+      "obligatorio": true,
+      "descripcion": "Presentación del medicamento (forma farmacéutica y contenido).",
+      "valores_admitidos": [],
+      "valor_inicial": null,
+      "longitud_minima": 1,
+      "longitud_maxima": 120
+     },
+     {
+      "nombre": "sale_price",
+      "tipo_logico": "decimal",
+      "obligatorio": true,
+      "descripcion": "Precio de venta vigente del medicamento.",
+      "valores_admitidos": [],
+      "valor_inicial": null,
+      "longitud_minima": null,
+      "longitud_maxima": null
+     },
+     {
+      "nombre": "status",
+      "tipo_logico": "enumeracion",
+      "obligatorio": true,
+      "descripcion": "Indica si el medicamento está disponible para nuevas ventas o dado de baja.",
+      "valores_admitidos": [
+       "activo",
+       "inactivo"
+      ],
+      "valor_inicial": "activo",
+      "longitud_minima": null,
+      "longitud_maxima": null
+     }
+    ],
+    "identificador_natural": [
+     "name"
+    ],
+    "invariantes": [
+     {
+      "origen_cim": "RN-01",
+      "texto": "Todo medicamento tiene nombre y precio de venta mayor que cero.",
+      "ocl": "self.name <> '' and self.sale_price > 0"
+     }
+    ]
+   },
+   {
+    "identificador": "batch",
+    "descripcion": "Partida de un medicamento identificada por su número de lote y fecha de caducidad, con el costo de compra y la cantidad que aún queda disponible.",
+    "atributos": [
+     {
+      "nombre": "batch_number",
+      "tipo_logico": "texto",
+      "obligatorio": true,
+      "descripcion": "Número de lote con que el proveedor identifica la partida.",
+      "valores_admitidos": [],
+      "valor_inicial": null,
+      "longitud_minima": 1,
+      "longitud_maxima": 60
+     },
+     {
+      "nombre": "expiry_date",
+      "tipo_logico": "fecha",
+      "obligatorio": true,
+      "descripcion": "Fecha de caducidad de la partida.",
+      "valores_admitidos": [],
+      "valor_inicial": null,
+      "longitud_minima": null,
+      "longitud_maxima": null
+     },
+     {
+      "nombre": "purchase_cost",
+      "tipo_logico": "decimal",
+      "obligatorio": true,
+      "descripcion": "Costo unitario de compra al que ingresó la partida.",
+      "valores_admitidos": [],
+      "valor_inicial": null,
+      "longitud_minima": null,
+      "longitud_maxima": null
+     },
+     {
+      "nombre": "available_quantity",
+      "tipo_logico": "entero",
+      "obligatorio": true,
+      "descripcion": "Cantidad que aún queda disponible en el lote.",
+      "valores_admitidos": [],
+      "valor_inicial": "0",
+      "longitud_minima": null,
+      "longitud_maxima": null
+     }
+    ],
+    "identificador_natural": [
+     "batch_number"
+    ],
+    "invariantes": [
+     {
+      "origen_cim": "RN-15",
+      "texto": "La cantidad disponible de un lote nunca es negativa.",
+      "ocl": "self.available_quantity >= 0"
+     }
+    ]
+   },
+   {
+    "identificador": "supplier",
+    "descripcion": "Empresa o persona a quien la farmacia compra medicamentos.",
+    "atributos": [
+     {
+      "nombre": "company_name",
+      "tipo_logico": "texto",
+      "obligatorio": true,
+      "descripcion": "Nombre o razón social del proveedor.",
+      "valores_admitidos": [],
+      "valor_inicial": null,
+      "longitud_minima": 1,
+      "longitud_maxima": 150
+     },
+     {
+      "nombre": "tax_id",
+      "tipo_logico": "texto",
+      "obligatorio": true,
+      "descripcion": "Cédula o RUC del proveedor.",
+      "valores_admitidos": [],
+      "valor_inicial": null,
+      "longitud_minima": 10,
+      "longitud_maxima": 13
+     },
+     {
+      "nombre": "phone",
+      "tipo_logico": "texto",
+      "obligatorio": false,
+      "descripcion": "Teléfono de contacto del proveedor.",
+      "valores_admitidos": [],
+      "valor_inicial": null,
+      "longitud_minima": null,
+      "longitud_maxima": null
+     },
+     {
+      "nombre": "address",
+      "tipo_logico": "texto",
+      "obligatorio": false,
+      "descripcion": "Dirección del proveedor.",
+      "valores_admitidos": [],
+      "valor_inicial": null,
+      "longitud_minima": null,
+      "longitud_maxima": null
+     },
+     {
+      "nombre": "status",
+      "tipo_logico": "enumeracion",
+      "obligatorio": true,
+      "descripcion": "Indica si el proveedor está vigente o dado de baja.",
+      "valores_admitidos": [
+       "activo",
+       "inactivo"
+      ],
+      "valor_inicial": "activo",
+      "longitud_minima": null,
+      "longitud_maxima": null
+     }
+    ],
+    "identificador_natural": [
+     "company_name"
+    ],
+    "invariantes": []
+   },
+   {
+    "identificador": "customer",
+    "descripcion": "Persona a quien se factura una venta, con nombre y cédula o RUC obligatorios.",
+    "atributos": [
+     {
+      "nombre": "full_name",
+      "tipo_logico": "texto",
+      "obligatorio": true,
+      "descripcion": "Nombre completo del cliente.",
+      "valores_admitidos": [],
+      "valor_inicial": null,
+      "longitud_minima": 1,
+      "longitud_maxima": 150
+     },
+     {
+      "nombre": "tax_id",
+      "tipo_logico": "texto",
+      "obligatorio": true,
+      "descripcion": "Cédula o RUC del cliente.",
+      "valores_admitidos": [],
+      "valor_inicial": null,
+      "longitud_minima": 10,
+      "longitud_maxima": 13
+     },
+     {
+      "nombre": "phone",
+      "tipo_logico": "texto",
+      "obligatorio": false,
+      "descripcion": "Teléfono del cliente (opcional).",
+      "valores_admitidos": [],
+      "valor_inicial": null,
+      "longitud_minima": null,
+      "longitud_maxima": null
+     },
+     {
+      "nombre": "address",
+      "tipo_logico": "texto",
+      "obligatorio": false,
+      "descripcion": "Dirección del cliente (opcional).",
+      "valores_admitidos": [],
+      "valor_inicial": null,
+      "longitud_minima": null,
+      "longitud_maxima": null
+     },
+     {
+      "nombre": "status",
+      "tipo_logico": "enumeracion",
+      "obligatorio": true,
+      "descripcion": "Indica si el cliente está vigente o dado de baja.",
+      "valores_admitidos": [
+       "activo",
+       "inactivo"
+      ],
+      "valor_inicial": "activo",
+      "longitud_minima": null,
+      "longitud_maxima": null
+     }
+    ],
+    "identificador_natural": [
+     "tax_id"
+    ],
+    "invariantes": [
+     {
+      "origen_cim": "RN-03",
+      "texto": "Todo cliente tiene nombre y cédula o RUC; el teléfono y la dirección son opcionales.",
+      "ocl": "self.full_name <> '' and self.tax_id <> ''"
+     },
+     {
+      "origen_cim": "RN-04",
+      "texto": "No puede existir más de un cliente con la misma cédula o RUC.",
+      "ocl": "customer.allInstances()->isUnique(c | c.tax_id)"
+     }
+    ]
+   },
+   {
+    "identificador": "user",
+    "descripcion": "Persona que opera la aplicación, con su nombre de ingreso y su carácter de dueño o empleado; la clave y el ingreso los gestiona la plataforma.",
+    "atributos": [
+     {
+      "nombre": "user_name",
+      "tipo_logico": "texto",
+      "obligatorio": true,
+      "descripcion": "Nombre con que la persona ingresa al sistema.",
+      "valores_admitidos": [],
+      "valor_inicial": null,
+      "longitud_minima": 3,
+      "longitud_maxima": 60
+     },
+     {
+      "nombre": "role",
+      "tipo_logico": "enumeracion",
+      "obligatorio": true,
+      "descripcion": "Carácter del usuario dentro del negocio: dueño o empleado.",
+      "valores_admitidos": [
+       "owner",
+       "employee"
+      ],
+      "valor_inicial": "employee",
+      "longitud_minima": null,
+      "longitud_maxima": null
+     },
+     {
+      "nombre": "status",
+      "tipo_logico": "enumeracion",
+      "obligatorio": true,
+      "descripcion": "Indica si el usuario está habilitado para ingresar o dado de baja.",
+      "valores_admitidos": [
+       "activo",
+       "inactivo"
+      ],
+      "valor_inicial": "activo",
+      "longitud_minima": null,
+      "longitud_maxima": null
+     }
+    ],
+    "identificador_natural": [
+     "user_name"
+    ],
+    "invariantes": [
+     {
+      "origen_cim": "RN-07",
+      "texto": "Un usuario dado de baja ya no puede ingresar al sistema.",
+      "ocl": "self.status = 'inactivo' implies self.status <> 'activo'"
+     }
+    ]
+   },
+   {
+    "identificador": "purchase",
+    "descripcion": "Transacción por la que la farmacia adquiere medicamentos a un proveedor.",
+    "atributos": [
+     {
+      "nombre": "purchase_datetime",
+      "tipo_logico": "fecha_hora",
+      "obligatorio": true,
+      "descripcion": "Fecha y hora en que se registró la compra.",
+      "valores_admitidos": [],
+      "valor_inicial": "ahora",
+      "longitud_minima": null,
+      "longitud_maxima": null
+     },
+     {
+      "nombre": "total_cost",
+      "tipo_logico": "decimal",
+      "obligatorio": true,
+      "descripcion": "Costo total de la compra, suma de los importes de sus líneas.",
+      "valores_admitidos": [],
+      "valor_inicial": "0",
+      "longitud_minima": null,
+      "longitud_maxima": null
+     }
+    ],
+    "identificador_natural": [],
+    "invariantes": [
+     {
+      "origen_cim": "RN-14",
+      "texto": "El costo total de la compra es la suma de los importes de sus líneas de compra.",
+      "ocl": "self.total_cost = self.purchase_line->collect(l | l.line_cost)->sum()"
+     }
+    ]
+   },
+   {
+    "identificador": "purchase_line",
+    "descripcion": "Renglón de una compra que une un medicamento con su lote, fecha de caducidad, costo de compra y cantidad adquirida.",
+    "atributos": [
+     {
+      "nombre": "quantity",
+      "tipo_logico": "entero",
+      "obligatorio": true,
+      "descripcion": "Cantidad adquirida del medicamento en esta línea.",
+      "valores_admitidos": [],
+      "valor_inicial": null,
+      "longitud_minima": null,
+      "longitud_maxima": null
+     },
+     {
+      "nombre": "unit_cost",
+      "tipo_logico": "decimal",
+      "obligatorio": true,
+      "descripcion": "Costo unitario de compra aplicado en la línea.",
+      "valores_admitidos": [],
+      "valor_inicial": null,
+      "longitud_minima": null,
+      "longitud_maxima": null
+     },
+     {
+      "nombre": "line_cost",
+      "tipo_logico": "decimal",
+      "obligatorio": true,
+      "descripcion": "Importe de la línea: cantidad por costo unitario.",
+      "valores_admitidos": [],
+      "valor_inicial": null,
+      "longitud_minima": null,
+      "longitud_maxima": null
+     }
+    ],
+    "identificador_natural": [],
+    "invariantes": [
+     {
+      "origen_cim": "RN-09",
+      "texto": "La cantidad comprada de cada línea es mayor que cero.",
+      "ocl": "self.quantity > 0"
+     },
+     {
+      "origen_cim": "RN-10",
+      "texto": "El importe de la línea es la cantidad por el costo unitario.",
+      "ocl": "self.line_cost = self.quantity * self.unit_cost"
+     }
+    ]
+   },
+   {
+    "identificador": "sale",
+    "descripcion": "Transacción por la que la farmacia entrega medicamentos a un cliente y cobra el total resultante.",
+    "atributos": [
+     {
+      "nombre": "sale_datetime",
+      "tipo_logico": "fecha_hora",
+      "obligatorio": true,
+      "descripcion": "Fecha y hora en que se registró la venta.",
+      "valores_admitidos": [],
+      "valor_inicial": "ahora",
+      "longitud_minima": null,
+      "longitud_maxima": null
+     },
+     {
+      "nombre": "total",
+      "tipo_logico": "decimal",
+      "obligatorio": true,
+      "descripcion": "Total a pagar de la venta, suma de precio por cantidad de cada línea.",
+      "valores_admitidos": [],
+      "valor_inicial": "0",
+      "longitud_minima": null,
+      "longitud_maxima": null
+     }
+    ],
+    "identificador_natural": [],
+    "invariantes": [
+     {
+      "origen_cim": "RN-13",
+      "texto": "Una venta tiene al menos una línea de venta.",
+      "ocl": "self.sale_line->size() >= 1"
+     },
+     {
+      "origen_cim": "RN-14",
+      "texto": "El total a pagar de una venta es la suma de precio por cantidad de cada una de sus líneas.",
+      "ocl": "self.total = self.sale_line->collect(l | l.line_amount)->sum()"
+     }
+    ]
+   },
+   {
+    "identificador": "sale_line",
+    "descripcion": "Renglón de una venta que une un medicamento con la cantidad vendida y el precio de venta aplicado en ese momento.",
+    "atributos": [
+     {
+      "nombre": "quantity",
+      "tipo_logico": "entero",
+      "obligatorio": true,
+      "descripcion": "Cantidad vendida del medicamento en esta línea.",
+      "valores_admitidos": [],
+      "valor_inicial": null,
+      "longitud_minima": null,
+      "longitud_maxima": null
+     },
+     {
+      "nombre": "unit_price",
+      "tipo_logico": "decimal",
+      "obligatorio": true,
+      "descripcion": "Precio de venta vigente aplicado en el momento de la venta.",
+      "valores_admitidos": [],
+      "valor_inicial": null,
+      "longitud_minima": null,
+      "longitud_maxima": null
+     },
+     {
+      "nombre": "line_amount",
+      "tipo_logico": "decimal",
+      "obligatorio": true,
+      "descripcion": "Importe de la línea: cantidad por precio unitario.",
+      "valores_admitidos": [],
+      "valor_inicial": null,
+      "longitud_minima": null,
+      "longitud_maxima": null
+     }
+    ],
+    "identificador_natural": [],
+    "invariantes": [
+     {
+      "origen_cim": "RN-14",
+      "texto": "El importe de la línea es la cantidad por el precio unitario aplicado.",
+      "ocl": "self.line_amount = self.quantity * self.unit_price"
+     },
+     {
+      "origen_cim": "RN-02",
+      "texto": "El precio aplicado a la línea es el que tenía el medicamento al momento de la venta y no cambia después.",
+      "ocl": "self.unit_price > 0"
+     }
+    ]
+   },
+   {
+    "identificador": "invoice",
+    "descripcion": "Comprobante de una venta con el detalle de los medicamentos, cantidades, precios y total, imprimible desde la aplicación.",
+    "atributos": [
+     {
+      "nombre": "invoice_number",
+      "tipo_logico": "texto",
+      "obligatorio": true,
+      "descripcion": "Número correlativo del comprobante de venta.",
+      "valores_admitidos": [],
+      "valor_inicial": null,
+      "longitud_minima": 1,
+      "longitud_maxima": 30
+     },
+     {
+      "nombre": "issue_datetime",
+      "tipo_logico": "fecha_hora",
+      "obligatorio": true,
+      "descripcion": "Fecha y hora de emisión de la factura.",
+      "valores_admitidos": [],
+      "valor_inicial": "ahora",
+      "longitud_minima": null,
+      "longitud_maxima": null
+     },
+     {
+      "nombre": "billing_mode",
+      "tipo_logico": "enumeracion",
+      "obligatorio": true,
+      "descripcion": "Forma de facturación: con datos del cliente o como consumidor final.",
+      "valores_admitidos": [
+       "consumidor_final",
+       "con_datos_cliente"
+      ],
+      "valor_inicial": "consumidor_final",
+      "longitud_minima": null,
+      "longitud_maxima": null
+     },
+     {
+      "nombre": "business_name",
+      "tipo_logico": "texto",
+      "obligatorio": true,
+      "descripcion": "Datos del negocio que se imprimen en la factura.",
+      "valores_admitidos": [],
+      "valor_inicial": null,
+      "longitud_minima": 1,
+      "longitud_maxima": 150
+     },
+     {
+      "nombre": "customer_name",
+      "tipo_logico": "texto",
+      "obligatorio": false,
+      "descripcion": "Nombre del cliente que se muestra en la factura, si se factura con sus datos.",
+      "valores_admitidos": [],
+      "valor_inicial": null,
+      "longitud_minima": null,
+      "longitud_maxima": null
+     },
+     {
+      "nombre": "customer_tax_id",
+      "tipo_logico": "texto",
+      "obligatorio": false,
+      "descripcion": "Cédula o RUC del cliente que se muestra en la factura.",
+      "valores_admitidos": [],
+      "valor_inicial": null,
+      "longitud_minima": null,
+      "longitud_maxima": null
+     },
+     {
+      "nombre": "customer_phone",
+      "tipo_logico": "texto",
+      "obligatorio": false,
+      "descripcion": "Teléfono del cliente impreso en la factura (opcional).",
+      "valores_admitidos": [],
+      "valor_inicial": null,
+      "longitud_minima": null,
+      "longitud_maxima": null
+     },
+     {
+      "nombre": "customer_address",
+      "tipo_logico": "texto",
+      "obligatorio": false,
+      "descripcion": "Dirección del cliente impresa en la factura (opcional).",
+      "valores_admitidos": [],
+      "valor_inicial": null,
+      "longitud_minima": null,
+      "longitud_maxima": null
+     },
+     {
+      "nombre": "total",
+      "tipo_logico": "decimal",
+      "obligatorio": true,
+      "descripcion": "Total a pagar que muestra la factura.",
+      "valores_admitidos": [],
+      "valor_inicial": null,
+      "longitud_minima": null,
+      "longitud_maxima": null
+     }
+    ],
+    "identificador_natural": [
+     "invoice_number"
+    ],
+    "invariantes": [
+     {
+      "origen_cim": "RN-18",
+      "texto": "Una factura emitida como consumidor final no muestra datos de cliente.",
+      "ocl": "self.billing_mode = 'consumidor_final' implies self.customer_name = null"
+     },
+     {
+      "origen_cim": "RN-19",
+      "texto": "Una factura con datos del cliente exige nombre y cédula o RUC.",
+      "ocl": "self.billing_mode = 'con_datos_cliente' implies (self.customer_name <> '' and self.customer_tax_id <> '')"
+     }
+    ]
+   }
+  ],
+  "relaciones": [
+   {
+    "identificador": "REL-01",
+    "origen": "batch",
+    "destino": "product",
+    "cardinalidad": "muchos_a_uno",
+    "obligatoria": true,
+    "descripcion": "Cada lote pertenece a un medicamento; un medicamento tiene varios lotes."
+   },
+   {
+    "identificador": "REL-02",
+    "origen": "purchase",
+    "destino": "supplier",
+    "cardinalidad": "muchos_a_uno",
+    "obligatoria": true,
+    "descripcion": "Toda compra se hace a un proveedor vigente."
+   },
+   {
+    "identificador": "REL-03",
+    "origen": "purchase_line",
+    "destino": "purchase",
+    "cardinalidad": "muchos_a_uno",
+    "obligatoria": true,
+    "descripcion": "Las líneas de compra componen la compra."
+   },
+   {
+    "identificador": "REL-04",
+    "origen": "purchase_line",
+    "destino": "product",
+    "cardinalidad": "muchos_a_uno",
+    "obligatoria": true,
+    "descripcion": "Cada línea de compra se refiere a un medicamento."
+   },
+   {
+    "identificador": "REL-05",
+    "origen": "purchase_line",
+    "destino": "batch",
+    "cardinalidad": "muchos_a_uno",
+    "obligatoria": true,
+    "descripcion": "Cada línea de compra ingresa cantidad a un lote concreto con su fecha de caducidad."
+   },
+   {
+    "identificador": "REL-06",
+    "origen": "sale_line",
+    "destino": "sale",
+    "cardinalidad": "muchos_a_uno",
+    "obligatoria": true,
+    "descripcion": "Las líneas de venta componen la venta."
+   },
+   {
+    "identificador": "REL-07",
+    "origen": "sale_line",
+    "destino": "product",
+    "cardinalidad": "muchos_a_uno",
+    "obligatoria": true,
+    "descripcion": "Cada línea de venta se refiere a un medicamento."
+   },
+   {
+    "identificador": "REL-08",
+    "origen": "invoice",
+    "destino": "sale",
+    "cardinalidad": "uno_a_uno",
+    "obligatoria": true,
+    "descripcion": "Toda venta confirmada genera su factura."
+   },
+   {
+    "identificador": "REL-09",
+    "origen": "invoice",
+    "destino": "customer",
+    "cardinalidad": "muchos_a_uno",
+    "obligatoria": false,
+    "descripcion": "La factura puede emitirse con los datos de un cliente; si es consumidor final no tiene cliente."
+   }
+  ],
+  "operaciones": [
+   {
+    "identificador": "OP-02",
+    "nombre": "create_user",
+    "origen_cim": "HU-02",
+    "otras_historias": [
+     "HU-01"
+    ],
+    "entidad_propietaria": "user",
+    "descripcion": "Registra a una persona que operará la aplicación con su nombre de ingreso y su carácter de dueño o empleado; la plataforma le da su cuenta y su clave.",
+    "entradas": [
+     {
+      "nombre": "user_name",
+      "tipo_logico": "texto",
+      "tipo_elemento": null,
+      "obligatorio": true,
+      "descripcion": "Nombre con que la persona ingresará al sistema.",
+      "coincidencia": null
+     },
+     {
+      "nombre": "role",
+      "tipo_logico": "enumeracion",
+      "tipo_elemento": null,
+      "obligatorio": true,
+      "descripcion": "Carácter del usuario que se crea: dueño o empleado.",
+      "coincidencia": null
+     }
+    ],
+    "salida": "El usuario creado.",
+    "salida_es_coleccion": false,
+    "naturaleza": "creacion",
+    "resultado": [],
+    "precondiciones": [
+     {
+      "texto": "El nombre de usuario no puede estar ya en uso.",
+      "ocl": "user.allInstances()->forAll(u | u.user_name <> user_name)"
+     }
+    ],
+    "postcondiciones": [
+     {
+      "texto": "El usuario queda registrado con su nombre y su carácter, habilitado para ingresar.",
+      "ocl": "self.user_name = user_name and self.role = role and self.status = 'activo'"
+     }
+    ]
+   },
+   {
+    "identificador": "OP-03",
+    "nombre": "update_user",
+    "origen_cim": "HU-02",
+    "otras_historias": [],
+    "entidad_propietaria": "user",
+    "descripcion": "Modifica el nombre o el carácter de un usuario existente.",
+    "entradas": [
+     {
+      "nombre": "user_id",
+      "tipo_logico": "referencia",
+      "tipo_elemento": null,
+      "obligatorio": true,
+      "descripcion": "Identificador del usuario que se modifica.",
+      "coincidencia": null
+     },
+     {
+      "nombre": "user_name",
+      "tipo_logico": "texto",
+      "tipo_elemento": null,
+      "obligatorio": true,
+      "descripcion": "Nuevo nombre de ingreso del usuario.",
+      "coincidencia": null
+     },
+     {
+      "nombre": "role",
+      "tipo_logico": "enumeracion",
+      "tipo_elemento": null,
+      "obligatorio": true,
+      "descripcion": "Carácter del usuario.",
+      "coincidencia": null
+     }
+    ],
+    "salida": "El usuario modificado.",
+    "salida_es_coleccion": false,
+    "naturaleza": "actualizacion",
+    "resultado": [],
+    "precondiciones": [
+     {
+      "texto": "El usuario existe.",
+      "ocl": "user.allInstances()->exists(u | u = user_id)"
+     },
+     {
+      "texto": "El nombre de usuario no puede quedar repetido en otro usuario.",
+      "ocl": "user.allInstances()->select(u | u <> user_id)->forAll(u | u.user_name <> user_name)"
+     }
+    ],
+    "postcondiciones": [
+     {
+      "texto": "Los datos del usuario quedan actualizados.",
+      "ocl": "self.user_name = user_name and self.role = role"
+     }
+    ]
+   },
+   {
+    "identificador": "OP-04",
+    "nombre": "deactivate_user",
+    "origen_cim": "HU-02",
+    "otras_historias": [],
+    "entidad_propietaria": "user",
+    "descripcion": "Da de baja la cuenta de un usuario para que ya no pueda ingresar al sistema.",
+    "entradas": [
+     {
+      "nombre": "user_id",
+      "tipo_logico": "referencia",
+      "tipo_elemento": null,
+      "obligatorio": true,
+      "descripcion": "Identificador del usuario que se da de baja.",
+      "coincidencia": null
+     }
+    ],
+    "salida": "El usuario dado de baja.",
+    "salida_es_coleccion": false,
+    "naturaleza": "eliminacion",
+    "resultado": [],
+    "precondiciones": [
+     {
+      "texto": "El usuario existe y está habilitado.",
+      "ocl": "user.allInstances()->exists(u | u = user_id and u.status = 'activo')"
+     }
+    ],
+    "postcondiciones": [
+     {
+      "texto": "El usuario queda dado de baja y ya no puede ingresar.",
+      "ocl": "self.status = 'inactivo'"
+     }
+    ]
+   },
+   {
+    "identificador": "OP-05",
+    "nombre": "list_users",
+    "origen_cim": "HU-02",
+    "otras_historias": [],
+    "entidad_propietaria": "user",
+    "descripcion": "Devuelve la lista de usuarios registrados con su nombre, su carácter y su estado.",
+    "entradas": [],
+    "salida": "Lista de usuarios.",
+    "salida_es_coleccion": true,
+    "naturaleza": "listado",
+    "resultado": [],
+    "precondiciones": [
+     {
+      "texto": "No se requiere ninguna condición previa.",
+      "ocl": "true"
+     }
+    ],
+    "postcondiciones": [
+     {
+      "texto": "Se devuelven todos los usuarios registrados.",
+      "ocl": "result->forAll(u | user.allInstances()->includes(u))"
+     }
+    ]
+   },
+   {
+    "identificador": "OP-06",
+    "nombre": "create_product",
+    "origen_cim": "HU-03",
+    "otras_historias": [],
+    "entidad_propietaria": "product",
+    "descripcion": "Registra un medicamento con su nombre, presentación y precio de venta.",
+    "entradas": [
+     {
+      "nombre": "name",
+      "tipo_logico": "texto",
+      "tipo_elemento": null,
+      "obligatorio": true,
+      "descripcion": "Nombre del medicamento.",
+      "coincidencia": null
+     },
+     {
+      "nombre": "presentation",
+      "tipo_logico": "texto",
+      "tipo_elemento": null,
+      "obligatorio": true,
+      "descripcion": "Presentación del medicamento.",
+      "coincidencia": null
+     },
+     {
+      "nombre": "sale_price",
+      "tipo_logico": "decimal",
+      "tipo_elemento": null,
+      "obligatorio": true,
+      "descripcion": "Precio de venta vigente.",
+      "coincidencia": null
+     }
+    ],
+    "salida": "El medicamento registrado.",
+    "salida_es_coleccion": false,
+    "naturaleza": "creacion",
+    "resultado": [],
+    "precondiciones": [
+     {
+      "texto": "El medicamento debe tener nombre y precio de venta mayor que cero.",
+      "ocl": "name <> '' and sale_price > 0"
+     }
+    ],
+    "postcondiciones": [
+     {
+      "texto": "El medicamento queda registrado, disponible para nuevas ventas.",
+      "ocl": "self.name = name and self.presentation = presentation and self.sale_price = sale_price and self.status = 'activo'"
+     }
+    ]
+   },
+   {
+    "identificador": "OP-07",
+    "nombre": "update_product",
+    "origen_cim": "HU-03",
+    "otras_historias": [],
+    "entidad_propietaria": "product",
+    "descripcion": "Modifica el nombre, la presentación o el precio de venta de un medicamento; las ventas ya registradas conservan su precio.",
+    "entradas": [
+     {
+      "nombre": "product_id",
+      "tipo_logico": "referencia",
+      "tipo_elemento": null,
+      "obligatorio": true,
+      "descripcion": "Identificador del medicamento que se modifica.",
+      "coincidencia": null
+     },
+     {
+      "nombre": "name",
+      "tipo_logico": "texto",
+      "tipo_elemento": null,
+      "obligatorio": true,
+      "descripcion": "Nombre del medicamento.",
+      "coincidencia": null
+     },
+     {
+      "nombre": "presentation",
+      "tipo_logico": "texto",
+      "tipo_elemento": null,
+      "obligatorio": true,
+      "descripcion": "Presentación del medicamento.",
+      "coincidencia": null
+     },
+     {
+      "nombre": "sale_price",
+      "tipo_logico": "decimal",
+      "tipo_elemento": null,
+      "obligatorio": true,
+      "descripcion": "Nuevo precio de venta vigente.",
+      "coincidencia": null
+     }
+    ],
+    "salida": "El medicamento modificado.",
+    "salida_es_coleccion": false,
+    "naturaleza": "actualizacion",
+    "resultado": [],
+    "precondiciones": [
+     {
+      "texto": "El medicamento existe.",
+      "ocl": "product.allInstances()->exists(p | p = product_id)"
+     },
+     {
+      "texto": "El medicamento debe tener nombre y precio de venta mayor que cero.",
+      "ocl": "name <> '' and sale_price > 0"
+     }
+    ],
+    "postcondiciones": [
+     {
+      "texto": "Los datos del medicamento quedan actualizados y el nuevo precio rige para las ventas siguientes.",
+      "ocl": "self.name = name and self.presentation = presentation and self.sale_price = sale_price"
+     }
+    ]
+   },
+   {
+    "identificador": "OP-08",
+    "nombre": "deactivate_product",
+    "origen_cim": "HU-03",
+    "otras_historias": [],
+    "entidad_propietaria": "product",
+    "descripcion": "Da de baja un medicamento para que deje de estar disponible en nuevas ventas.",
+    "entradas": [
+     {
+      "nombre": "product_id",
+      "tipo_logico": "referencia",
+      "tipo_elemento": null,
+      "obligatorio": true,
+      "descripcion": "Identificador del medicamento que se da de baja.",
+      "coincidencia": null
+     }
+    ],
+    "salida": "El medicamento dado de baja.",
+    "salida_es_coleccion": false,
+    "naturaleza": "eliminacion",
+    "resultado": [],
+    "precondiciones": [
+     {
+      "texto": "El medicamento existe y está activo.",
+      "ocl": "product.allInstances()->exists(p | p = product_id and p.status = 'activo')"
+     }
+    ],
+    "postcondiciones": [
+     {
+      "texto": "El medicamento queda inactivo y no puede venderse.",
+      "ocl": "self.status = 'inactivo'"
+     }
+    ]
+   },
+   {
+    "identificador": "OP-09",
+    "nombre": "list_products",
+    "origen_cim": "HU-03",
+    "otras_historias": [],
+    "entidad_propietaria": "product",
+    "descripcion": "Devuelve la lista de medicamentos registrados con su presentación y precio de venta.",
+    "entradas": [
+     {
+      "nombre": "name",
+      "tipo_logico": "texto",
+      "tipo_elemento": null,
+      "obligatorio": false,
+      "descripcion": "Parte del nombre del medicamento que se busca.",
+      "coincidencia": "contiene"
+     }
+    ],
+    "salida": "Lista de medicamentos.",
+    "salida_es_coleccion": true,
+    "naturaleza": "listado",
+    "resultado": [],
+    "precondiciones": [
+     {
+      "texto": "No se requiere ninguna condición previa.",
+      "ocl": "true"
+     }
+    ],
+    "postcondiciones": [
+     {
+      "texto": "Se devuelven los medicamentos registrados.",
+      "ocl": "result->forAll(p | product.allInstances()->includes(p))"
+     }
+    ]
+   },
+   {
+    "identificador": "OP-10",
+    "nombre": "create_supplier",
+    "origen_cim": "HU-04",
+    "otras_historias": [],
+    "entidad_propietaria": "supplier",
+    "descripcion": "Registra un proveedor con sus datos de contacto y su identificación tributaria.",
+    "entradas": [
+     {
+      "nombre": "company_name",
+      "tipo_logico": "texto",
+      "tipo_elemento": null,
+      "obligatorio": true,
+      "descripcion": "Nombre o razón social del proveedor.",
+      "coincidencia": null
+     },
+     {
+      "nombre": "tax_id",
+      "tipo_logico": "texto",
+      "tipo_elemento": null,
+      "obligatorio": true,
+      "descripcion": "Cédula o RUC del proveedor.",
+      "coincidencia": null
+     },
+     {
+      "nombre": "phone",
+      "tipo_logico": "texto",
+      "tipo_elemento": null,
+      "obligatorio": false,
+      "descripcion": "Teléfono de contacto.",
+      "coincidencia": null
+     },
+     {
+      "nombre": "address",
+      "tipo_logico": "texto",
+      "tipo_elemento": null,
+      "obligatorio": false,
+      "descripcion": "Dirección del proveedor.",
+      "coincidencia": null
+     }
+    ],
+    "salida": "El proveedor registrado.",
+    "salida_es_coleccion": false,
+    "naturaleza": "creacion",
+    "resultado": [],
+    "precondiciones": [
+     {
+      "texto": "El proveedor debe tener nombre y cédula o RUC.",
+      "ocl": "company_name <> '' and tax_id <> ''"
+     }
+    ],
+    "postcondiciones": [
+     {
+      "texto": "El proveedor queda registrado y vigente para futuras compras.",
+      "ocl": "self.company_name = company_name and self.tax_id = tax_id and self.phone = phone and self.address = address and self.status = 'activo'"
+     }
+    ]
+   },
+   {
+    "identificador": "OP-11",
+    "nombre": "update_supplier",
+    "origen_cim": "HU-04",
+    "otras_historias": [],
+    "entidad_propietaria": "supplier",
+    "descripcion": "Modifica los datos de un proveedor registrado.",
+    "entradas": [
+     {
+      "nombre": "supplier_id",
+      "tipo_logico": "referencia",
+      "tipo_elemento": null,
+      "obligatorio": true,
+      "descripcion": "Identificador del proveedor que se modifica.",
+      "coincidencia": null
+     },
+     {
+      "nombre": "company_name",
+      "tipo_logico": "texto",
+      "tipo_elemento": null,
+      "obligatorio": true,
+      "descripcion": "Nombre o razón social del proveedor.",
+      "coincidencia": null
+     },
+     {
+      "nombre": "tax_id",
+      "tipo_logico": "texto",
+      "tipo_elemento": null,
+      "obligatorio": true,
+      "descripcion": "Cédula o RUC del proveedor.",
+      "coincidencia": null
+     },
+     {
+      "nombre": "phone",
+      "tipo_logico": "texto",
+      "tipo_elemento": null,
+      "obligatorio": false,
+      "descripcion": "Teléfono de contacto.",
+      "coincidencia": null
+     },
+     {
+      "nombre": "address",
+      "tipo_logico": "texto",
+      "tipo_elemento": null,
+      "obligatorio": false,
+      "descripcion": "Dirección del proveedor.",
+      "coincidencia": null
+     }
+    ],
+    "salida": "El proveedor modificado.",
+    "salida_es_coleccion": false,
+    "naturaleza": "actualizacion",
+    "resultado": [],
+    "precondiciones": [
+     {
+      "texto": "El proveedor existe.",
+      "ocl": "supplier.allInstances()->exists(s | s = supplier_id)"
+     },
+     {
+      "texto": "El proveedor debe tener nombre y cédula o RUC.",
+      "ocl": "company_name <> '' and tax_id <> ''"
+     }
+    ],
+    "postcondiciones": [
+     {
+      "texto": "Los datos del proveedor quedan actualizados.",
+      "ocl": "self.company_name = company_name and self.tax_id = tax_id and self.phone = phone and self.address = address"
+     }
+    ]
+   },
+   {
+    "identificador": "OP-12",
+    "nombre": "deactivate_supplier",
+    "origen_cim": "HU-04",
+    "otras_historias": [],
+    "entidad_propietaria": "supplier",
+    "descripcion": "Da de baja un proveedor para que no pueda elegirse al registrar una compra.",
+    "entradas": [
+     {
+      "nombre": "supplier_id",
+      "tipo_logico": "referencia",
+      "tipo_elemento": null,
+      "obligatorio": true,
+      "descripcion": "Identificador del proveedor que se da de baja.",
+      "coincidencia": null
+     }
+    ],
+    "salida": "El proveedor dado de baja.",
+    "salida_es_coleccion": false,
+    "naturaleza": "eliminacion",
+    "resultado": [],
+    "precondiciones": [
+     {
+      "texto": "El proveedor existe y está vigente.",
+      "ocl": "supplier.allInstances()->exists(s | s = supplier_id and s.status = 'activo')"
+     }
+    ],
+    "postcondiciones": [
+     {
+      "texto": "El proveedor queda inactivo y deja de aparecer al registrar compras.",
+      "ocl": "self.status = 'inactivo'"
+     }
+    ]
+   },
+   {
+    "identificador": "OP-13",
+    "nombre": "list_suppliers",
+    "origen_cim": "HU-04",
+    "otras_historias": [],
+    "entidad_propietaria": "supplier",
+    "descripcion": "Devuelve la lista de proveedores registrados con sus datos de contacto y su estado.",
+    "entradas": [
+     {
+      "nombre": "company_name",
+      "tipo_logico": "texto",
+      "tipo_elemento": null,
+      "obligatorio": false,
+      "descripcion": "Parte del nombre del proveedor que se busca.",
+      "coincidencia": "contiene"
+     }
+    ],
+    "salida": "Lista de proveedores.",
+    "salida_es_coleccion": true,
+    "naturaleza": "listado",
+    "resultado": [],
+    "precondiciones": [
+     {
+      "texto": "No se requiere ninguna condición previa.",
+      "ocl": "true"
+     }
+    ],
+    "postcondiciones": [
+     {
+      "texto": "Se devuelven los proveedores registrados.",
+      "ocl": "result->forAll(s | supplier.allInstances()->includes(s))"
+     }
+    ]
+   },
+   {
+    "identificador": "OP-14",
+    "nombre": "create_customer",
+    "origen_cim": "HU-05",
+    "otras_historias": [],
+    "entidad_propietaria": "customer",
+    "descripcion": "Registra un cliente con nombre y cédula o RUC obligatorios y teléfono y dirección opcionales.",
+    "entradas": [
+     {
+      "nombre": "full_name",
+      "tipo_logico": "texto",
+      "tipo_elemento": null,
+      "obligatorio": true,
+      "descripcion": "Nombre completo del cliente.",
+      "coincidencia": null
+     },
+     {
+      "nombre": "tax_id",
+      "tipo_logico": "texto",
+      "tipo_elemento": null,
+      "obligatorio": true,
+      "descripcion": "Cédula o RUC del cliente.",
+      "coincidencia": null
+     },
+     {
+      "nombre": "phone",
+      "tipo_logico": "texto",
+      "tipo_elemento": null,
+      "obligatorio": false,
+      "descripcion": "Teléfono del cliente.",
+      "coincidencia": null
+     },
+     {
+      "nombre": "address",
+      "tipo_logico": "texto",
+      "tipo_elemento": null,
+      "obligatorio": false,
+      "descripcion": "Dirección del cliente.",
+      "coincidencia": null
+     }
+    ],
+    "salida": "El cliente registrado.",
+    "salida_es_coleccion": false,
+    "naturaleza": "creacion",
+    "resultado": [],
+    "precondiciones": [
+     {
+      "texto": "El cliente debe tener nombre y cédula o RUC.",
+      "ocl": "full_name <> '' and tax_id <> ''"
+     },
+     {
+      "texto": "No puede existir otro cliente con la misma cédula o RUC.",
+      "ocl": "customer.allInstances()->forAll(c | c.tax_id <> tax_id)"
+     }
+    ],
+    "postcondiciones": [
+     {
+      "texto": "El cliente queda registrado y disponible para facturarle.",
+      "ocl": "self.full_name = full_name and self.tax_id = tax_id and self.phone = phone and self.address = address and self.status = 'activo'"
+     }
+    ]
+   },
+   {
+    "identificador": "OP-15",
+    "nombre": "update_customer",
+    "origen_cim": "HU-05",
+    "otras_historias": [],
+    "entidad_propietaria": "customer",
+    "descripcion": "Modifica los datos de un cliente registrado.",
+    "entradas": [
+     {
+      "nombre": "customer_id",
+      "tipo_logico": "referencia",
+      "tipo_elemento": null,
+      "obligatorio": true,
+      "descripcion": "Identificador del cliente que se modifica.",
+      "coincidencia": null
+     },
+     {
+      "nombre": "full_name",
+      "tipo_logico": "texto",
+      "tipo_elemento": null,
+      "obligatorio": true,
+      "descripcion": "Nombre completo del cliente.",
+      "coincidencia": null
+     },
+     {
+      "nombre": "tax_id",
+      "tipo_logico": "texto",
+      "tipo_elemento": null,
+      "obligatorio": true,
+      "descripcion": "Cédula o RUC del cliente.",
+      "coincidencia": null
+     },
+     {
+      "nombre": "phone",
+      "tipo_logico": "texto",
+      "tipo_elemento": null,
+      "obligatorio": false,
+      "descripcion": "Teléfono del cliente.",
+      "coincidencia": null
+     },
+     {
+      "nombre": "address",
+      "tipo_logico": "texto",
+      "tipo_elemento": null,
+      "obligatorio": false,
+      "descripcion": "Dirección del cliente.",
+      "coincidencia": null
+     }
+    ],
+    "salida": "El cliente modificado.",
+    "salida_es_coleccion": false,
+    "naturaleza": "actualizacion",
+    "resultado": [],
+    "precondiciones": [
+     {
+      "texto": "El cliente existe.",
+      "ocl": "customer.allInstances()->exists(c | c = customer_id)"
+     },
+     {
+      "texto": "El cliente debe tener nombre y cédula o RUC.",
+      "ocl": "full_name <> '' and tax_id <> ''"
+     },
+     {
+      "texto": "La cédula o RUC no puede quedar repetida en otro cliente.",
+      "ocl": "customer.allInstances()->select(c | c <> customer_id)->forAll(c | c.tax_id <> tax_id)"
+     }
+    ],
+    "postcondiciones": [
+     {
+      "texto": "Los datos del cliente quedan actualizados.",
+      "ocl": "self.full_name = full_name and self.tax_id = tax_id and self.phone = phone and self.address = address"
+     }
+    ]
+   },
+   {
+    "identificador": "OP-16",
+    "nombre": "deactivate_customer",
+    "origen_cim": "HU-05",
+    "otras_historias": [],
+    "entidad_propietaria": "customer",
+    "descripcion": "Da de baja un cliente registrado.",
+    "entradas": [
+     {
+      "nombre": "customer_id",
+      "tipo_logico": "referencia",
+      "tipo_elemento": null,
+      "obligatorio": true,
+      "descripcion": "Identificador del cliente que se da de baja.",
+      "coincidencia": null
+     }
+    ],
+    "salida": "El cliente dado de baja.",
+    "salida_es_coleccion": false,
+    "naturaleza": "eliminacion",
+    "resultado": [],
+    "precondiciones": [
+     {
+      "texto": "El cliente existe y está activo.",
+      "ocl": "customer.allInstances()->exists(c | c = customer_id and c.status = 'activo')"
+     }
+    ],
+    "postcondiciones": [
+     {
+      "texto": "El cliente queda inactivo.",
+      "ocl": "self.status = 'inactivo'"
+     }
+    ]
+   },
+   {
+    "identificador": "OP-17",
+    "nombre": "list_customers",
+    "origen_cim": "HU-05",
+    "otras_historias": [],
+    "entidad_propietaria": "customer",
+    "descripcion": "Devuelve la lista de clientes registrados con su cédula o RUC y sus datos de contacto.",
+    "entradas": [
+     {
+      "nombre": "full_name",
+      "tipo_logico": "texto",
+      "tipo_elemento": null,
+      "obligatorio": false,
+      "descripcion": "Parte del nombre del cliente que se busca.",
+      "coincidencia": "contiene"
+     }
+    ],
+    "salida": "Lista de clientes.",
+    "salida_es_coleccion": true,
+    "naturaleza": "listado",
+    "resultado": [],
+    "precondiciones": [
+     {
+      "texto": "No se requiere ninguna condición previa.",
+      "ocl": "true"
+     }
+    ],
+    "postcondiciones": [
+     {
+      "texto": "Se devuelven los clientes registrados.",
+      "ocl": "result->forAll(c | customer.allInstances()->includes(c))"
+     }
+    ]
+   },
+   {
+    "identificador": "OP-18",
+    "nombre": "register_purchase",
+    "origen_cim": "HU-06",
+    "otras_historias": [],
+    "entidad_propietaria": "purchase",
+    "descripcion": "Registra una compra a un proveedor con una o varias líneas, cada una con su medicamento, lote, fecha de caducidad, costo y cantidad, y aumenta la existencia del lote.",
+    "entradas": [
+     {
+      "nombre": "supplier_id",
+      "tipo_logico": "referencia",
+      "tipo_elemento": null,
+      "obligatorio": true,
+      "descripcion": "Proveedor al que se compra.",
+      "coincidencia": null
+     },
+     {
+      "nombre": "lines",
+      "tipo_logico": "lista",
+      "tipo_elemento": "purchase_line",
+      "obligatorio": true,
+      "descripcion": "Líneas de la compra: medicamento, lote, fecha de caducidad, costo y cantidad.",
+      "coincidencia": null
+     }
+    ],
+    "salida": "La compra registrada con su costo total.",
+    "salida_es_coleccion": false,
+    "naturaleza": "creacion",
+    "resultado": [],
+    "precondiciones": [
+     {
+      "texto": "El proveedor existe y está vigente; un proveedor dado de baja no puede elegirse.",
+      "ocl": "supplier.allInstances()->exists(s | s = supplier_id and s.status = 'activo')"
+     },
+     {
+      "texto": "La compra tiene al menos una línea.",
+      "ocl": "lines->size() >= 1"
+     },
+     {
+      "texto": "Cada línea tiene lote, fecha de caducidad y cantidad mayor que cero.",
+      "ocl": "lines->forAll(l | l.quantity > 0 and l.batch.expiry_date <> null)"
+     },
+     {
+      "texto": "El lote indicado en cada línea pertenece al medicamento indicado en esa misma línea.",
+      "ocl": "lines->forAll(l | l.batch.product = l.product)"
+     }
+    ],
+    "postcondiciones": [
+     {
+      "texto": "La compra queda registrada a nombre del proveedor elegido.",
+      "ocl": "self.supplier = supplier_id"
+     },
+     {
+      "texto": "El costo total de la compra es la suma de los importes de sus líneas.",
+      "ocl": "self.total_cost = lines->collect(l | l.quantity * l.unit_cost)->sum()"
+     },
+     {
+      "texto": "La existencia de cada lote comprado aumenta en la cantidad comprada.",
+      "ocl": "lines->forAll(l | batch.allInstances()->any(b | b = l.batch).available_quantity = batch.allInstances()->any(b | b = l.batch).available_quantity@pre + l.quantity)"
+     }
+    ]
+   },
+   {
+    "identificador": "OP-19",
+    "nombre": "list_product_stock_by_batch",
+    "origen_cim": "HU-07",
+    "otras_historias": [],
+    "entidad_propietaria": "batch",
+    "descripcion": "Consulta la existencia de un medicamento mostrando la cantidad disponible de cada uno de sus lotes con su fecha de caducidad y la existencia total.",
+    "entradas": [
+     {
+      "nombre": "product_id",
+      "tipo_logico": "referencia",
+      "tipo_elemento": null,
+      "obligatorio": true,
+      "descripcion": "Medicamento cuya existencia se consulta.",
+      "coincidencia": null
+     }
+    ],
+    "salida": "Lista de lotes del medicamento con su cantidad disponible y fecha de caducidad.",
+    "salida_es_coleccion": true,
+    "naturaleza": "listado",
+    "resultado": [
+     {
+      "nombre": "batch_number",
+      "tipo_logico": "texto",
+      "descripcion": "Número de lote."
+     },
+     {
+      "nombre": "expiry_date",
+      "tipo_logico": "fecha",
+      "descripcion": "Fecha de caducidad del lote."
+     },
+     {
+      "nombre": "available_quantity",
+      "tipo_logico": "entero",
+      "descripcion": "Cantidad disponible del lote."
+     },
+     {
+      "nombre": "product_stock",
+      "tipo_logico": "entero",
+      "descripcion": "Existencia total del medicamento, suma de las cantidades de todos sus lotes."
+     }
+    ],
+    "precondiciones": [
+     {
+      "texto": "El medicamento existe.",
+      "ocl": "product.allInstances()->exists(p | p = product_id)"
+     }
+    ],
+    "postcondiciones": [
+     {
+      "texto": "Se devuelven los lotes del medicamento consultado.",
+      "ocl": "result->forAll(r | batch.allInstances()->exists(b | b.product = product.allInstances()->any(p | p = product_id) and b.batch_number = r.batch_number))"
+     },
+     {
+      "texto": "La existencia total mostrada es la suma de las cantidades de todos los lotes del medicamento.",
+      "ocl": "result->forAll(r | r.product_stock = batch.allInstances()->select(b | b.product = product.allInstances()->any(p | p = product_id))->collect(b | b.available_quantity)->sum())"
+     }
+    ]
+   },
+   {
+    "identificador": "OP-20",
+    "nombre": "register_sale",
+    "origen_cim": "HU-08",
+    "otras_historias": [
+     "HU-09",
+     "HU-10"
+    ],
+    "entidad_propietaria": "sale",
+    "descripcion": "Registra una venta con una o varias líneas de medicamentos y cantidades, calcula el total a pagar, valida la existencia y el estado de los lotes y descuenta primero el lote que caduca antes.",
+    "entradas": [
+     {
+      "nombre": "lines",
+      "tipo_logico": "lista",
+      "tipo_elemento": "sale_line",
+      "obligatorio": true,
+      "descripcion": "Líneas de la venta: medicamento y cantidad vendida.",
+      "coincidencia": null
+     }
+    ],
+    "salida": "La venta registrada con su total a pagar.",
+    "salida_es_coleccion": false,
+    "naturaleza": "creacion",
+    "resultado": [],
+    "precondiciones": [
+     {
+      "texto": "La venta tiene al menos un medicamento.",
+      "ocl": "lines->size() >= 1"
+     },
+     {
+      "texto": "Cada cantidad vendida es mayor que cero.",
+      "ocl": "lines->forAll(l | l.quantity > 0)"
+     },
+     {
+      "texto": "Cada medicamento vendido está activo.",
+      "ocl": "lines->forAll(l | product.allInstances()->any(p | p = l.product).status = 'activo')"
+     },
+     {
+      "texto": "Cada medicamento tiene existencia total mayor que cero.",
+      "ocl": "lines->forAll(l | batch.allInstances()->select(b | b.product = product.allInstances()->any(p | p = l.product))->collect(b | b.available_quantity)->sum() > 0)"
+     },
+     {
+      "texto": "La cantidad pedida no supera la existencia disponible del medicamento.",
+      "ocl": "lines->forAll(l | batch.allInstances()->select(b | b.product = product.allInstances()->any(p | p = l.product))->collect(b | b.available_quantity)->sum() >= l.quantity)"
+     },
+     {
+      "texto": "El medicamento no tiene como único lote disponible uno caducado.",
+      "ocl": "lines->forAll(l | batch.allInstances()->select(b | b.product = product.allInstances()->any(p | p = l.product) and b.available_quantity > 0)->exists(b | b.expiry_date > ahora))"
+     }
+    ],
+    "postcondiciones": [
+     {
+      "texto": "El total a pagar es la suma de precio por cantidad de cada línea.",
+      "ocl": "self.total = lines->collect(l | l.quantity * l.unit_price)->sum()"
+     },
+     {
+      "texto": "La existencia se descuenta primero de los lotes que caducan antes, hasta cubrir la cantidad vendida de cada medicamento.",
+      "ocl": "lines->forAll(l | batch.allInstances()->select(b | b.product = product.allInstances()->any(p | p = l.product))->collect(b | b.available_quantity)->sum() = batch.allInstances()->select(b | b.product = product.allInstances()->any(p | p = l.product))->collect(b | b.available_quantity@pre)->sum() - l.quantity)"
+     },
+     {
+      "texto": "Ninguna existencia de lote queda negativa.",
+      "ocl": "batch.allInstances()->forAll(b | b.available_quantity >= 0)"
+     }
+    ]
+   },
+   {
+    "identificador": "OP-21",
+    "nombre": "generate_invoice",
+    "origen_cim": "HU-11",
+    "otras_historias": [
+     "HU-12"
+    ],
+    "entidad_propietaria": "invoice",
+    "descripcion": "Genera la factura de una venta confirmada con los datos del negocio, el detalle de medicamentos, cantidades, precios y total, ya sea como consumidor final o con los datos del cliente.",
+    "entradas": [
+     {
+      "nombre": "sale_id",
+      "tipo_logico": "referencia",
+      "tipo_elemento": null,
+      "obligatorio": true,
+      "descripcion": "Venta que se factura.",
+      "coincidencia": null
+     },
+     {
+      "nombre": "invoice_number",
+      "tipo_logico": "texto",
+      "tipo_elemento": null,
+      "obligatorio": true,
+      "descripcion": "Número correlativo del comprobante de venta.",
+      "coincidencia": null
+     },
+     {
+      "nombre": "business_name",
+      "tipo_logico": "texto",
+      "tipo_elemento": null,
+      "obligatorio": true,
+      "descripcion": "Datos del negocio que se imprimen en la factura.",
+      "coincidencia": null
+     },
+     {
+      "nombre": "billing_mode",
+      "tipo_logico": "enumeracion",
+      "tipo_elemento": null,
+      "obligatorio": true,
+      "descripcion": "Forma de facturación: consumidor final o con datos del cliente.",
+      "coincidencia": null
+     },
+     {
+      "nombre": "customer_id",
+      "tipo_logico": "referencia",
+      "tipo_elemento": null,
+      "obligatorio": false,
+      "descripcion": "Cliente al que se factura, cuando se factura con sus datos.",
+      "coincidencia": null
+     },
+     {
+      "nombre": "customer_name",
+      "tipo_logico": "texto",
+      "tipo_elemento": null,
+      "obligatorio": false,
+      "descripcion": "Nombre del cliente que se imprime en la factura.",
+      "coincidencia": null
+     },
+     {
+      "nombre": "customer_tax_id",
+      "tipo_logico": "texto",
+      "tipo_elemento": null,
+      "obligatorio": false,
+      "descripcion": "Cédula o RUC del cliente que se imprime en la factura.",
+      "coincidencia": null
+     },
+     {
+      "nombre": "customer_phone",
+      "tipo_logico": "texto",
+      "tipo_elemento": null,
+      "obligatorio": false,
+      "descripcion": "Teléfono del cliente (opcional).",
+      "coincidencia": null
+     },
+     {
+      "nombre": "customer_address",
+      "tipo_logico": "texto",
+      "tipo_elemento": null,
+      "obligatorio": false,
+      "descripcion": "Dirección del cliente (opcional).",
+      "coincidencia": null
+     }
+    ],
+    "salida": "La factura emitida para la venta.",
+    "salida_es_coleccion": false,
+    "naturaleza": "creacion",
+    "resultado": [],
+    "precondiciones": [
+     {
+      "texto": "La venta existe.",
+      "ocl": "sale.allInstances()->exists(s | s = sale_id)"
+     },
+     {
+      "texto": "La venta todavía no tiene factura.",
+      "ocl": "invoice.allInstances()->forAll(i | i.sale <> sale.allInstances()->any(s | s = sale_id))"
+     },
+     {
+      "texto": "El número de factura no puede estar ya usado.",
+      "ocl": "invoice.allInstances()->forAll(i | i.invoice_number <> invoice_number)"
+     },
+     {
+      "texto": "Si se factura con datos del cliente, se registran nombre y cédula o RUC; el teléfono y la dirección pueden quedar vacíos.",
+      "ocl": "billing_mode = 'con_datos_cliente' implies (customer_name <> '' and customer_tax_id <> '')"
+     }
+    ],
+    "postcondiciones": [
+     {
+      "texto": "La factura queda asociada a la venta facturada.",
+      "ocl": "self.sale = sale_id"
+     },
+     {
+      "texto": "La factura queda emitida con su número, la forma de facturación elegida y los datos del negocio.",
+      "ocl": "self.invoice_number = invoice_number and self.billing_mode = billing_mode and self.business_name = business_name"
+     },
+     {
+      "texto": "Si se factura con datos del cliente, la factura muestra su nombre, su cédula o RUC y, si se registraron, su teléfono y su dirección.",
+      "ocl": "billing_mode = 'con_datos_cliente' implies (self.customer_name = customer_name and self.customer_tax_id = customer_tax_id and self.customer_phone = customer_phone and self.customer_address = customer_address)"
+     },
+     {
+      "texto": "Si se factura como consumidor final, la factura no muestra datos de cliente.",
+      "ocl": "billing_mode = 'consumidor_final' implies self.customer_name = null"
+     },
+     {
+      "texto": "El total de la factura es el total de la venta.",
+      "ocl": "self.total = sale.allInstances()->any(s | s = sale_id).total"
+     }
+    ]
+   },
+   {
+    "identificador": "OP-22",
+    "nombre": "get_invoice",
+    "origen_cim": "HU-11",
+    "otras_historias": [],
+    "entidad_propietaria": "invoice",
+    "descripcion": "Obtiene la factura de una venta con el detalle de los medicamentos, las cantidades, los precios y el total, lista para imprimir.",
+    "entradas": [
+     {
+      "nombre": "invoice_id",
+      "tipo_logico": "referencia",
+      "tipo_elemento": null,
+      "obligatorio": true,
+      "descripcion": "Identificador de la factura que se consulta.",
+      "coincidencia": null
+     }
+    ],
+    "salida": "La factura con sus datos de negocio, cliente, detalle y total.",
+    "salida_es_coleccion": false,
+    "naturaleza": "consulta",
+    "resultado": [],
+    "precondiciones": [
+     {
+      "texto": "La factura existe.",
+      "ocl": "invoice.allInstances()->exists(i | i = invoice_id)"
+     }
+    ],
+    "postcondiciones": [
+     {
+      "texto": "Se devuelve la factura solicitada.",
+      "ocl": "result = invoice.allInstances()->any(i | i = invoice_id)"
+     }
+    ]
+   },
+   {
+    "identificador": "OP-23",
+    "nombre": "list_sales_by_period",
+    "origen_cim": "HU-13",
+    "otras_historias": [],
+    "entidad_propietaria": "sale",
+    "descripcion": "Devuelve las ventas realizadas dentro del rango de fechas elegido.",
+    "entradas": [
+     {
+      "nombre": "start_date",
+      "tipo_logico": "fecha",
+      "tipo_elemento": null,
+      "obligatorio": true,
+      "descripcion": "Fecha de inicio del rango.",
+      "coincidencia": null
+     },
+     {
+      "nombre": "end_date",
+      "tipo_logico": "fecha",
+      "tipo_elemento": null,
+      "obligatorio": true,
+      "descripcion": "Fecha de fin del rango.",
+      "coincidencia": null
+     }
+    ],
+    "salida": "Lista de ventas del período con su fecha, su total y los datos de su factura.",
+    "salida_es_coleccion": true,
+    "naturaleza": "listado",
+    "resultado": [],
+    "precondiciones": [
+     {
+      "texto": "La fecha de inicio no puede ser posterior a la fecha de fin.",
+      "ocl": "start_date <= end_date"
+     }
+    ],
+    "postcondiciones": [
+     {
+      "texto": "Se devuelven solo las ventas realizadas dentro del rango elegido.",
+      "ocl": "result->forAll(s | sale.allInstances()->exists(x | x = s and x.sale_datetime >= start_date and x.sale_datetime <= end_date))"
+     }
+    ]
+   },
+   {
+    "identificador": "OP-24",
+    "nombre": "sales_report",
+    "origen_cim": "HU-14",
+    "otras_historias": [],
+    "entidad_propietaria": "sale",
+    "descripcion": "Presenta el reporte de ventas del período con la suma de los montos vendidos y el conteo de ventas.",
+    "entradas": [
+     {
+      "nombre": "start_date",
+      "tipo_logico": "fecha",
+      "tipo_elemento": null,
+      "obligatorio": true,
+      "descripcion": "Fecha de inicio del período.",
+      "coincidencia": null
+     },
+     {
+      "nombre": "end_date",
+      "tipo_logico": "fecha",
+      "tipo_elemento": null,
+      "obligatorio": true,
+      "descripcion": "Fecha de fin del período.",
+      "coincidencia": null
+     }
+    ],
+    "salida": "Reporte con el total vendido y el número de ventas del período.",
+    "salida_es_coleccion": false,
+    "naturaleza": "consulta",
+    "resultado": [
+     {
+      "nombre": "total_sold",
+      "tipo_logico": "decimal",
+      "descripcion": "Suma de los montos de las ventas del período."
+     },
+     {
+      "nombre": "sale_count",
+      "tipo_logico": "entero",
+      "descripcion": "Número de ventas registradas en el período."
+     }
+    ],
+    "precondiciones": [
+     {
+      "texto": "La fecha de inicio no puede ser posterior a la fecha de fin.",
+      "ocl": "start_date <= end_date"
+     }
+    ],
+    "postcondiciones": [
+     {
+      "texto": "El total vendido es la suma de los montos de las ventas del período.",
+      "ocl": "result.total_sold = sale.allInstances()->select(s | s.sale_datetime >= start_date and s.sale_datetime <= end_date)->collect(s | s.total)->sum()"
+     },
+     {
+      "texto": "El conteo de ventas es el número de ventas registradas en el período.",
+      "ocl": "result.sale_count = sale.allInstances()->select(s | s.sale_datetime >= start_date and s.sale_datetime <= end_date)->size()"
+     }
+    ]
+   },
+   {
+    "identificador": "OP-25",
+    "nombre": "inventory_report",
+    "origen_cim": "HU-15",
+    "otras_historias": [],
+    "entidad_propietaria": "product",
+    "descripcion": "Presenta el estado del inventario: por cada medicamento la cantidad disponible y su valor según el precio de venta, con el total de medicamentos con existencia y el valor total del inventario.",
+    "entradas": [],
+    "salida": "Lista de medicamentos con su existencia y su valor, más los totales del inventario.",
+    "salida_es_coleccion": true,
+    "naturaleza": "listado",
+    "resultado": [
+     {
+      "nombre": "name",
+      "tipo_logico": "texto",
+      "descripcion": "Nombre del medicamento."
+     },
+     {
+      "nombre": "available_quantity",
+      "tipo_logico": "entero",
+      "descripcion": "Cantidad disponible del medicamento, suma de las cantidades de sus lotes."
+     },
+     {
+      "nombre": "stock_value",
+      "tipo_logico": "decimal",
+      "descripcion": "Valor de la existencia: cantidad disponible por precio de venta."
+     },
+     {
+      "nombre": "products_with_stock",
+      "tipo_logico": "entero",
+      "descripcion": "Total de medicamentos con existencia."
+     },
+     {
+      "nombre": "total_inventory_value",
+      "tipo_logico": "decimal",
+      "descripcion": "Valor total del inventario."
+     }
+    ],
+    "precondiciones": [
+     {
+      "texto": "No se requiere ninguna condición previa.",
+      "ocl": "true"
+     }
+    ],
+    "postcondiciones": [
+     {
+      "texto": "Se devuelve cada medicamento con su existencia y su valor.",
+      "ocl": "result->forAll(r | product.allInstances()->exists(p | p.name = r.name))"
+     },
+     {
+      "texto": "La cantidad disponible de cada medicamento es la suma de las cantidades de sus lotes.",
+      "ocl": "result->forAll(r | r.available_quantity = batch.allInstances()->select(b | b.product = product.allInstances()->any(p | p.name = r.name))->collect(b | b.available_quantity)->sum())"
+     },
+     {
+      "texto": "El valor de la existencia de cada medicamento es su cantidad disponible por su precio de venta.",
+      "ocl": "result->forAll(r | r.stock_value = r.available_quantity * product.allInstances()->any(p | p.name = r.name).sale_price)"
+     },
+     {
+      "texto": "El total de medicamentos con existencia y el valor total del inventario se calculan sobre todos los medicamentos.",
+      "ocl": "result->forAll(r | r.products_with_stock = product.allInstances()->select(p | batch.allInstances()->select(b | b.product = p)->collect(b | b.available_quantity)->sum() > 0)->size() and r.total_inventory_value = product.allInstances()->collect(p | batch.allInstances()->select(b | b.product = p)->collect(b | b.available_quantity)->sum() * p.sale_price)->sum())"
+     }
+    ]
+   }
+  ]
+ }
+}

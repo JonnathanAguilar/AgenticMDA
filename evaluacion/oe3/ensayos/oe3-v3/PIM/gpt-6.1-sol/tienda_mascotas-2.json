@@ -1,0 +1,1276 @@
+{
+ "experimento": "oe3-v3",
+ "agente": "PIM",
+ "modelo": "gpt-6.1-sol",
+ "caso": "tienda_mascotas",
+ "repeticion": 2,
+ "ensayo_id": "ens-3ffa2b0ce40a",
+ "version_entrada": "v5",
+ "hash_entrada": "0258d987ed6b92fff136dfb95979e52c9d3ff4ed5039be8b36eed7739cf2e56b",
+ "max_intentos": 3,
+ "prompt": {
+  "version": 12,
+  "estado": "publicada",
+  "hash": "4a694f1affce9da1030604fc38fade79b1551460b5abda26a4a2ba7d1b3d6d19"
+ },
+ "creado": "2026-11-04T02:22:21.570815+00:00",
+ "version_modelos": 5,
+ "version_precios": 2,
+ "instrumento_aceptacion": "deepseek-flash",
+ "fase": "oe3-v3",
+ "exploratorio": false,
+ "estado": "valido",
+ "intentos": 2,
+ "detalle_intentos": [
+  {
+   "intento": 1,
+   "desenlace": "rechazado",
+   "tokens": {
+    "input": 40683,
+    "output": 34458,
+    "total": 75141,
+    "cache_read": 33810,
+    "cache_creation": 6864
+   },
+   "segundos": 110.124,
+   "retroalimentacion": "- Campo '(raiz)': Value error, Estas altas tienen postcondiciones sin OCL:\n- OP-12 (register_entry): ['El movimiento queda asociado a la cuenta autenticada del contexto de ejecución, sin solicitarla como entrada.']\n- OP-13 (register_return): ['El movimiento queda asociado a la cuenta autenticada del contexto de ejecución, sin solicitarla como entrada.']\n- OP-14 (register_sale_exit): ['El movimiento queda asociado a la cuenta autenticada del contexto de ejecución, sin solicitarla como entrada.']\n- OP-15 (register_stock_adjustment): ['El movimiento queda asociado a la cuenta autenticada del contexto de ejecución, sin solicitarla como entrada.']\nEn un alta cada postcondicion dice que valor queda en la fila nueva: escribela en OCL (self.x = ...). Si describe un valor que ya cubre 'valor_inicial' (la fecha y hora del alta, el estado inicial), quitala: no hace falta.\nEstas operaciones crean filas con una referencia obligatoria que nadie les da:\n- OP-12 (register_entry) crea 'stock_movement', que exige un 'user' (user_id), pero la operacion no lo recibe ni lo fija\n- OP-13 (register_return) crea 'stock_movement', que exige un 'user' (user_id), pero la operacion no lo recibe ni lo fija\n- OP-14 (register_sale_exit) crea 'stock_movement', que exige un 'user' (user_id), pero la operacion no lo recibe ni lo fija\n- OP-15 (register_stock_adjustment) crea 'stock_movement', que exige un 'user' (user_id), pero la operacion no lo recibe ni lo fija\nUna referencia obligatoria tiene que salir de algun lado: recibela como entrada (p. ej. staff_member_id) y fijala en la postcondicion que crea la fila (m.staff_member = staff_member_id), o hazla opcional si de verdad puede faltar. Si es quien hace la accion (el empleado que registra), recibela como entrada: cuando su actor esta registrado como esa entidad, la aplicacion la toma de la sesion. No la deduzcas eligiendo un registro cualquiera.\nEstas expresiones OCL no son validas sobre el modelo:\n- postcondicion 2 de OP-09 ('stock_movement.allInstances()->select(m | m.product = self) = stock_movement.allInstances()@pre->select(m | m.product = self)'): sintaxis no valida cerca de la columna 92\nCorrige cada expresion para que use solo entidades, atributos, roles (una entidad relacionada, por su identificador) y entradas del PIM. En una precondicion o postcondicion puedes dejar 'ocl' en null si la condicion no es expresable sobre el modelo. Una invariante, en cambio, siempre lleva OCL y no usa '@pre': si la regla habla de un cambio (p. ej. que un valor no cambie), quitala de las invariantes y escribela como precondicion de la operacion que haria ese cambio.\nEl acceso lo pone la plataforma, no el modelo del negocio:\n- la entidad 'user' guarda credenciales: ['password']\n- OP-20 (create_user) recibe credenciales: ['password']\n- OP-22 (update_user) recibe credenciales: ['password']\n- OP-23 (authenticate_user) es un inicio o cierre de sesion: borrala y pon su historia HU-10 en 'otras_historias' del alta de la persona (la plataforma da el ingreso)\nLa plataforma ya da cuentas con la clave cifrada, el inicio de sesion, el cambio de clave y la gestion de cuentas del administrador. En el PIM no van contrasenas ni operaciones de inicio de sesion: quitalas. Si el negocio registra a sus empleados, modela a la persona sin credenciales (p. ej. full_name, username, active) con su alta; si su historia era «crear usuarios», esa alta la formaliza.",
+   "costo_usd": 0.361707
+  },
+  {
+   "intento": 2,
+   "desenlace": "valido",
+   "tokens": {
+    "input": 71556,
+    "output": 31614,
+    "total": 103170,
+    "cache_read": 54392,
+    "cache_creation": 17155
+   },
+   "segundos": 73.698,
+   "retroalimentacion": "",
+   "costo_usd": 0.35590720000000003
+  }
+ ],
+ "tokens": {
+  "input": 112239,
+  "output": 66072,
+  "total": 178311,
+  "cache_read": 88202,
+  "cache_creation": 24019
+ },
+ "segundos": 184.398,
+ "costo_usd": 0.7176142,
+ "artefacto": {
+  "resumen": "Modelo lógico del catálogo, las existencias, los movimientos y las cuentas de acceso de la tienda. Las categorías tienen nombre único y los productos código único. La existencia comienza en cero y solo cambia mediante movimientos de un producto: entrada, salida, devolución o ajuste. Las salidas conservan el precio aplicado y los productos inactivos conservan sus datos e historial. El inventario muestra el estado actual por categoría; las ventas se consultan mediante un detalle por producto, un total del período y una consulta separada de devoluciones. Las cuentas se modelan porque el negocio requiere crearlas y administrarlas; la autorización de las operaciones corresponde a los actores definidos en el CIM, sin entradas de roles ni de ejecutores.",
+  "entidades": [
+   {
+    "identificador": "category",
+    "descripcion": "Categoría del catálogo, identificada por su nombre.",
+    "atributos": [
+     {
+      "nombre": "name",
+      "tipo_logico": "texto",
+      "obligatorio": true,
+      "descripcion": "Nombre único de la categoría.",
+      "valores_admitidos": [],
+      "valor_inicial": null,
+      "longitud_minima": null,
+      "longitud_maxima": null
+     }
+    ],
+    "identificador_natural": [
+     "name"
+    ],
+    "invariantes": [
+     {
+      "origen_cim": "RN-01",
+      "texto": "No existen dos categorías con el mismo nombre.",
+      "ocl": "category.allInstances()->isUnique(c | c.name)"
+     }
+    ]
+   },
+   {
+    "identificador": "product",
+    "descripcion": "Artículo del catálogo con precio vigente, existencia y estado de actividad.",
+    "atributos": [
+     {
+      "nombre": "code",
+      "tipo_logico": "texto",
+      "obligatorio": true,
+      "descripcion": "Código único del producto.",
+      "valores_admitidos": [],
+      "valor_inicial": null,
+      "longitud_minima": null,
+      "longitud_maxima": null
+     },
+     {
+      "nombre": "name",
+      "tipo_logico": "texto",
+      "obligatorio": true,
+      "descripcion": "Nombre del producto.",
+      "valores_admitidos": [],
+      "valor_inicial": null,
+      "longitud_minima": null,
+      "longitud_maxima": null
+     },
+     {
+      "nombre": "sale_price",
+      "tipo_logico": "decimal",
+      "obligatorio": true,
+      "descripcion": "Precio de venta vigente del producto.",
+      "valores_admitidos": [],
+      "valor_inicial": null,
+      "longitud_minima": null,
+      "longitud_maxima": null
+     },
+     {
+      "nombre": "stock",
+      "tipo_logico": "entero",
+      "obligatorio": true,
+      "descripcion": "Unidades disponibles; solo se modifican mediante movimientos.",
+      "valores_admitidos": [],
+      "valor_inicial": "0",
+      "longitud_minima": null,
+      "longitud_maxima": null
+     },
+     {
+      "nombre": "active",
+      "tipo_logico": "booleano",
+      "obligatorio": true,
+      "descripcion": "Indica si el producto admite movimientos.",
+      "valores_admitidos": [],
+      "valor_inicial": "true",
+      "longitud_minima": null,
+      "longitud_maxima": null
+     }
+    ],
+    "identificador_natural": [
+     "code"
+    ],
+    "invariantes": [
+     {
+      "origen_cim": "RN-03",
+      "texto": "El código de producto es único.",
+      "ocl": "product.allInstances()->isUnique(p | p.code)"
+     },
+     {
+      "origen_cim": "RN-04",
+      "texto": "Todo producto pertenece a una categoría existente.",
+      "ocl": "category.allInstances()->includes(self.category)"
+     },
+     {
+      "origen_cim": "RN-07",
+      "texto": "La existencia nunca es negativa.",
+      "ocl": "self.stock >= 0"
+     }
+    ]
+   },
+   {
+    "identificador": "stock_movement",
+    "descripcion": "Registro histórico de un movimiento de un solo producto. Las entradas, salidas, devoluciones y ajustes se distinguen por su tipo, sin entidades adicionales.",
+    "atributos": [
+     {
+      "nombre": "quantity",
+      "tipo_logico": "entero",
+      "obligatorio": true,
+      "descripcion": "Unidades ingresadas, vendidas o devueltas; en un ajuste representa la cantidad contada.",
+      "valores_admitidos": [],
+      "valor_inicial": null,
+      "longitud_minima": null,
+      "longitud_maxima": null
+     },
+     {
+      "nombre": "movement_datetime",
+      "tipo_logico": "fecha_hora",
+      "obligatorio": true,
+      "descripcion": "Fecha y hora de registro del movimiento.",
+      "valores_admitidos": [],
+      "valor_inicial": "ahora",
+      "longitud_minima": null,
+      "longitud_maxima": null
+     },
+     {
+      "nombre": "movement_type",
+      "tipo_logico": "enumeracion",
+      "obligatorio": true,
+      "descripcion": "Tipo fijado por la operación que registra el movimiento.",
+      "valores_admitidos": [
+       "entrada",
+       "salida",
+       "devolucion",
+       "ajuste"
+      ],
+      "valor_inicial": null,
+      "longitud_minima": null,
+      "longitud_maxima": null
+     },
+     {
+      "nombre": "sale_price",
+      "tipo_logico": "decimal",
+      "obligatorio": false,
+      "descripcion": "Precio histórico aplicado a una salida por venta; no se actualiza al cambiar el precio del producto.",
+      "valores_admitidos": [],
+      "valor_inicial": null,
+      "longitud_minima": null,
+      "longitud_maxima": null
+     },
+     {
+      "nombre": "adjustment_reason",
+      "tipo_logico": "texto",
+      "obligatorio": false,
+      "descripcion": "Motivo obligatorio para los ajustes.",
+      "valores_admitidos": [],
+      "valor_inicial": null,
+      "longitud_minima": null,
+      "longitud_maxima": null
+     }
+    ],
+    "identificador_natural": [],
+    "invariantes": [
+     {
+      "origen_cim": "RN-11",
+      "texto": "Un ajuste conserva una cantidad contada no negativa y un motivo no vacío.",
+      "ocl": "self.movement_type = 'ajuste' implies (self.quantity >= 0 and self.adjustment_reason <> null and self.adjustment_reason <> '')"
+     }
+    ]
+   },
+   {
+    "identificador": "user",
+    "descripcion": "Persona registrada que el negocio crea y administra, identificada por su nombre de usuario. Las credenciales y el ingreso son responsabilidad de la plataforma; no representa un rol de autorización.",
+    "atributos": [
+     {
+      "nombre": "username",
+      "tipo_logico": "texto",
+      "obligatorio": true,
+      "descripcion": "Nombre propio de acceso de la cuenta.",
+      "valores_admitidos": [],
+      "valor_inicial": null,
+      "longitud_minima": null,
+      "longitud_maxima": null
+     }
+    ],
+    "identificador_natural": [
+     "username"
+    ],
+    "invariantes": [
+     {
+      "origen_cim": "RN-13",
+      "texto": "El nombre de usuario identifica una única cuenta para el ingreso.",
+      "ocl": "user.allInstances()->isUnique(u | u.username)"
+     }
+    ]
+   }
+  ],
+  "relaciones": [
+   {
+    "identificador": "REL-01",
+    "origen": "product",
+    "destino": "category",
+    "cardinalidad": "muchos_a_uno",
+    "obligatoria": true,
+    "descripcion": "Cada producto pertenece a una categoría; una categoría puede tener cero o varios productos, incluidos los inactivos."
+   },
+   {
+    "identificador": "REL-02",
+    "origen": "stock_movement",
+    "destino": "product",
+    "cardinalidad": "muchos_a_uno",
+    "obligatoria": true,
+    "descripcion": "Cada movimiento afecta un único producto, que conserva todos sus movimientos incluso al quedar inactivo."
+   }
+  ],
+  "operaciones": [
+   {
+    "identificador": "OP-01",
+    "nombre": "create_category",
+    "origen_cim": "HU-01",
+    "otras_historias": [],
+    "entidad_propietaria": "category",
+    "descripcion": "Registra una categoría con nombre único.",
+    "entradas": [
+     {
+      "nombre": "name",
+      "tipo_logico": "texto",
+      "tipo_elemento": null,
+      "obligatorio": true,
+      "descripcion": "Nombre de la nueva categoría.",
+      "coincidencia": null
+     }
+    ],
+    "salida": "Categoría registrada.",
+    "salida_es_coleccion": false,
+    "naturaleza": "creacion",
+    "resultado": [],
+    "precondiciones": [
+     {
+      "texto": "No existe otra categoría con ese nombre.",
+      "ocl": "category.allInstances()->forAll(c | c.name <> name)"
+     }
+    ],
+    "postcondiciones": [
+     {
+      "texto": "La categoría queda registrada con el nombre recibido.",
+      "ocl": "self.name = name"
+     }
+    ]
+   },
+   {
+    "identificador": "OP-02",
+    "nombre": "list_categories",
+    "origen_cim": "HU-01",
+    "otras_historias": [],
+    "entidad_propietaria": "category",
+    "descripcion": "Consulta todas las categorías.",
+    "entradas": [],
+    "salida": "Colección completa de categorías.",
+    "salida_es_coleccion": true,
+    "naturaleza": "listado",
+    "resultado": [],
+    "precondiciones": [
+     {
+      "texto": "No requiere filtros.",
+      "ocl": "true"
+     }
+    ],
+    "postcondiciones": [
+     {
+      "texto": "Se devuelven todas las categorías registradas.",
+      "ocl": "result = category.allInstances()"
+     }
+    ]
+   },
+   {
+    "identificador": "OP-03",
+    "nombre": "update_category",
+    "origen_cim": "HU-01",
+    "otras_historias": [],
+    "entidad_propietaria": "category",
+    "descripcion": "Modifica el nombre de una categoría sin duplicarlo.",
+    "entradas": [
+     {
+      "nombre": "category_id",
+      "tipo_logico": "referencia",
+      "tipo_elemento": null,
+      "obligatorio": true,
+      "descripcion": "Categoría que se modifica.",
+      "coincidencia": null
+     },
+     {
+      "nombre": "name",
+      "tipo_logico": "texto",
+      "tipo_elemento": null,
+      "obligatorio": true,
+      "descripcion": "Nuevo nombre.",
+      "coincidencia": null
+     }
+    ],
+    "salida": "Categoría actualizada.",
+    "salida_es_coleccion": false,
+    "naturaleza": "actualizacion",
+    "resultado": [],
+    "precondiciones": [
+     {
+      "texto": "La categoría existe y el nombre no pertenece a otra categoría.",
+      "ocl": "category.allInstances()->includes(category_id) and category.allInstances()->forAll(c | c = category_id or c.name <> name)"
+     }
+    ],
+    "postcondiciones": [
+     {
+      "texto": "Se guarda el nuevo nombre.",
+      "ocl": "self.name = name"
+     }
+    ]
+   },
+   {
+    "identificador": "OP-04",
+    "nombre": "delete_category",
+    "origen_cim": "HU-01",
+    "otras_historias": [],
+    "entidad_propietaria": "category",
+    "descripcion": "Elimina una categoría únicamente si no tiene productos, incluidos los inactivos.",
+    "entradas": [
+     {
+      "nombre": "category_id",
+      "tipo_logico": "referencia",
+      "tipo_elemento": null,
+      "obligatorio": true,
+      "descripcion": "Categoría que se elimina.",
+      "coincidencia": null
+     }
+    ],
+    "salida": "Confirmación de eliminación.",
+    "salida_es_coleccion": false,
+    "naturaleza": "eliminacion",
+    "resultado": [
+     {
+      "nombre": "deleted",
+      "tipo_logico": "booleano",
+      "descripcion": "Indica que la categoría fue eliminada."
+     }
+    ],
+    "precondiciones": [
+     {
+      "texto": "La categoría existe y no tiene productos asociados, conforme a RN-02.",
+      "ocl": "category.allInstances()->includes(category_id) and product.allInstances()->select(p | p.category = category_id)->isEmpty()"
+     }
+    ],
+    "postcondiciones": [
+     {
+      "texto": "La categoría deja de existir.",
+      "ocl": "category.allInstances()->excludes(self)"
+     },
+     {
+      "texto": "Se confirma la eliminación.",
+      "ocl": "result.deleted = true"
+     }
+    ]
+   },
+   {
+    "identificador": "OP-05",
+    "nombre": "create_product",
+    "origen_cim": "HU-02",
+    "otras_historias": [],
+    "entidad_propietaria": "product",
+    "descripcion": "Registra un producto activo con existencia inicial cero.",
+    "entradas": [
+     {
+      "nombre": "code",
+      "tipo_logico": "texto",
+      "tipo_elemento": null,
+      "obligatorio": true,
+      "descripcion": "Código único del producto.",
+      "coincidencia": null
+     },
+     {
+      "nombre": "name",
+      "tipo_logico": "texto",
+      "tipo_elemento": null,
+      "obligatorio": true,
+      "descripcion": "Nombre del producto.",
+      "coincidencia": null
+     },
+     {
+      "nombre": "category_id",
+      "tipo_logico": "referencia",
+      "tipo_elemento": null,
+      "obligatorio": true,
+      "descripcion": "Categoría existente del producto.",
+      "coincidencia": null
+     },
+     {
+      "nombre": "sale_price",
+      "tipo_logico": "decimal",
+      "tipo_elemento": null,
+      "obligatorio": true,
+      "descripcion": "Precio de venta vigente.",
+      "coincidencia": null
+     }
+    ],
+    "salida": "Producto registrado.",
+    "salida_es_coleccion": false,
+    "naturaleza": "creacion",
+    "resultado": [],
+    "precondiciones": [
+     {
+      "texto": "El código no está repetido y la categoría existe.",
+      "ocl": "product.allInstances()->forAll(p | p.code <> code) and category.allInstances()->includes(category_id)"
+     }
+    ],
+    "postcondiciones": [
+     {
+      "texto": "Se guardan los datos y la categoría recibidos.",
+      "ocl": "self.code = code and self.name = name and self.category = category_id and self.sale_price = sale_price"
+     },
+     {
+      "texto": "El producto nace activo y con existencia cero, conforme a RN-05.",
+      "ocl": "self.stock = 0 and self.active = true"
+     }
+    ]
+   },
+   {
+    "identificador": "OP-06",
+    "nombre": "list_products",
+    "origen_cim": "HU-02",
+    "otras_historias": [],
+    "entidad_propietaria": "product",
+    "descripcion": "Consulta el catálogo completo, incluidos los productos inactivos.",
+    "entradas": [],
+    "salida": "Colección completa de productos.",
+    "salida_es_coleccion": true,
+    "naturaleza": "listado",
+    "resultado": [],
+    "precondiciones": [
+     {
+      "texto": "No requiere filtros.",
+      "ocl": "true"
+     }
+    ],
+    "postcondiciones": [
+     {
+      "texto": "Se incluyen todos los productos sin filtrar por actividad.",
+      "ocl": "result = product.allInstances()"
+     }
+    ]
+   },
+   {
+    "identificador": "OP-07",
+    "nombre": "get_product",
+    "origen_cim": "HU-02",
+    "otras_historias": [],
+    "entidad_propietaria": "product",
+    "descripcion": "Consulta la ficha de un producto, aunque esté inactivo.",
+    "entradas": [
+     {
+      "nombre": "product_id",
+      "tipo_logico": "referencia",
+      "tipo_elemento": null,
+      "obligatorio": true,
+      "descripcion": "Producto que se consulta.",
+      "coincidencia": null
+     }
+    ],
+    "salida": "Ficha completa del producto.",
+    "salida_es_coleccion": false,
+    "naturaleza": "consulta",
+    "resultado": [],
+    "precondiciones": [
+     {
+      "texto": "El producto existe.",
+      "ocl": "product.allInstances()->includes(product_id)"
+     }
+    ],
+    "postcondiciones": [
+     {
+      "texto": "Se devuelve el producto identificado.",
+      "ocl": "result = self"
+     }
+    ]
+   },
+   {
+    "identificador": "OP-08",
+    "nombre": "update_product",
+    "origen_cim": "HU-02",
+    "otras_historias": [],
+    "entidad_propietaria": "product",
+    "descripcion": "Modifica la ficha sin permitir editar la existencia ni modificar precios históricos de movimientos.",
+    "entradas": [
+     {
+      "nombre": "product_id",
+      "tipo_logico": "referencia",
+      "tipo_elemento": null,
+      "obligatorio": true,
+      "descripcion": "Producto que se modifica.",
+      "coincidencia": null
+     },
+     {
+      "nombre": "code",
+      "tipo_logico": "texto",
+      "tipo_elemento": null,
+      "obligatorio": true,
+      "descripcion": "Código del producto.",
+      "coincidencia": null
+     },
+     {
+      "nombre": "name",
+      "tipo_logico": "texto",
+      "tipo_elemento": null,
+      "obligatorio": true,
+      "descripcion": "Nombre del producto.",
+      "coincidencia": null
+     },
+     {
+      "nombre": "category_id",
+      "tipo_logico": "referencia",
+      "tipo_elemento": null,
+      "obligatorio": true,
+      "descripcion": "Categoría existente.",
+      "coincidencia": null
+     },
+     {
+      "nombre": "sale_price",
+      "tipo_logico": "decimal",
+      "tipo_elemento": null,
+      "obligatorio": true,
+      "descripcion": "Nuevo precio vigente.",
+      "coincidencia": null
+     }
+    ],
+    "salida": "Producto actualizado.",
+    "salida_es_coleccion": false,
+    "naturaleza": "actualizacion",
+    "resultado": [],
+    "precondiciones": [
+     {
+      "texto": "El producto y la categoría existen y el código no pertenece a otro producto.",
+      "ocl": "product.allInstances()->includes(product_id) and category.allInstances()->includes(category_id) and product.allInstances()->forAll(p | p = product_id or p.code <> code)"
+     }
+    ],
+    "postcondiciones": [
+     {
+      "texto": "Se guardan los datos editables de la ficha.",
+      "ocl": "self.code = code and self.name = name and self.category = category_id and self.sale_price = sale_price"
+     },
+     {
+      "texto": "La edición conserva la existencia y la actividad.",
+      "ocl": "self.stock = self.stock@pre and self.active = self.active@pre"
+     },
+     {
+      "texto": "Se conservan los precios de todas las salidas anteriores, conforme a RN-08.",
+      "ocl": "stock_movement.allInstances()->select(m | m.product = self and m.movement_type = 'salida')->forAll(m | m.sale_price = m.sale_price@pre)"
+     }
+    ]
+   },
+   {
+    "identificador": "OP-09",
+    "nombre": "deactivate_product",
+    "origen_cim": "HU-03",
+    "otras_historias": [],
+    "entidad_propietaria": "product",
+    "descripcion": "Da de baja lógica un producto conservando su existencia e historial.",
+    "entradas": [
+     {
+      "nombre": "product_id",
+      "tipo_logico": "referencia",
+      "tipo_elemento": null,
+      "obligatorio": true,
+      "descripcion": "Producto que se inactiva.",
+      "coincidencia": null
+     }
+    ],
+    "salida": "Producto inactivo.",
+    "salida_es_coleccion": false,
+    "naturaleza": "eliminacion",
+    "resultado": [],
+    "precondiciones": [
+     {
+      "texto": "El producto existe.",
+      "ocl": "product.allInstances()->includes(product_id)"
+     }
+    ],
+    "postcondiciones": [
+     {
+      "texto": "El producto permanece registrado, inactivo y con la misma existencia.",
+      "ocl": "product.allInstances()->includes(self) and self.active = false and self.stock = self.stock@pre"
+     },
+     {
+      "texto": "Se conserva el historial completo.",
+      "ocl": "self.stock_movement = self.stock_movement@pre"
+     }
+    ]
+   },
+   {
+    "identificador": "OP-10",
+    "nombre": "reactivate_product",
+    "origen_cim": "HU-03",
+    "otras_historias": [],
+    "entidad_propietaria": "product",
+    "descripcion": "Reactiva un producto para que vuelva a admitir movimientos.",
+    "entradas": [
+     {
+      "nombre": "product_id",
+      "tipo_logico": "referencia",
+      "tipo_elemento": null,
+      "obligatorio": true,
+      "descripcion": "Producto que se reactiva.",
+      "coincidencia": null
+     }
+    ],
+    "salida": "Producto activo.",
+    "salida_es_coleccion": false,
+    "naturaleza": "actualizacion",
+    "resultado": [],
+    "precondiciones": [
+     {
+      "texto": "El producto existe y está inactivo.",
+      "ocl": "product.allInstances()->includes(product_id) and self.active = false"
+     }
+    ],
+    "postcondiciones": [
+     {
+      "texto": "El producto queda activo sin alterar su existencia.",
+      "ocl": "self.active = true and self.stock = self.stock@pre"
+     }
+    ]
+   },
+   {
+    "identificador": "OP-11",
+    "nombre": "list_product_movements",
+    "origen_cim": "HU-03",
+    "otras_historias": [],
+    "entidad_propietaria": "stock_movement",
+    "descripcion": "Consulta todos los movimientos de un producto activo o inactivo.",
+    "entradas": [
+     {
+      "nombre": "product_id",
+      "tipo_logico": "referencia",
+      "tipo_elemento": null,
+      "obligatorio": true,
+      "descripcion": "Producto cuyo historial se consulta.",
+      "coincidencia": null
+     }
+    ],
+    "salida": "Movimientos históricos del producto.",
+    "salida_es_coleccion": true,
+    "naturaleza": "listado",
+    "resultado": [],
+    "precondiciones": [
+     {
+      "texto": "El producto existe, independientemente de su actividad.",
+      "ocl": "product.allInstances()->includes(product_id)"
+     }
+    ],
+    "postcondiciones": [
+     {
+      "texto": "Se devuelve el historial completo del producto.",
+      "ocl": "result = stock_movement.allInstances()->select(m | m.product = product_id)"
+     }
+    ]
+   },
+   {
+    "identificador": "OP-12",
+    "nombre": "register_entry",
+    "origen_cim": "HU-04",
+    "otras_historias": [],
+    "entidad_propietaria": "stock_movement",
+    "descripcion": "Registra una entrada de un producto y aumenta su existencia en la misma operación.",
+    "entradas": [
+     {
+      "nombre": "product_id",
+      "tipo_logico": "referencia",
+      "tipo_elemento": null,
+      "obligatorio": true,
+      "descripcion": "Producto que ingresa.",
+      "coincidencia": null
+     },
+     {
+      "nombre": "quantity",
+      "tipo_logico": "entero",
+      "tipo_elemento": null,
+      "obligatorio": true,
+      "descripcion": "Unidades recibidas.",
+      "coincidencia": null
+     }
+    ],
+    "salida": "Movimiento de entrada registrado.",
+    "salida_es_coleccion": false,
+    "naturaleza": "creacion",
+    "resultado": [],
+    "precondiciones": [
+     {
+      "texto": "El producto existe, está activo y la cantidad es positiva.",
+      "ocl": "product.allInstances()->includes(product_id) and product.allInstances()->any(p | p = product_id).active = true and quantity > 0"
+     }
+    ],
+    "postcondiciones": [
+     {
+      "texto": "Se registra la entrada con su producto y cantidad.",
+      "ocl": "self.product = product_id and self.quantity = quantity and self.movement_type = 'entrada' and self.sale_price = null and self.adjustment_reason = null"
+     },
+     {
+      "texto": "La existencia aumenta por las unidades recibidas.",
+      "ocl": "product.allInstances()->any(p | p = product_id).stock = product.allInstances()->any(p | p = product_id).stock@pre + quantity"
+     }
+    ]
+   },
+   {
+    "identificador": "OP-13",
+    "nombre": "register_return",
+    "origen_cim": "HU-04",
+    "otras_historias": [],
+    "entidad_propietaria": "stock_movement",
+    "descripcion": "Registra la devolución de unidades en buen estado y aumenta su existencia.",
+    "entradas": [
+     {
+      "nombre": "product_id",
+      "tipo_logico": "referencia",
+      "tipo_elemento": null,
+      "obligatorio": true,
+      "descripcion": "Producto devuelto.",
+      "coincidencia": null
+     },
+     {
+      "nombre": "quantity",
+      "tipo_logico": "entero",
+      "tipo_elemento": null,
+      "obligatorio": true,
+      "descripcion": "Unidades devueltas en buen estado.",
+      "coincidencia": null
+     }
+    ],
+    "salida": "Movimiento de devolución registrado.",
+    "salida_es_coleccion": false,
+    "naturaleza": "creacion",
+    "resultado": [],
+    "precondiciones": [
+     {
+      "texto": "El producto existe, está activo y la cantidad es positiva.",
+      "ocl": "product.allInstances()->includes(product_id) and product.allInstances()->any(p | p = product_id).active = true and quantity > 0"
+     },
+     {
+      "texto": "Las unidades recibidas están en buen estado; es una comprobación física no representada como dato en el modelo.",
+      "ocl": null
+     }
+    ],
+    "postcondiciones": [
+     {
+      "texto": "Se registra la devolución separada de las ventas.",
+      "ocl": "self.product = product_id and self.quantity = quantity and self.movement_type = 'devolucion' and self.sale_price = null and self.adjustment_reason = null"
+     },
+     {
+      "texto": "La existencia aumenta por la cantidad devuelta.",
+      "ocl": "product.allInstances()->any(p | p = product_id).stock = product.allInstances()->any(p | p = product_id).stock@pre + quantity"
+     }
+    ]
+   },
+   {
+    "identificador": "OP-14",
+    "nombre": "register_sale_exit",
+    "origen_cim": "HU-05",
+    "otras_historias": [],
+    "entidad_propietaria": "stock_movement",
+    "descripcion": "Registra una salida por venta, conserva el precio vigente y descuenta las unidades vendidas.",
+    "entradas": [
+     {
+      "nombre": "product_id",
+      "tipo_logico": "referencia",
+      "tipo_elemento": null,
+      "obligatorio": true,
+      "descripcion": "Producto vendido.",
+      "coincidencia": null
+     },
+     {
+      "nombre": "quantity",
+      "tipo_logico": "entero",
+      "tipo_elemento": null,
+      "obligatorio": true,
+      "descripcion": "Unidades vendidas.",
+      "coincidencia": null
+     }
+    ],
+    "salida": "Salida registrada con su precio histórico.",
+    "salida_es_coleccion": false,
+    "naturaleza": "creacion",
+    "resultado": [],
+    "precondiciones": [
+     {
+      "texto": "El producto existe, está activo y la cantidad es positiva.",
+      "ocl": "product.allInstances()->includes(product_id) and product.allInstances()->any(p | p = product_id).active = true and quantity > 0"
+     },
+     {
+      "texto": "La existencia alcanza para la venta; se permite vender exactamente lo disponible.",
+      "ocl": "product.allInstances()->any(p | p = product_id).stock >= quantity"
+     }
+    ],
+    "postcondiciones": [
+     {
+      "texto": "Se registra la salida con producto, cantidad y precio vigente al vender.",
+      "ocl": "self.product = product_id and self.quantity = quantity and self.movement_type = 'salida' and self.sale_price = product.allInstances()->any(p | p = product_id).sale_price@pre and self.adjustment_reason = null"
+     },
+     {
+      "texto": "La existencia disminuye por las unidades vendidas.",
+      "ocl": "product.allInstances()->any(p | p = product_id).stock = product.allInstances()->any(p | p = product_id).stock@pre - quantity"
+     }
+    ]
+   },
+   {
+    "identificador": "OP-15",
+    "nombre": "register_stock_adjustment",
+    "origen_cim": "HU-06",
+    "otras_historias": [],
+    "entidad_propietaria": "stock_movement",
+    "descripcion": "Registra un ajuste trazable y fija la existencia en la cantidad contada.",
+    "entradas": [
+     {
+      "nombre": "product_id",
+      "tipo_logico": "referencia",
+      "tipo_elemento": null,
+      "obligatorio": true,
+      "descripcion": "Producto contado.",
+      "coincidencia": null
+     },
+     {
+      "nombre": "counted_quantity",
+      "tipo_logico": "entero",
+      "tipo_elemento": null,
+      "obligatorio": true,
+      "descripcion": "Cantidad física contada, que puede ser cero.",
+      "coincidencia": null
+     },
+     {
+      "nombre": "adjustment_reason",
+      "tipo_logico": "texto",
+      "tipo_elemento": null,
+      "obligatorio": true,
+      "descripcion": "Explicación del ajuste.",
+      "coincidencia": null
+     }
+    ],
+    "salida": "Movimiento de ajuste registrado.",
+    "salida_es_coleccion": false,
+    "naturaleza": "creacion",
+    "resultado": [],
+    "precondiciones": [
+     {
+      "texto": "El producto existe y está activo.",
+      "ocl": "product.allInstances()->includes(product_id) and product.allInstances()->any(p | p = product_id).active = true"
+     },
+     {
+      "texto": "La cantidad contada no es negativa y se proporciona un motivo.",
+      "ocl": "counted_quantity >= 0 and adjustment_reason <> null and adjustment_reason <> ''"
+     }
+    ],
+    "postcondiciones": [
+     {
+      "texto": "Se registra el ajuste con la cantidad contada y su motivo.",
+      "ocl": "self.product = product_id and self.quantity = counted_quantity and self.movement_type = 'ajuste' and self.adjustment_reason = adjustment_reason and self.sale_price = null"
+     },
+     {
+      "texto": "La existencia queda exactamente igual al conteo físico.",
+      "ocl": "product.allInstances()->any(p | p = product_id).stock = counted_quantity"
+     }
+    ]
+   },
+   {
+    "identificador": "OP-16",
+    "nombre": "list_inventory_report",
+    "origen_cim": "HU-07",
+    "otras_historias": [],
+    "entidad_propietaria": "product",
+    "descripcion": "Presenta una fila por producto, agrupada para su consulta por el nombre de categoría, sin excluir productos inactivos ni aplicar un período.",
+    "entradas": [],
+    "salida": "Filas del inventario actual por categoría y producto.",
+    "salida_es_coleccion": true,
+    "naturaleza": "listado",
+    "resultado": [
+     {
+      "nombre": "code",
+      "tipo_logico": "texto",
+      "descripcion": "Código del producto."
+     },
+     {
+      "nombre": "name",
+      "tipo_logico": "texto",
+      "descripcion": "Nombre del producto."
+     },
+     {
+      "nombre": "category_name",
+      "tipo_logico": "texto",
+      "descripcion": "Nombre de la categoría que agrupa el producto."
+     },
+     {
+      "nombre": "stock",
+      "tipo_logico": "entero",
+      "descripcion": "Existencia actual."
+     },
+     {
+      "nombre": "active",
+      "tipo_logico": "booleano",
+      "descripcion": "Estado de actividad del producto."
+     }
+    ],
+    "precondiciones": [
+     {
+      "texto": "Se consulta el estado actual sin filtros.",
+      "ocl": "true"
+     }
+    ],
+    "postcondiciones": [
+     {
+      "texto": "Cada producto aparece exactamente una vez, incluidos los inactivos.",
+      "ocl": "result->size() = product.allInstances()->size() and result->isUnique(r | r.code) and result->forAll(r | product.allInstances()->exists(p | p.code = r.code and p.name = r.name and p.category.name = r.category_name and p.stock = r.stock and p.active = r.active))"
+     }
+    ]
+   },
+   {
+    "identificador": "OP-17",
+    "nombre": "list_sales_by_product",
+    "origen_cim": "HU-08",
+    "otras_historias": [],
+    "entidad_propietaria": "product",
+    "descripcion": "Obtiene una fila por producto vendido en el rango de fechas, usando exclusivamente salidas y sus precios históricos.",
+    "entradas": [
+     {
+      "nombre": "start_date",
+      "tipo_logico": "fecha",
+      "tipo_elemento": null,
+      "obligatorio": true,
+      "descripcion": "Primer día incluido en el período.",
+      "coincidencia": null
+     },
+     {
+      "nombre": "end_date",
+      "tipo_logico": "fecha",
+      "tipo_elemento": null,
+      "obligatorio": true,
+      "descripcion": "Último día incluido en el período.",
+      "coincidencia": null
+     }
+    ],
+    "salida": "Cantidad y monto vendido por producto; colección vacía cuando no hubo ventas.",
+    "salida_es_coleccion": true,
+    "naturaleza": "listado",
+    "resultado": [
+     {
+      "nombre": "code",
+      "tipo_logico": "texto",
+      "descripcion": "Código del producto vendido."
+     },
+     {
+      "nombre": "name",
+      "tipo_logico": "texto",
+      "descripcion": "Nombre del producto vendido."
+     },
+     {
+      "nombre": "sold_quantity",
+      "tipo_logico": "entero",
+      "descripcion": "Suma de las unidades de las salidas del producto en el período."
+     },
+     {
+      "nombre": "sold_amount",
+      "tipo_logico": "decimal",
+      "descripcion": "Suma de cantidad por precio histórico de las salidas del producto en el período."
+     }
+    ],
+    "precondiciones": [
+     {
+      "texto": "El rango de fechas es válido.",
+      "ocl": "start_date <= end_date"
+     }
+    ],
+    "postcondiciones": [
+     {
+      "texto": "Aparece exactamente una fila por producto con salidas en el período, aunque actualmente esté inactivo.",
+      "ocl": "result->isUnique(r | r.code) and result->size() = product.allInstances()->select(p | stock_movement.allInstances()->exists(m | m.product = p and m.movement_type = 'salida' and m.movement_datetime >= start_date and m.movement_datetime <= end_date))->size() and result->forAll(r | product.allInstances()->exists(p | p.code = r.code and p.name = r.name and stock_movement.allInstances()->exists(m | m.product = p and m.movement_type = 'salida' and m.movement_datetime >= start_date and m.movement_datetime <= end_date)))"
+     },
+     {
+      "texto": "La cantidad vendida suma únicamente las unidades de las salidas del período.",
+      "ocl": "result->forAll(r | r.sold_quantity = stock_movement.allInstances()->select(m | m.product.code = r.code and m.movement_type = 'salida' and m.movement_datetime >= start_date and m.movement_datetime <= end_date)->collect(m | m.quantity)->sum())"
+     },
+     {
+      "texto": "El monto usa el precio guardado en cada salida; no descuenta devoluciones, conforme a RN-09 y RN-10.",
+      "ocl": "result->forAll(r | r.sold_amount = stock_movement.allInstances()->select(m | m.product.code = r.code and m.movement_type = 'salida' and m.movement_datetime >= start_date and m.movement_datetime <= end_date)->collect(m | m.quantity * m.sale_price)->sum())"
+     }
+    ]
+   },
+   {
+    "identificador": "OP-18",
+    "nombre": "get_sales_total",
+    "origen_cim": "HU-08",
+    "otras_historias": [],
+    "entidad_propietaria": "stock_movement",
+    "descripcion": "Calcula el total de ventas del período, sin descontar devoluciones.",
+    "entradas": [
+     {
+      "nombre": "start_date",
+      "tipo_logico": "fecha",
+      "tipo_elemento": null,
+      "obligatorio": true,
+      "descripcion": "Primer día incluido en el período.",
+      "coincidencia": null
+     },
+     {
+      "nombre": "end_date",
+      "tipo_logico": "fecha",
+      "tipo_elemento": null,
+      "obligatorio": true,
+      "descripcion": "Último día incluido en el período.",
+      "coincidencia": null
+     }
+    ],
+    "salida": "Objeto con el monto total vendido; cero cuando no hubo ventas.",
+    "salida_es_coleccion": false,
+    "naturaleza": "consulta",
+    "resultado": [
+     {
+      "nombre": "total_amount",
+      "tipo_logico": "decimal",
+      "descripcion": "Suma del importe histórico de todas las salidas del período."
+     }
+    ],
+    "precondiciones": [
+     {
+      "texto": "El rango de fechas es válido.",
+      "ocl": "start_date <= end_date"
+     }
+    ],
+    "postcondiciones": [
+     {
+      "texto": "El total suma cantidad por precio histórico de las salidas del período; la suma vacía es cero.",
+      "ocl": "result.total_amount = stock_movement.allInstances()->select(m | m.movement_type = 'salida' and m.movement_datetime >= start_date and m.movement_datetime <= end_date)->collect(m | m.quantity * m.sale_price)->sum()"
+     }
+    ]
+   },
+   {
+    "identificador": "OP-19",
+    "nombre": "list_period_returns",
+    "origen_cim": "HU-08",
+    "otras_historias": [],
+    "entidad_propietaria": "stock_movement",
+    "descripcion": "Presenta las devoluciones del período aparte del detalle y del total de ventas.",
+    "entradas": [
+     {
+      "nombre": "start_date",
+      "tipo_logico": "fecha",
+      "tipo_elemento": null,
+      "obligatorio": true,
+      "descripcion": "Primer día incluido en el período.",
+      "coincidencia": null
+     },
+     {
+      "nombre": "end_date",
+      "tipo_logico": "fecha",
+      "tipo_elemento": null,
+      "obligatorio": true,
+      "descripcion": "Último día incluido en el período.",
+      "coincidencia": null
+     }
+    ],
+    "salida": "Movimientos de devolución del período, separados de las ventas.",
+    "salida_es_coleccion": true,
+    "naturaleza": "listado",
+    "resultado": [],
+    "precondiciones": [
+     {
+      "texto": "El rango de fechas es válido.",
+      "ocl": "start_date <= end_date"
+     }
+    ],
+    "postcondiciones": [
+     {
+      "texto": "Se devuelven únicamente las devoluciones del período, sin excluir productos inactivos.",
+      "ocl": "result = stock_movement.allInstances()->select(m | m.movement_type = 'devolucion' and m.movement_datetime >= start_date and m.movement_datetime <= end_date)"
+     }
+    ]
+   },
+   {
+    "identificador": "OP-20",
+    "nombre": "create_user",
+    "origen_cim": "HU-09",
+    "otras_historias": [
+     "HU-10"
+    ],
+    "entidad_propietaria": "user",
+    "descripcion": "Registra una persona con su nombre de usuario. La plataforma proporciona las credenciales y el ingreso.",
+    "entradas": [
+     {
+      "nombre": "username",
+      "tipo_logico": "texto",
+      "tipo_elemento": null,
+      "obligatorio": true,
+      "descripcion": "Nombre de la cuenta que se crea, no identidad del ejecutor.",
+      "coincidencia": null
+     }
+    ],
+    "salida": "Nombre de la cuenta creada.",
+    "salida_es_coleccion": false,
+    "naturaleza": "creacion",
+    "resultado": [
+     {
+      "nombre": "username",
+      "tipo_logico": "texto",
+      "descripcion": "Nombre de usuario registrado."
+     }
+    ],
+    "precondiciones": [
+     {
+      "texto": "El nombre no está vacío e identifica una nueva cuenta.",
+      "ocl": "username <> '' and user.allInstances()->forAll(u | u.username <> username)"
+     }
+    ],
+    "postcondiciones": [
+     {
+      "texto": "La persona queda registrada con su nombre de usuario.",
+      "ocl": "self.username = username"
+     },
+     {
+      "texto": "Se devuelve únicamente el nombre de usuario.",
+      "ocl": "result.username = self.username"
+     }
+    ]
+   },
+   {
+    "identificador": "OP-21",
+    "nombre": "list_users",
+    "origen_cim": "HU-09",
+    "otras_historias": [],
+    "entidad_propietaria": "user",
+    "descripcion": "Consulta las cuentas existentes sin revelar sus credenciales.",
+    "entradas": [],
+    "salida": "Nombres de las cuentas existentes.",
+    "salida_es_coleccion": true,
+    "naturaleza": "listado",
+    "resultado": [
+     {
+      "nombre": "username",
+      "tipo_logico": "texto",
+      "descripcion": "Nombre de usuario de la cuenta."
+     }
+    ],
+    "precondiciones": [
+     {
+      "texto": "No requiere filtros.",
+      "ocl": "true"
+     }
+    ],
+    "postcondiciones": [
+     {
+      "texto": "Se devuelve exactamente una fila por cuenta, sin credenciales.",
+      "ocl": "result->size() = user.allInstances()->size() and result->isUnique(r | r.username) and result->forAll(r | user.allInstances()->exists(u | u.username = r.username))"
+     }
+    ]
+   },
+   {
+    "identificador": "OP-22",
+    "nombre": "update_user",
+    "origen_cim": "HU-09",
+    "otras_historias": [],
+    "entidad_propietaria": "user",
+    "descripcion": "Administra el nombre de usuario de una persona registrada. La gestión de credenciales corresponde a la plataforma.",
+    "entradas": [
+     {
+      "nombre": "user_id",
+      "tipo_logico": "referencia",
+      "tipo_elemento": null,
+      "obligatorio": true,
+      "descripcion": "Cuenta administrada; no identifica al ejecutor.",
+      "coincidencia": null
+     },
+     {
+      "nombre": "username",
+      "tipo_logico": "texto",
+      "tipo_elemento": null,
+      "obligatorio": true,
+      "descripcion": "Nombre de usuario que debe quedar registrado.",
+      "coincidencia": null
+     }
+    ],
+    "salida": "Nombre de la cuenta actualizada.",
+    "salida_es_coleccion": false,
+    "naturaleza": "actualizacion",
+    "resultado": [
+     {
+      "nombre": "username",
+      "tipo_logico": "texto",
+      "descripcion": "Nombre de usuario actualizado."
+     }
+    ],
+    "precondiciones": [
+     {
+      "texto": "La cuenta existe, el nombre no está vacío y no pertenece a otra cuenta.",
+      "ocl": "user.allInstances()->includes(user_id) and username <> '' and user.allInstances()->forAll(u | u = user_id or u.username <> username)"
+     }
+    ],
+    "postcondiciones": [
+     {
+      "texto": "Se guarda el nombre de usuario de la cuenta administrada.",
+      "ocl": "self.username = username"
+     },
+     {
+      "texto": "Se devuelve únicamente el nombre actualizado.",
+      "ocl": "result.username = self.username"
+     }
+    ]
+   }
+  ]
+ }
+}

@@ -1,0 +1,70 @@
+"""Modelo ORM de la tabla '{{ tabla.nombre }}'.
+
+Generado automaticamente desde el PSM. Entidad de origen: '{{ tabla.origen_pim }}'.
+No editar a mano: la regeneracion del pipeline sobrescribe este archivo.
+"""
+
+from sqlalchemy import (
+{% for tipo in importes.nucleo %}
+    {{ tipo }},
+{% endfor %}
+{% if tabla.claves_foraneas %}
+    ForeignKey,
+{% endif %}
+{% if tabla.restricciones %}
+{% if tabla.restricciones | selectattr("tipo", "equalto", "verificacion") | list %}
+    CheckConstraint,
+{% endif %}
+{% if tabla.restricciones | selectattr("tipo", "equalto", "unica") | list %}
+    UniqueConstraint,
+{% endif %}
+{% endif %}
+    Column,
+{% if con_defectos %}
+    text,
+{% endif %}
+)
+{% if importes.dialecto %}
+from sqlalchemy.dialects.postgresql import {{ importes.dialecto | join(", ") }}
+{% endif %}
+
+from app.core.database import Base
+
+
+class {{ clase }}(Base):
+    """{{ tabla.origen_pim }} materializada en la tabla '{{ tabla.nombre }}'."""
+
+    __tablename__ = "{{ tabla.nombre }}"
+{% if tabla.restricciones %}
+
+    __table_args__ = (
+{% for restriccion in tabla.restricciones %}
+{% if restriccion.tipo == "unica" %}
+        UniqueConstraint({% for col in restriccion.expresion.split(",") %}"{{ col.strip() }}", {% endfor %}name="{{ restriccion.nombre }}"),
+{% else %}
+        CheckConstraint({{ restriccion.expresion | tojson }}, name="{{ restriccion.nombre }}"),
+{% endif %}
+{% endfor %}
+    )
+{% endif %}
+
+{% for columna in tabla.columnas %}
+{% set fks = tabla.claves_foraneas | selectattr("columna", "equalto", columna.nombre) | list %}
+    # {{ columna.descripcion | texto_comentario }}
+    {{ columna.nombre }} = Column(
+        {{ columna | tipo_sqlalchemy }},
+{% for fk in fks %}
+        ForeignKey("{{ fk.tabla_referenciada }}.{{ fk.columna_referenciada }}", ondelete="{{ fk.al_borrar }}"),
+{% endfor %}
+{% if columna.clave_primaria %}
+        primary_key=True,
+{% if columna.tipo_sql == "SERIAL" %}
+        autoincrement=True,
+{% endif %}
+{% endif %}
+        nullable={{ "True" if columna.nulable else "False" }},
+{% if columna.get('valor_por_defecto') %}
+        server_default=text({{ columna | defecto_sql | tojson }}),
+{% endif %}
+    )
+{% endfor %}

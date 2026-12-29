@@ -1,0 +1,101 @@
+{
+ "experimento": "oe3-aux",
+ "agente": "ARQ",
+ "modelo": "deepseek-v4-pro",
+ "caso": "farmacia",
+ "repeticion": 1,
+ "ensayo_id": "ens-6d0cf5e6fa91",
+ "version_entrada": "v5",
+ "hash_entrada": "d84137818ea35723521d25b5f945896491a5f60a7f8dfc82f2f40a002afd8e57",
+ "max_intentos": 3,
+ "prompt": {
+  "version": 1,
+  "estado": "publicada",
+  "hash": "8565671c99c160f51858b24c4c400acdfa9ec793bfea916cf4b73e353f719182"
+ },
+ "creado": "2026-11-10T22:30:41.919368+00:00",
+ "version_modelos": 5,
+ "version_precios": 2,
+ "instrumento_aceptacion": "deepseek-flash",
+ "fase": "oe3-aux",
+ "exploratorio": false,
+ "estado": "valido",
+ "intentos": 1,
+ "detalle_intentos": [
+  {
+   "intento": 1,
+   "desenlace": "valido",
+   "tokens": {
+    "input": 7746,
+    "output": 1110,
+    "total": 8856,
+    "cache_read": 2048
+   },
+   "segundos": 9.524,
+   "retroalimentacion": "",
+   "costo_usd": 0.006003536
+  }
+ ],
+ "tokens": {
+  "input": 7746,
+  "output": 1110,
+  "total": 8856,
+  "cache_read": 2048
+ },
+ "segundos": 9.534,
+ "costo_usd": 0.006003536,
+ "artefacto": {
+  "estilo_recomendado": "por_capas",
+  "justificacion": "Para su farmacia recomiendo la arquitectura por capas. Su sistema es de tamaño mediano (10 entidades, 32 operaciones) y la mayor parte del trabajo es registrar, consultar, modificar y dar de baja: medicamentos, proveedores, clientes, usuarios, compras y ventas. Las reglas de negocio, aunque hay 22, son en su mayoría validaciones sencillas (un dato obligatorio, una cantidad mayor que cero, una fecha coherente) y cálculos directos (sumar líneas, sumar lotes, multiplicar cantidad por precio). No hay un dominio con lógica tan compleja que justifique aislarlo de la base de datos: el corazón del sistema es el flujo de venta y el descuento de existencia por lote, que se resuelve con unas pocas reglas claras y bien ubicadas en la capa de servicios. La arquitectura hexagonal le aportaría más archivos, más interfaces y más indirecciones sin un beneficio real hoy, y encarecería el mantenimiento para una PYME. Lo que sí cedería con por capas es la facilidad de probar las reglas aisladas de la base de datos y la posibilidad de cambiar la persistencia o añadir otro canal sin tocar la lógica; pero en su caso no hay señales de que vaya a cambiar de base de datos ni de que vaya a entrar otro canal además de la web, así que ese costo no se siente. La simplicidad y la facilidad de mantener el sistema con poco personal pesan más.",
+  "factores": [
+   {
+    "referencia": "RNF-01",
+    "observacion": "La aplicación debe ser intuitiva y fácil de usar para personal sin formación técnica; una arquitectura simple y directa reduce la complejidad interna y facilita el mantenimiento por parte de un equipo pequeño.",
+    "favorece": "por_capas"
+   },
+   {
+    "referencia": "RNF-02",
+    "observacion": "Solo dos o tres personas usarán el sistema a la vez; no hay exigencia de escalar ni de soportar alta concurrencia que justifique la ceremonia adicional de la hexagonal.",
+    "favorece": "por_capas"
+   },
+   {
+    "referencia": "RN-16",
+    "observacion": "El descuento de existencia por lote que caduca antes es la regla con más peso propio del sistema; conviene probarla bien, lo que favorecería aislar el dominio, aunque no alcanza a inclinar la balanza por sí sola.",
+    "favorece": "hexagonal"
+   },
+   {
+    "referencia": "RN-15",
+    "observacion": "Las validaciones de venta (sin existencia, cantidad excedida, lote caducado) son reglas de restricción claras y acotadas, fáciles de ubicar en la capa de servicios sin necesidad de puertos y adaptadores.",
+    "favorece": "por_capas"
+   }
+  ],
+  "evaluaciones": [
+   {
+    "estilo": "por_capas",
+    "adecuacion": "alta",
+    "ventajas": [
+     "Encaja con un sistema mayormente CRUD de 10 entidades y 32 operaciones, sin capas intermedias innecesarias.",
+     "Las reglas de venta y descuento por lote (RN-15, RN-16) quedan en la capa de servicios, cerca del acceso a datos, y son fáciles de seguir y mantener.",
+     "Menos archivos y menos indirecciones: un equipo pequeño de una PYME puede mantenerlo y corregirlo con poco esfuerzo."
+    ],
+    "desventajas": [
+     "Las reglas de negocio quedan acopladas al ORM y a la base de datos, por lo que probarlas aisladas exige levantar la base de datos.",
+     "Si en el futuro se quisiera cambiar la persistencia o añadir otro canal (por ejemplo, una app móvil), habría que reescribir parte de la lógica."
+    ]
+   },
+   {
+    "estilo": "hexagonal",
+    "adecuacion": "media",
+    "ventajas": [
+     "Aislaría las reglas de venta, descuento por lote y facturación (RN-15, RN-16, RN-17) para probarlas sin base de datos.",
+     "Facilitaría cambiar la persistencia o añadir un canal adicional sin tocar el dominio."
+    ],
+    "desventajas": [
+     "Añade puertos, adaptadores y más archivos a un sistema de 10 entidades que no lo necesita, encareciendo el mantenimiento para una PYME.",
+     "La mayoría de las 22 reglas son validaciones y cálculos sencillos que no justifican el costo de la indirección adicional."
+    ]
+   }
+  ],
+  "estilo_elegido": null
+ }
+}

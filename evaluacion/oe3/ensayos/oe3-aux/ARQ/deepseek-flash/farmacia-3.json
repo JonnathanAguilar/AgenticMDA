@@ -1,0 +1,120 @@
+{
+ "experimento": "oe3-aux",
+ "agente": "ARQ",
+ "modelo": "deepseek-flash",
+ "caso": "farmacia",
+ "repeticion": 3,
+ "ensayo_id": "ens-fef5c2bdda09",
+ "version_entrada": "v5",
+ "hash_entrada": "d84137818ea35723521d25b5f945896491a5f60a7f8dfc82f2f40a002afd8e57",
+ "max_intentos": 3,
+ "prompt": {
+  "version": 1,
+  "estado": "publicada",
+  "hash": "8565671c99c160f51858b24c4c400acdfa9ec793bfea916cf4b73e353f719182"
+ },
+ "creado": "2026-11-10T22:41:50.581183+00:00",
+ "version_modelos": 5,
+ "version_precios": 2,
+ "instrumento_aceptacion": "deepseek-flash",
+ "fase": "oe3-aux",
+ "exploratorio": false,
+ "estado": "valido",
+ "intentos": 1,
+ "detalle_intentos": [
+  {
+   "intento": 1,
+   "desenlace": "valido",
+   "tokens": {
+    "input": 7735,
+    "output": 1611,
+    "total": 9346,
+    "cache_read": 7552
+   },
+   "segundos": 9.625,
+   "retroalimentacion": "",
+   "costo_usd": 0.0010167059999999998
+  }
+ ],
+ "tokens": {
+  "input": 7735,
+  "output": 1611,
+  "total": 9346,
+  "cache_read": 7552
+ },
+ "segundos": 9.632,
+ "costo_usd": 0.0010167059999999998,
+ "artefacto": {
+  "estilo_recomendado": "hexagonal",
+  "justificacion": "Le recomiendo la arquitectura hexagonal (puertos y adaptadores) para su farmacia, aunque es cierto que cuesta más archivos que la arquitectura por capas. La razón es que su sistema no es un simple \"alta, baja y modificación\": tiene 22 reglas de negocio, de las cuales 5 son cálculos y 14 son validaciones y restricciones, y varias de ellas se cruzan entre sí. Vender no es guardar una fila: hay que comprobar que hay existencia, que la cantidad no la supera, que el lote no está caducado, calcular el total, descontar primero del lote que caduca antes y, si ese lote no alcanza, seguir con el siguiente, y además emitir la factura. Ese conjunto de reglas (RN-15, RN-16, RN-14, RN-17) es el corazón de su negocio y es lo que más va a cambiar y lo que más caro sale si se equivoca. La arquitectura hexagonal pone esas reglas en un núcleo separado de la base de datos y de la pantalla web, de modo que se pueden probar una por una sin depender de la base de datos, y que si mañana cambia el motor de base de datos, o quiere que el dueño consulte reportes desde el celular o conectar la facturación con el sistema del contador, no haya que reescribir las reglas. Con la arquitectura por capas esas mismas reglas quedarían mezcladas con el acceso a datos y con las rutas web: se construye más rápido al principio, pero cada cambio de regla obliga a tocar código de base de datos y de pantalla, y probar el descuento por lotes se vuelve más engorroso. Lo que cedería eligiendo por capas es, sobre todo, esa facilidad de prueba y de evolución; lo que cedería eligiendo hexagonal es algo de simplicidad inicial: más carpetas y más pasos para una operación sencilla como dar de alta un proveedor. A su escala (10 entidades, 32 operaciones, 2 o 3 usuarios simultáneos) el sobrecoste de la hexagonal es moderado y se paga con creces en las partes críticas: ventas, inventario por lote y facturación.",
+  "factores": [
+   {
+    "referencia": "RN-16",
+    "observacion": "El descuento por lotes según fecha de caducidad, con consumo en cascada de varios lotes, es una regla de cálculo con peso propio que conviene tener aislada y probada sin base de datos.",
+    "favorece": "hexagonal"
+   },
+   {
+    "referencia": "RN-15",
+    "observacion": "Las tres condiciones de bloqueo de venta (sin existencia, cantidad excesiva, lote caducado) son validaciones cruzadas entre venta, lote y producto que se benefician de un dominio separado de la persistencia.",
+    "favorece": "hexagonal"
+   },
+   {
+    "referencia": "RNF-04",
+    "observacion": "Que ventas, compras y movimientos de existencia no queden a medias exige concentrar la transacción de venta y factura en un caso de uso claro, no repartido entre rutas y modelos.",
+    "favorece": "hexagonal"
+   },
+   {
+    "referencia": "RNF-03",
+    "observacion": "La seguridad por usuario y el rol de dueño frente a empleado se resuelve mejor con un control de acceso en el núcleo de casos de uso, independiente del canal web.",
+    "favorece": "hexagonal"
+   },
+   {
+    "referencia": "OP-19",
+    "observacion": "register_sale concentra cuatro precondiciones y dispara cálculo de total, descuento por lotes y generación de factura: es la operación que más justifica aislar el dominio.",
+    "favorece": "hexagonal"
+   },
+   {
+    "referencia": "RNF-02",
+    "observacion": "Con solo dos o tres personas simultáneas no hay exigencia de rendimiento que obligue a arquitecturas más elaboradas; este factor no empuja hacia la hexagonal.",
+    "favorece": "por_capas"
+   },
+   {
+    "referencia": "OP-04",
+    "observacion": "Operaciones simples como listar usuarios o listar proveedores no aportan lógica de negocio y en la hexagonal añaden capas e indirecciones innecesarias.",
+    "favorece": "por_capas"
+   }
+  ],
+  "evaluaciones": [
+   {
+    "estilo": "por_capas",
+    "adecuacion": "media",
+    "ventajas": [
+     "Puesta en marcha más rápida: las 10 entidades del PIM se mapean directamente a modelos y las operaciones CRUD como OP-05 u OP-09 quedan resueltas con poco código.",
+     "Menos archivos y menos indirecciones para un equipo pequeño que atiende el mostrador y no tiene formación técnica.",
+     "Suficiente para RNF-02: dos o tres usuarios simultáneos no exigen separación de dominio."
+    ],
+    "desventajas": [
+     "Las reglas de venta (RN-14, RN-15, RN-16) quedarían mezcladas con el acceso a datos y las rutas web, dificultando probarlas aisladas.",
+     "Un cambio de regla de inventario o de facturación obliga a tocar servicios y modelos a la vez, con riesgo de inconsistencias frente a RNF-04.",
+     "Añadir otro canal (por ejemplo, consultas del dueño desde el móvil) implicaría reutilizar lógica pegada al framework web."
+    ]
+   },
+   {
+    "estilo": "hexagonal",
+    "adecuacion": "alta",
+    "ventajas": [
+     "Aísla el núcleo de ventas, inventario por lote y facturación, donde viven RN-15, RN-16 y RN-17, y permite probarlo sin base de datos.",
+     "Facilita cumplir RNF-04 concentrando en un caso de uso la venta con su descuento de lotes y su factura, en una sola transacción.",
+     "Permite cambiar la persistencia o añadir canales (reportes del dueño, integración con el contador) sin tocar las reglas de negocio.",
+     "El control de acceso por rol de RNF-03 y RN-05 queda en los casos de uso, no disperso en las rutas."
+    ],
+    "desventajas": [
+     "Más carpetas y pasos para operaciones triviales como OP-04 u OP-12, que no tienen lógica que aislar.",
+     "Mayor esfuerzo inicial de diseño para un equipo pequeño y un sistema de 10 entidades.",
+     "Riesgo de sobreingeniería si el dominio se modela con más detalle del que las 22 reglas realmente exigen."
+    ]
+   }
+  ],
+  "estilo_elegido": null
+ }
+}

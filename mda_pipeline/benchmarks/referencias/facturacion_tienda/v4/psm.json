@@ -1,0 +1,1916 @@
+{
+  "estilo_arquitectonico": "por_capas",
+  "estructura_directorios": [
+    "app/main.py",
+    "app/models/sale.py",
+    "app/models/sale_line.py",
+    "app/models/product.py",
+    "app/models/invoice.py",
+    "app/models/customer.py",
+    "app/services/register_sale.py",
+    "app/services/calculate_sale_totals.py",
+    "app/services/apply_sale_discount.py",
+    "app/services/issue_invoice.py",
+    "app/services/register_invoice_customer.py",
+    "app/services/void_invoice.py",
+    "app/services/create_product.py",
+    "app/services/change_product_price.py",
+    "app/services/list_restock_items.py",
+    "app/services/get_daily_summary.py",
+    "app/services/list_top_selling_products.py"
+  ],
+  "justificacion_pila": "Derivado del PIM sin modelo de lenguaje (ADR-029): una tabla por entidad con clave SERIAL, claves foraneas desde las relaciones, restricciones desde el identificador natural, las enumeraciones y las invariantes, y una ruta por operacion segun su naturaleza.",
+  "marcas": {
+    "claves": {},
+    "columnas": {},
+    "tacticas_retiradas": []
+  },
+  "modelo_logico": {
+    "entidades": [
+      {
+        "atributos": [
+          {
+            "descripcion": "Fecha y hora en que se registra la venta.",
+            "nombre": "sale_datetime",
+            "obligatorio": true,
+            "tipo_logico": "fecha_hora",
+            "valor_inicial": "ahora",
+            "valores_admitidos": []
+          },
+          {
+            "descripcion": "Porcentaje de descuento de cliente frecuente aplicado sobre el subtotal, antes del IVA.",
+            "nombre": "discount_percentage",
+            "obligatorio": true,
+            "tipo_logico": "decimal",
+            "valor_inicial": "0",
+            "valores_admitidos": []
+          },
+          {
+            "descripcion": "Suma de los importes de las líneas ya rebajada por el descuento, antes del IVA.",
+            "nombre": "subtotal",
+            "obligatorio": true,
+            "tipo_logico": "decimal",
+            "valor_inicial": "0",
+            "valores_admitidos": []
+          },
+          {
+            "descripcion": "Valor del IVA del 15% calculado sobre el subtotal después del descuento.",
+            "nombre": "vat_amount",
+            "obligatorio": true,
+            "tipo_logico": "decimal",
+            "valor_inicial": "0",
+            "valores_admitidos": []
+          },
+          {
+            "descripcion": "Valor final que paga el cliente: subtotal más IVA.",
+            "nombre": "total",
+            "obligatorio": true,
+            "tipo_logico": "decimal",
+            "valor_inicial": "0",
+            "valores_admitidos": []
+          }
+        ],
+        "descripcion": "Hecho comercial en el que un cliente se lleva uno o más productos de la tienda y se cobra por ellos.",
+        "identificador": "sale",
+        "identificador_natural": [],
+        "invariantes": [
+          {
+            "ocl": "self.vat_amount = self.subtotal * 0.15 and self.total = self.subtotal + self.vat_amount",
+            "origen_cim": "RN-01",
+            "texto": "El IVA de la venta es el 15% de su subtotal y el total es la suma del subtotal y ese IVA."
+          },
+          {
+            "ocl": "self.discount_percentage >= 0 and self.discount_percentage <= 10",
+            "origen_cim": "RN-02",
+            "texto": "El descuento de la venta nunca puede superar el 10%."
+          }
+        ]
+      },
+      {
+        "atributos": [
+          {
+            "descripcion": "Cantidad de unidades del producto que se lleva el cliente.",
+            "nombre": "quantity",
+            "obligatorio": true,
+            "tipo_logico": "entero",
+            "valor_inicial": null,
+            "valores_admitidos": []
+          },
+          {
+            "descripcion": "Precio unitario del producto al momento de la venta.",
+            "nombre": "unit_price",
+            "obligatorio": true,
+            "tipo_logico": "decimal",
+            "valor_inicial": null,
+            "valores_admitidos": []
+          },
+          {
+            "descripcion": "Importe del renglón: cantidad por precio unitario.",
+            "nombre": "line_amount",
+            "obligatorio": true,
+            "tipo_logico": "decimal",
+            "valor_inicial": null,
+            "valores_admitidos": []
+          }
+        ],
+        "descripcion": "Renglón de una venta que indica un producto concreto, la cantidad que se lleva el cliente, su precio unitario y su importe.",
+        "identificador": "sale_line",
+        "identificador_natural": [],
+        "invariantes": [
+          {
+            "ocl": "self.line_amount = self.quantity * self.unit_price",
+            "origen_cim": "RN-05",
+            "texto": "El importe de la línea es la cantidad por el precio unitario."
+          },
+          {
+            "ocl": "self.quantity > 0",
+            "origen_cim": "RN-04",
+            "texto": "La cantidad vendida en una línea es mayor que cero."
+          }
+        ]
+      },
+      {
+        "atributos": [
+          {
+            "descripcion": "Nombre del producto con el que se identifica en el catálogo.",
+            "nombre": "name",
+            "obligatorio": true,
+            "tipo_logico": "texto",
+            "valor_inicial": null,
+            "valores_admitidos": []
+          },
+          {
+            "descripcion": "Precio unitario de venta del producto, antes de descuento e IVA.",
+            "nombre": "price",
+            "obligatorio": true,
+            "tipo_logico": "decimal",
+            "valor_inicial": null,
+            "valores_admitidos": []
+          },
+          {
+            "descripcion": "Cantidad de unidades disponibles para vender.",
+            "nombre": "stock",
+            "obligatorio": true,
+            "tipo_logico": "entero",
+            "valor_inicial": "0",
+            "valores_admitidos": []
+          },
+          {
+            "descripcion": "Cantidad mínima de existencia a partir de la cual, si el producto queda por debajo, debe avisarse para reponerlo.",
+            "nombre": "minimum_stock",
+            "obligatorio": true,
+            "tipo_logico": "entero",
+            "valor_inicial": "0",
+            "valores_admitidos": []
+          }
+        ],
+        "descripcion": "Artículo de abarrotes que la tienda vende, con su precio, su existencia y su cantidad mínima de aviso.",
+        "identificador": "product",
+        "identificador_natural": [
+          "name"
+        ],
+        "invariantes": [
+          {
+            "ocl": "self.stock >= 0",
+            "origen_cim": "RN-04",
+            "texto": "La existencia de un producto nunca es negativa."
+          },
+          {
+            "ocl": "self.name <> '' and self.price > 0",
+            "origen_cim": "RN-10",
+            "texto": "Un producto siempre tiene nombre y precio."
+          }
+        ]
+      },
+      {
+        "atributos": [
+          {
+            "descripcion": "Número único de la factura con formato establecimiento-punto de emisión-secuencial (001-001-000000123).",
+            "nombre": "invoice_number",
+            "obligatorio": true,
+            "tipo_logico": "texto",
+            "valor_inicial": null,
+            "valores_admitidos": []
+          },
+          {
+            "descripcion": "Primer bloque del número de factura que identifica al local que emite el comprobante.",
+            "nombre": "establishment",
+            "obligatorio": true,
+            "tipo_logico": "texto",
+            "valor_inicial": "001",
+            "valores_admitidos": []
+          },
+          {
+            "descripcion": "Segundo bloque del número de factura que identifica la caja o punto de emisión.",
+            "nombre": "issue_point",
+            "obligatorio": true,
+            "tipo_logico": "texto",
+            "valor_inicial": "001",
+            "valores_admitidos": []
+          },
+          {
+            "descripcion": "Tercer bloque del número de factura, que avanza de uno en uno con cada factura emitida.",
+            "nombre": "sequential",
+            "obligatorio": true,
+            "tipo_logico": "entero",
+            "valor_inicial": null,
+            "valores_admitidos": []
+          },
+          {
+            "descripcion": "Fecha en que se emite la factura.",
+            "nombre": "issue_date",
+            "obligatorio": true,
+            "tipo_logico": "fecha",
+            "valor_inicial": "ahora",
+            "valores_admitidos": []
+          },
+          {
+            "descripcion": "Subtotal sin IVA de la venta respaldada, ya rebajado por el descuento.",
+            "nombre": "subtotal",
+            "obligatorio": true,
+            "tipo_logico": "decimal",
+            "valor_inicial": null,
+            "valores_admitidos": []
+          },
+          {
+            "descripcion": "Valor del IVA de la factura.",
+            "nombre": "vat_amount",
+            "obligatorio": true,
+            "tipo_logico": "decimal",
+            "valor_inicial": null,
+            "valores_admitidos": []
+          },
+          {
+            "descripcion": "Valor total de la factura: subtotal más IVA.",
+            "nombre": "total",
+            "obligatorio": true,
+            "tipo_logico": "decimal",
+            "valor_inicial": null,
+            "valores_admitidos": []
+          },
+          {
+            "descripcion": "Situación de la factura: emitida o anulada.",
+            "nombre": "status",
+            "obligatorio": true,
+            "tipo_logico": "enumeracion",
+            "valor_inicial": "emitida",
+            "valores_admitidos": [
+              "emitida",
+              "anulada"
+            ]
+          },
+          {
+            "descripcion": "Fecha y hora en que la factura fue anulada.",
+            "nombre": "voided_at",
+            "obligatorio": false,
+            "tipo_logico": "fecha_hora",
+            "valor_inicial": null,
+            "valores_admitidos": []
+          }
+        ],
+        "descripcion": "Documento electrónico que respalda una venta, con número único de formato SRI, fecha de emisión y valores; una vez emitida no se modifica.",
+        "identificador": "invoice",
+        "identificador_natural": [
+          "invoice_number"
+        ],
+        "invariantes": [
+          {
+            "ocl": "invoice.allInstances()->isUnique(i | i.invoice_number)",
+            "origen_cim": "RN-06",
+            "texto": "El número de factura es único y no se repite nunca."
+          },
+          {
+            "ocl": "self.status = 'anulada' implies self.voided_at <> null",
+            "origen_cim": "RN-07",
+            "texto": "Una factura anulada conserva su número y sus datos y no puede reactivarse."
+          },
+          {
+            "ocl": "self.total = self.subtotal + self.vat_amount",
+            "origen_cim": "RN-01",
+            "texto": "El total de la factura es su subtotal más su IVA."
+          }
+        ]
+      },
+      {
+        "atributos": [
+          {
+            "descripcion": "Nombre del cliente que figura en la factura.",
+            "nombre": "name",
+            "obligatorio": true,
+            "tipo_logico": "texto",
+            "valor_inicial": null,
+            "valores_admitidos": []
+          },
+          {
+            "descripcion": "Cédula o RUC del cliente.",
+            "nombre": "identification",
+            "obligatorio": true,
+            "tipo_logico": "texto",
+            "valor_inicial": null,
+            "valores_admitidos": []
+          },
+          {
+            "descripcion": "Teléfono de contacto del cliente.",
+            "nombre": "phone",
+            "obligatorio": false,
+            "tipo_logico": "texto",
+            "valor_inicial": null,
+            "valores_admitidos": []
+          },
+          {
+            "descripcion": "Dirección del cliente.",
+            "nombre": "address",
+            "obligatorio": false,
+            "tipo_logico": "texto",
+            "valor_inicial": null,
+            "valores_admitidos": []
+          }
+        ],
+        "descripcion": "Persona que compra en la tienda y que, si lo pide, entrega sus datos para que figuren en la factura.",
+        "identificador": "customer",
+        "identificador_natural": [
+          "identification"
+        ],
+        "invariantes": []
+      }
+    ],
+    "operaciones": [
+      {
+        "descripcion": "Registra la venta de un cliente con los productos que se lleva y la cantidad de cada uno, descontando la existencia de cada producto vendido.",
+        "entidad_propietaria": "sale",
+        "entradas": [
+          {
+            "coincidencia": null,
+            "descripcion": "Líneas de la venta: producto, cantidad y precio unitario de cada renglón.",
+            "nombre": "lines",
+            "obligatorio": true,
+            "tipo_elemento": "sale_line",
+            "tipo_logico": "lista"
+          }
+        ],
+        "identificador": "OP-01",
+        "naturaleza": "creacion",
+        "nombre": "register_sale",
+        "origen_cim": "HU-01",
+        "otras_historias": [],
+        "postcondiciones": [
+          {
+            "ocl": "lines->forAll(l | product.allInstances()->any(p | p = l.product).stock = product.allInstances()->any(p | p = l.product).stock@pre - l.quantity)",
+            "texto": "La existencia de cada producto vendido baja en la cantidad de su línea."
+          }
+        ],
+        "precondiciones": [
+          {
+            "ocl": "lines->size() > 0",
+            "texto": "La venta debe llevar al menos un producto."
+          },
+          {
+            "ocl": "lines->forAll(l | l.quantity > 0)",
+            "texto": "La cantidad de cada línea debe ser mayor que cero."
+          },
+          {
+            "ocl": "lines->forAll(l | product.allInstances()->any(p | p = l.product).stock >= l.quantity)",
+            "texto": "No se puede vender una cantidad mayor a la existencia disponible de cada producto."
+          }
+        ],
+        "resultado": [],
+        "salida": "La venta registrada con sus líneas y sus valores calculados.",
+        "salida_es_coleccion": false
+      },
+      {
+        "descripcion": "Calcula y muestra el subtotal sin IVA, el valor del IVA del 15% y el total de la venta a partir de sus líneas y del descuento aplicado.",
+        "entidad_propietaria": "sale",
+        "entradas": [
+          {
+            "coincidencia": null,
+            "descripcion": "Identificador de la venta cuyos valores se calculan.",
+            "nombre": "sale_id",
+            "obligatorio": true,
+            "tipo_elemento": null,
+            "tipo_logico": "referencia"
+          }
+        ],
+        "identificador": "OP-02",
+        "naturaleza": "accion",
+        "nombre": "calculate_sale_totals",
+        "origen_cim": "HU-02",
+        "otras_historias": [],
+        "postcondiciones": [
+          {
+            "ocl": "self.subtotal = self.sale_line->collect(l | l.line_amount)->sum() * (1 - self.discount_percentage / 100)",
+            "texto": "El subtotal de la venta es la suma de los importes de sus líneas rebajada por el porcentaje de descuento."
+          },
+          {
+            "ocl": "self.vat_amount = self.subtotal * 0.15",
+            "texto": "El IVA de la venta es el 15% del subtotal después del descuento."
+          },
+          {
+            "ocl": "self.total = self.subtotal + self.vat_amount",
+            "texto": "El total de la venta es la suma del subtotal y el IVA."
+          },
+          {
+            "ocl": "result.subtotal = self.subtotal and result.vat_amount = self.vat_amount and result.total = self.total",
+            "texto": "El resultado devuelve el subtotal, el IVA y el total calculados."
+          }
+        ],
+        "precondiciones": [
+          {
+            "ocl": "sale.allInstances()->any(s | s = sale_id).sale_line->size() > 0",
+            "texto": "La venta debe existir y tener al menos una línea."
+          }
+        ],
+        "resultado": [
+          {
+            "descripcion": "Suma de los importes de las líneas rebajada por el descuento, antes del IVA.",
+            "nombre": "subtotal",
+            "tipo_logico": "decimal"
+          },
+          {
+            "descripcion": "15% del subtotal después del descuento.",
+            "nombre": "vat_amount",
+            "tipo_logico": "decimal"
+          },
+          {
+            "descripcion": "Subtotal más IVA.",
+            "nombre": "total",
+            "tipo_logico": "decimal"
+          }
+        ],
+        "salida": "Subtotal, IVA y total de la venta.",
+        "salida_es_coleccion": false
+      },
+      {
+        "descripcion": "Aplica a la venta el descuento de cliente frecuente sobre el subtotal, antes de calcular el IVA, sin superar el 10%.",
+        "entidad_propietaria": "sale",
+        "entradas": [
+          {
+            "coincidencia": null,
+            "descripcion": "Identificador de la venta a la que se aplica el descuento.",
+            "nombre": "sale_id",
+            "obligatorio": true,
+            "tipo_elemento": null,
+            "tipo_logico": "referencia"
+          },
+          {
+            "coincidencia": null,
+            "descripcion": "Porcentaje de descuento a aplicar sobre el subtotal.",
+            "nombre": "discount_percentage",
+            "obligatorio": true,
+            "tipo_elemento": null,
+            "tipo_logico": "decimal"
+          }
+        ],
+        "identificador": "OP-03",
+        "naturaleza": "actualizacion",
+        "nombre": "apply_sale_discount",
+        "origen_cim": "HU-03",
+        "otras_historias": [],
+        "postcondiciones": [
+          {
+            "ocl": "self.discount_percentage = discount_percentage",
+            "texto": "La venta queda con el porcentaje de descuento indicado."
+          },
+          {
+            "ocl": "self.subtotal = self.sale_line->collect(l | l.line_amount)->sum() * (1 - discount_percentage / 100)",
+            "texto": "El subtotal de la venta se rebaja en el porcentaje de descuento."
+          },
+          {
+            "ocl": "self.vat_amount = self.subtotal * 0.15",
+            "texto": "El IVA se calcula sobre el subtotal ya rebajado."
+          },
+          {
+            "ocl": "self.total = self.subtotal + self.vat_amount",
+            "texto": "El total es la suma del subtotal rebajado y el IVA."
+          }
+        ],
+        "precondiciones": [
+          {
+            "ocl": "discount_percentage >= 0 and discount_percentage <= 10",
+            "texto": "El descuento no puede ser negativo ni superar el 10% permitido."
+          }
+        ],
+        "resultado": [],
+        "salida": "La venta con el descuento aplicado y sus valores recalculados.",
+        "salida_es_coleccion": false
+      },
+      {
+        "descripcion": "Emite la factura electrónica de una venta asignándole el número siguiente al último emitido con formato SRI y copiando sus valores.",
+        "entidad_propietaria": "invoice",
+        "entradas": [
+          {
+            "coincidencia": null,
+            "descripcion": "Identificador de la venta que la factura respalda.",
+            "nombre": "sale_id",
+            "obligatorio": true,
+            "tipo_elemento": null,
+            "tipo_logico": "referencia"
+          },
+          {
+            "coincidencia": null,
+            "descripcion": "Número de factura con formato SRI (establecimiento-punto de emisión-secuencial) asignado por el sistema al emitir.",
+            "nombre": "invoice_number",
+            "obligatorio": true,
+            "tipo_elemento": null,
+            "tipo_logico": "texto"
+          }
+        ],
+        "identificador": "OP-04",
+        "naturaleza": "creacion",
+        "nombre": "issue_invoice",
+        "origen_cim": "HU-04",
+        "otras_historias": [],
+        "postcondiciones": [
+          {
+            "ocl": "self.sale = sale_id",
+            "texto": "La factura queda asociada a la venta que respalda."
+          },
+          {
+            "ocl": "self.invoice_number = invoice_number",
+            "texto": "La factura queda con el número asignado con formato SRI."
+          },
+          {
+            "ocl": "self.status = 'emitida'",
+            "texto": "La factura nace en estado emitida."
+          },
+          {
+            "ocl": "self.sequential = invoice.allInstances()->collect(i | i.sequential)->sum() + 1",
+            "texto": "El secuencial de la factura es el siguiente al último emitido."
+          },
+          {
+            "ocl": "self.subtotal = sale.allInstances()->any(s | s = sale_id).subtotal and self.vat_amount = sale.allInstances()->any(s | s = sale_id).vat_amount and self.total = sale.allInstances()->any(s | s = sale_id).total",
+            "texto": "La factura copia el subtotal, el IVA y el total de la venta."
+          }
+        ],
+        "precondiciones": [
+          {
+            "ocl": "sale.allInstances()->any(s | s = sale_id).sale_line->size() > 0",
+            "texto": "La venta debe existir y tener al menos una línea."
+          },
+          {
+            "ocl": "invoice.allInstances()->select(i | i.sale = sale_id)->isEmpty()",
+            "texto": "La venta no debe tener ya una factura emitida."
+          },
+          {
+            "ocl": "invoice.allInstances()->select(i | i.invoice_number = invoice_number)->isEmpty()",
+            "texto": "El número de factura no puede repetirse."
+          }
+        ],
+        "resultado": [],
+        "salida": "La factura emitida con su número, fecha de emisión y valores.",
+        "salida_es_coleccion": false
+      },
+      {
+        "descripcion": "Registra los datos del cliente en la factura cuando los proporciona; si no los da, la factura queda a nombre de consumidor final.",
+        "entidad_propietaria": "invoice",
+        "entradas": [
+          {
+            "coincidencia": null,
+            "descripcion": "Identificador de la factura a la que se asocian los datos del cliente.",
+            "nombre": "invoice_id",
+            "obligatorio": true,
+            "tipo_elemento": null,
+            "tipo_logico": "referencia"
+          },
+          {
+            "coincidencia": null,
+            "descripcion": "Identificador del cliente con sus datos; si no se indica, la factura se emite a consumidor final.",
+            "nombre": "customer_id",
+            "obligatorio": false,
+            "tipo_elemento": null,
+            "tipo_logico": "referencia"
+          }
+        ],
+        "identificador": "OP-05",
+        "naturaleza": "actualizacion",
+        "nombre": "register_invoice_customer",
+        "origen_cim": "HU-05",
+        "otras_historias": [],
+        "postcondiciones": [
+          {
+            "ocl": "customer_id <> null implies self.customer = customer_id",
+            "texto": "Si se indican datos del cliente, la factura queda asociada a ese cliente."
+          },
+          {
+            "ocl": "customer_id = null implies self.customer = null",
+            "texto": "Si no se indican datos del cliente, la factura queda sin cliente y se emite a nombre de consumidor final."
+          }
+        ],
+        "precondiciones": [
+          {
+            "ocl": "invoice.allInstances()->any(i | i = invoice_id).status = 'emitida'",
+            "texto": "La factura debe existir y estar emitida."
+          }
+        ],
+        "resultado": [],
+        "salida": "La factura con los datos del cliente o a nombre de consumidor final.",
+        "salida_es_coleccion": false
+      },
+      {
+        "descripcion": "Anula una factura emitida conservándola con su número y sus datos, y devuelve las cantidades de sus productos a la existencia.",
+        "entidad_propietaria": "invoice",
+        "entradas": [
+          {
+            "coincidencia": null,
+            "descripcion": "Identificador de la factura que se anula.",
+            "nombre": "invoice_id",
+            "obligatorio": true,
+            "tipo_elemento": null,
+            "tipo_logico": "referencia"
+          }
+        ],
+        "identificador": "OP-06",
+        "naturaleza": "eliminacion",
+        "nombre": "void_invoice",
+        "origen_cim": "HU-06",
+        "otras_historias": [],
+        "postcondiciones": [
+          {
+            "ocl": "self.status = 'anulada'",
+            "texto": "La factura queda en estado anulada."
+          },
+          {
+            "ocl": "self.voided_at = ahora",
+            "texto": "La factura conserva su número y sus datos y registra el momento de la anulación."
+          },
+          {
+            "ocl": "self.sale.sale_line->forAll(l | product.allInstances()->any(p | p = l.product).stock = product.allInstances()->any(p | p = l.product).stock@pre + l.quantity)",
+            "texto": "La cantidad de cada producto de la factura vuelve a sumarse a la existencia."
+          }
+        ],
+        "precondiciones": [
+          {
+            "ocl": "invoice.allInstances()->any(i | i = invoice_id).status = 'emitida'",
+            "texto": "La factura debe estar emitida; una factura anulada no se puede volver a anular ni reactivar."
+          }
+        ],
+        "resultado": [],
+        "salida": "La factura anulada, conservada con su número y sus datos.",
+        "salida_es_coleccion": false
+      },
+      {
+        "descripcion": "Da de alta un producto del catálogo con su nombre, precio, existencia y cantidad mínima de aviso.",
+        "entidad_propietaria": "product",
+        "entradas": [
+          {
+            "coincidencia": null,
+            "descripcion": "Nombre del producto.",
+            "nombre": "name",
+            "obligatorio": true,
+            "tipo_elemento": null,
+            "tipo_logico": "texto"
+          },
+          {
+            "coincidencia": null,
+            "descripcion": "Precio unitario de venta del producto.",
+            "nombre": "price",
+            "obligatorio": true,
+            "tipo_elemento": null,
+            "tipo_logico": "decimal"
+          },
+          {
+            "coincidencia": null,
+            "descripcion": "Cantidad inicial de unidades disponibles.",
+            "nombre": "stock",
+            "obligatorio": true,
+            "tipo_elemento": null,
+            "tipo_logico": "entero"
+          },
+          {
+            "coincidencia": null,
+            "descripcion": "Cantidad mínima de aviso para reponer el producto.",
+            "nombre": "minimum_stock",
+            "obligatorio": true,
+            "tipo_elemento": null,
+            "tipo_logico": "entero"
+          }
+        ],
+        "identificador": "OP-07",
+        "naturaleza": "creacion",
+        "nombre": "create_product",
+        "origen_cim": "HU-07",
+        "otras_historias": [],
+        "postcondiciones": [
+          {
+            "ocl": "self.name = name",
+            "texto": "El producto queda registrado con su nombre."
+          },
+          {
+            "ocl": "self.price = price",
+            "texto": "El producto queda registrado con su precio."
+          },
+          {
+            "ocl": "self.stock = stock",
+            "texto": "El producto queda registrado con su existencia inicial."
+          },
+          {
+            "ocl": "self.minimum_stock = minimum_stock",
+            "texto": "El producto queda registrado con su cantidad mínima de aviso."
+          }
+        ],
+        "precondiciones": [
+          {
+            "ocl": "name <> ''",
+            "texto": "El producto debe tener nombre."
+          },
+          {
+            "ocl": "price > 0",
+            "texto": "El producto debe tener un precio mayor que cero."
+          },
+          {
+            "ocl": "stock >= 0 and minimum_stock >= 0",
+            "texto": "La existencia inicial y la cantidad mínima no pueden ser negativas."
+          }
+        ],
+        "resultado": [],
+        "salida": "El producto registrado y disponible para venderse.",
+        "salida_es_coleccion": false
+      },
+      {
+        "descripcion": "Cambia el precio de venta de un producto del catálogo.",
+        "entidad_propietaria": "product",
+        "entradas": [
+          {
+            "coincidencia": null,
+            "descripcion": "Identificador del producto cuyo precio se cambia.",
+            "nombre": "product_id",
+            "obligatorio": true,
+            "tipo_elemento": null,
+            "tipo_logico": "referencia"
+          },
+          {
+            "coincidencia": null,
+            "descripcion": "Nuevo precio unitario de venta del producto.",
+            "nombre": "price",
+            "obligatorio": true,
+            "tipo_elemento": null,
+            "tipo_logico": "decimal"
+          }
+        ],
+        "identificador": "OP-08",
+        "naturaleza": "actualizacion",
+        "nombre": "change_product_price",
+        "origen_cim": "HU-08",
+        "otras_historias": [],
+        "postcondiciones": [
+          {
+            "ocl": "self.price = price",
+            "texto": "El producto queda con el nuevo precio."
+          }
+        ],
+        "precondiciones": [
+          {
+            "ocl": "price > 0",
+            "texto": "El nuevo precio debe ser mayor que cero."
+          }
+        ],
+        "resultado": [],
+        "salida": "El producto con el precio actualizado.",
+        "salida_es_coleccion": false
+      },
+      {
+        "descripcion": "Lista los productos cuya existencia ha quedado por debajo de su cantidad mínima de aviso, para volver a pedirlos.",
+        "entidad_propietaria": "product",
+        "entradas": [],
+        "identificador": "OP-09",
+        "naturaleza": "listado",
+        "nombre": "list_restock_items",
+        "origen_cim": "HU-09",
+        "otras_historias": [],
+        "postcondiciones": [
+          {
+            "ocl": "result->forAll(p | p.stock < p.minimum_stock)",
+            "texto": "Solo se devuelven los productos cuya existencia está por debajo de su cantidad mínima de aviso."
+          }
+        ],
+        "precondiciones": [
+          {
+            "ocl": "true",
+            "texto": "No requiere datos: se consulta el estado actual del catálogo."
+          }
+        ],
+        "resultado": [],
+        "salida": "Los productos por reponer, con su existencia y su cantidad mínima.",
+        "salida_es_coleccion": true
+      },
+      {
+        "descripcion": "Consulta de cierre del día: total vendido y número de facturas emitidas, sin contar las anuladas.",
+        "entidad_propietaria": "invoice",
+        "entradas": [
+          {
+            "coincidencia": null,
+            "descripcion": "Día cuyo resumen se consulta.",
+            "nombre": "summary_date",
+            "obligatorio": true,
+            "tipo_elemento": null,
+            "tipo_logico": "fecha"
+          }
+        ],
+        "identificador": "OP-10",
+        "naturaleza": "consulta",
+        "nombre": "get_daily_summary",
+        "origen_cim": "HU-10",
+        "otras_historias": [],
+        "postcondiciones": [
+          {
+            "ocl": "result.sold_total = invoice.allInstances()->select(i | i.issue_date = summary_date and i.status = 'emitida')->collect(i | i.total)->sum()",
+            "texto": "El total vendido es la suma de los totales de las facturas emitidas de ese día, sin contar las anuladas."
+          },
+          {
+            "ocl": "result.invoice_count = invoice.allInstances()->select(i | i.issue_date = summary_date and i.status = 'emitida')->size()",
+            "texto": "El número de facturas es la cantidad de facturas emitidas de ese día, sin contar las anuladas."
+          }
+        ],
+        "precondiciones": [
+          {
+            "ocl": "summary_date <> null",
+            "texto": "La fecha del resumen debe estar indicada."
+          }
+        ],
+        "resultado": [
+          {
+            "descripcion": "Suma de los totales de las facturas emitidas del día, excluyendo las anuladas.",
+            "nombre": "sold_total",
+            "tipo_logico": "decimal"
+          },
+          {
+            "descripcion": "Número de facturas emitidas del día, excluyendo las anuladas.",
+            "nombre": "invoice_count",
+            "tipo_logico": "entero"
+          }
+        ],
+        "salida": "Total vendido y número de facturas emitidas del día.",
+        "salida_es_coleccion": false
+      },
+      {
+        "descripcion": "Lista los productos vendidos en el día ordenados de mayor a menor cantidad vendida, sin contar las facturas anuladas.",
+        "entidad_propietaria": "product",
+        "entradas": [
+          {
+            "coincidencia": null,
+            "descripcion": "Día del que se listan los productos más vendidos.",
+            "nombre": "summary_date",
+            "obligatorio": true,
+            "tipo_elemento": null,
+            "tipo_logico": "fecha"
+          }
+        ],
+        "identificador": "OP-11",
+        "naturaleza": "listado",
+        "nombre": "list_top_selling_products",
+        "origen_cim": "HU-10",
+        "otras_historias": [],
+        "postcondiciones": [
+          {
+            "ocl": "result->forAll(r | r.sold_quantity = sale_line.allInstances()->select(l | l.product.name = r.name and l.sale.invoice.issue_date = summary_date and l.sale.invoice.status = 'emitida')->collect(l | l.quantity)->sum())",
+            "texto": "Cada fila corresponde a un producto y su cantidad vendida es la suma de las cantidades de sus líneas en las facturas emitidas de ese día."
+          }
+        ],
+        "precondiciones": [
+          {
+            "ocl": "summary_date <> null",
+            "texto": "La fecha del resumen debe estar indicada."
+          }
+        ],
+        "resultado": [
+          {
+            "descripcion": "Nombre del producto vendido.",
+            "nombre": "name",
+            "tipo_logico": "texto"
+          },
+          {
+            "descripcion": "Cantidad total vendida del producto en el día, sin contar las facturas anuladas.",
+            "nombre": "sold_quantity",
+            "tipo_logico": "entero"
+          }
+        ],
+        "salida": "Los productos vendidos del día con la cantidad vendida de cada uno, de mayor a menor.",
+        "salida_es_coleccion": true
+      }
+    ],
+    "relaciones": [
+      {
+        "cardinalidad": "uno_a_muchos",
+        "descripcion": "Una venta se compone de una o más líneas de venta.",
+        "destino": "sale_line",
+        "identificador": "REL-01",
+        "obligatoria": true,
+        "origen": "sale"
+      },
+      {
+        "cardinalidad": "muchos_a_uno",
+        "descripcion": "Cada línea de venta corresponde a un producto del catálogo.",
+        "destino": "product",
+        "identificador": "REL-02",
+        "obligatoria": true,
+        "origen": "sale_line"
+      },
+      {
+        "cardinalidad": "uno_a_uno",
+        "descripcion": "Cada factura respalda exactamente una venta.",
+        "destino": "sale",
+        "identificador": "REL-03",
+        "obligatoria": true,
+        "origen": "invoice"
+      },
+      {
+        "cardinalidad": "muchos_a_uno",
+        "descripcion": "La factura puede emitirse a nombre de un cliente identificado; si no hay cliente, se emite a consumidor final.",
+        "destino": "customer",
+        "identificador": "REL-04",
+        "obligatoria": false,
+        "origen": "invoice"
+      }
+    ],
+    "resumen": "Modelo lógico de la facturación de una tienda de abarrotes. El núcleo es la venta (sale), compuesta por líneas de venta (sale_line) que referencian productos (product) y descuentan su existencia. Cada venta se respalda con una factura (invoice) de número único con formato SRI, que nace emitida, es inmutable y solo puede anularse, devolviendo las cantidades a la existencia. El cliente (customer) es opcional: si no se registran sus datos, la factura se emite a nombre de consumidor final. El sistema calcula subtotal con descuento (máximo 10%), IVA del 15% y total, avisa de los productos por reponer (existencia por debajo del mínimo) y ofrece el resumen del día excluyendo las facturas anuladas."
+  },
+  "pila": "fastapi_postgresql",
+  "politicas": [],
+  "presentacion": {
+    "dominio": "facturación y control de ventas para una tienda de abarrotes",
+    "etiquetas": {
+      "customer": "Cliente",
+      "invoice": "Factura",
+      "product": "Producto",
+      "sale": "Venta",
+      "sale_line": "Línea de venta"
+    },
+    "resumen": "La tienda necesita registrar sus ventas en el momento en que el cliente compra, cargando los productos que se lleva y las cantidades, y que el sistema calcule subtotal, IVA del 15% y total, aplicando un descuento de hasta el 10% antes del IVA. Cada venta genera su factura electrónica con número único de formato SRI (establecimiento, punto de emisión y secuencial), fecha de emisión y valores, a nombre del cliente si este entrega sus datos o de consumidor final si no los da. La factura emitida es inmutable: solo se corrige anulándola y emitiendo otra, y la anulada se conserva, devuelve las cantidades a la existencia y no cuenta en lo vendido del día. El sistema mantiene el catálogo de productos con precio, existencia y cantidad mínima de aviso, descuenta la existencia al vender, impide vender más de lo disponible y avisa cuando un producto baja de su mínimo. Al final del día el dueño consulta el total vendido, el número de facturas y los productos más vendidos. El envío al SRI queda fuera del sistema: lo hace el contador con la factura completa que aquí se guarda."
+  },
+  "rnf_sin_tactica": [],
+  "rutas": [
+    {
+      "campos_derivados": [],
+      "codigo_exito": 201,
+      "descripcion": "Registra la venta de un cliente con los productos que se lleva y la cantidad de cada uno, descontando la existencia de cada producto vendido.",
+      "esquema_entrada": [
+        "lines"
+      ],
+      "esquema_salida": [
+        "id",
+        "sale_datetime",
+        "discount_percentage",
+        "subtotal",
+        "vat_amount",
+        "total"
+      ],
+      "metodo": "POST",
+      "origen_pim": "OP-01",
+      "ruta": "/sales"
+    },
+    {
+      "campos_derivados": [],
+      "codigo_exito": 200,
+      "descripcion": "Calcula y muestra el subtotal sin IVA, el valor del IVA del 15% y el total de la venta a partir de sus líneas y del descuento aplicado.",
+      "esquema_entrada": [
+        "sale_id"
+      ],
+      "esquema_salida": [
+        "subtotal",
+        "vat_amount",
+        "total"
+      ],
+      "metodo": "POST",
+      "origen_pim": "OP-02",
+      "ruta": "/sales/{sale_id}/calculate-sale-totals"
+    },
+    {
+      "campos_derivados": [],
+      "codigo_exito": 200,
+      "descripcion": "Aplica a la venta el descuento de cliente frecuente sobre el subtotal, antes de calcular el IVA, sin superar el 10%.",
+      "esquema_entrada": [
+        "sale_id",
+        "discount_percentage"
+      ],
+      "esquema_salida": [
+        "id",
+        "sale_datetime",
+        "discount_percentage",
+        "subtotal",
+        "vat_amount",
+        "total"
+      ],
+      "metodo": "PUT",
+      "origen_pim": "OP-03",
+      "ruta": "/sales/{sale_id}"
+    },
+    {
+      "campos_derivados": [],
+      "codigo_exito": 201,
+      "descripcion": "Emite la factura electrónica de una venta asignándole el número siguiente al último emitido con formato SRI y copiando sus valores.",
+      "esquema_entrada": [
+        "sale_id",
+        "invoice_number"
+      ],
+      "esquema_salida": [
+        "id",
+        "invoice_number",
+        "establishment",
+        "issue_point",
+        "sequential",
+        "issue_date",
+        "subtotal",
+        "vat_amount",
+        "total",
+        "status",
+        "voided_at",
+        "sale_id",
+        "customer_id"
+      ],
+      "metodo": "POST",
+      "origen_pim": "OP-04",
+      "ruta": "/invoices"
+    },
+    {
+      "campos_derivados": [],
+      "codigo_exito": 200,
+      "descripcion": "Registra los datos del cliente en la factura cuando los proporciona; si no los da, la factura queda a nombre de consumidor final.",
+      "esquema_entrada": [
+        "invoice_id",
+        "customer_id"
+      ],
+      "esquema_salida": [
+        "id",
+        "invoice_number",
+        "establishment",
+        "issue_point",
+        "sequential",
+        "issue_date",
+        "subtotal",
+        "vat_amount",
+        "total",
+        "status",
+        "voided_at",
+        "sale_id",
+        "customer_id"
+      ],
+      "metodo": "PATCH",
+      "origen_pim": "OP-05",
+      "ruta": "/invoices/{invoice_id}"
+    },
+    {
+      "campos_derivados": [],
+      "codigo_exito": 200,
+      "descripcion": "Anula una factura emitida conservándola con su número y sus datos, y devuelve las cantidades de sus productos a la existencia.",
+      "esquema_entrada": [
+        "invoice_id"
+      ],
+      "esquema_salida": [
+        "id",
+        "invoice_number",
+        "establishment",
+        "issue_point",
+        "sequential",
+        "issue_date",
+        "subtotal",
+        "vat_amount",
+        "total",
+        "status",
+        "voided_at",
+        "sale_id",
+        "customer_id"
+      ],
+      "metodo": "DELETE",
+      "origen_pim": "OP-06",
+      "ruta": "/invoices/{invoice_id}"
+    },
+    {
+      "campos_derivados": [],
+      "codigo_exito": 201,
+      "descripcion": "Da de alta un producto del catálogo con su nombre, precio, existencia y cantidad mínima de aviso.",
+      "esquema_entrada": [
+        "name",
+        "price",
+        "stock",
+        "minimum_stock"
+      ],
+      "esquema_salida": [
+        "id",
+        "name",
+        "price",
+        "stock",
+        "minimum_stock"
+      ],
+      "metodo": "POST",
+      "origen_pim": "OP-07",
+      "ruta": "/products"
+    },
+    {
+      "campos_derivados": [],
+      "codigo_exito": 200,
+      "descripcion": "Cambia el precio de venta de un producto del catálogo.",
+      "esquema_entrada": [
+        "product_id",
+        "price"
+      ],
+      "esquema_salida": [
+        "id",
+        "name",
+        "price",
+        "stock",
+        "minimum_stock"
+      ],
+      "metodo": "PUT",
+      "origen_pim": "OP-08",
+      "ruta": "/products/{product_id}"
+    },
+    {
+      "campos_derivados": [],
+      "codigo_exito": 200,
+      "descripcion": "Lista los productos cuya existencia ha quedado por debajo de su cantidad mínima de aviso, para volver a pedirlos.",
+      "esquema_entrada": [],
+      "esquema_salida": [
+        "id",
+        "name",
+        "price",
+        "stock",
+        "minimum_stock"
+      ],
+      "metodo": "GET",
+      "origen_pim": "OP-09",
+      "ruta": "/products"
+    },
+    {
+      "campos_derivados": [
+        {
+          "descripcion": "Suma de los totales de las facturas emitidas del día, excluyendo las anuladas.",
+          "nombre": "sold_total",
+          "tipo_logico": "decimal"
+        },
+        {
+          "descripcion": "Número de facturas emitidas del día, excluyendo las anuladas.",
+          "nombre": "invoice_count",
+          "tipo_logico": "entero"
+        }
+      ],
+      "codigo_exito": 200,
+      "descripcion": "Consulta de cierre del día: total vendido y número de facturas emitidas, sin contar las anuladas.",
+      "esquema_entrada": [
+        "summary_date"
+      ],
+      "esquema_salida": [
+        "sold_total",
+        "invoice_count"
+      ],
+      "metodo": "GET",
+      "origen_pim": "OP-10",
+      "ruta": "/invoices/get-daily-summary"
+    },
+    {
+      "campos_derivados": [
+        {
+          "descripcion": "Cantidad total vendida del producto en el día, sin contar las facturas anuladas.",
+          "nombre": "sold_quantity",
+          "tipo_logico": "entero"
+        }
+      ],
+      "codigo_exito": 200,
+      "descripcion": "Lista los productos vendidos en el día ordenados de mayor a menor cantidad vendida, sin contar las facturas anuladas.",
+      "esquema_entrada": [
+        "summary_date"
+      ],
+      "esquema_salida": [
+        "name",
+        "sold_quantity"
+      ],
+      "metodo": "GET",
+      "origen_pim": "OP-11",
+      "ruta": "/products/list-top-selling-products"
+    }
+  ],
+  "seguridad": {
+    "duenos": {},
+    "mecanismo": "token_hmac",
+    "permisos": {
+      "OP-01": [
+        "owner",
+        "cashier"
+      ],
+      "OP-02": [
+        "owner",
+        "cashier"
+      ],
+      "OP-03": [
+        "owner",
+        "cashier"
+      ],
+      "OP-04": [
+        "owner",
+        "cashier"
+      ],
+      "OP-05": [
+        "owner",
+        "cashier"
+      ],
+      "OP-06": [
+        "owner"
+      ],
+      "OP-07": [
+        "owner"
+      ],
+      "OP-08": [
+        "owner"
+      ],
+      "OP-09": [
+        "owner",
+        "cashier"
+      ],
+      "OP-10": [
+        "owner",
+        "cashier"
+      ],
+      "OP-11": [
+        "owner",
+        "cashier"
+      ]
+    },
+    "roles": [
+      {
+        "identificador": "owner",
+        "nombre": "Dueño"
+      },
+      {
+        "identificador": "cashier",
+        "nombre": "Cajero"
+      }
+    ]
+  },
+  "tablas": [
+    {
+      "claves_foraneas": [],
+      "columnas": [
+        {
+          "clave_primaria": true,
+          "descripcion": "Identificador interno de sale.",
+          "longitud": null,
+          "nombre": "id",
+          "nulable": false,
+          "precision": null,
+          "tipo_sql": "SERIAL",
+          "valor_por_defecto": null
+        },
+        {
+          "clave_primaria": false,
+          "descripcion": "Fecha y hora en que se registra la venta.",
+          "longitud": null,
+          "nombre": "sale_datetime",
+          "nulable": false,
+          "precision": null,
+          "tipo_sql": "TIMESTAMP",
+          "valor_por_defecto": {
+            "clase": "funcion",
+            "valor": "CURRENT_TIMESTAMP"
+          }
+        },
+        {
+          "clave_primaria": false,
+          "descripcion": "Porcentaje de descuento de cliente frecuente aplicado sobre el subtotal, antes del IVA.",
+          "longitud": null,
+          "nombre": "discount_percentage",
+          "nulable": false,
+          "precision": "12,2",
+          "tipo_sql": "NUMERIC",
+          "valor_por_defecto": {
+            "clase": "literal",
+            "valor": "0"
+          }
+        },
+        {
+          "clave_primaria": false,
+          "descripcion": "Suma de los importes de las líneas ya rebajada por el descuento, antes del IVA.",
+          "longitud": null,
+          "nombre": "subtotal",
+          "nulable": false,
+          "precision": "12,2",
+          "tipo_sql": "NUMERIC",
+          "valor_por_defecto": {
+            "clase": "literal",
+            "valor": "0"
+          }
+        },
+        {
+          "clave_primaria": false,
+          "descripcion": "Valor del IVA del 15% calculado sobre el subtotal después del descuento.",
+          "longitud": null,
+          "nombre": "vat_amount",
+          "nulable": false,
+          "precision": "12,2",
+          "tipo_sql": "NUMERIC",
+          "valor_por_defecto": {
+            "clase": "literal",
+            "valor": "0"
+          }
+        },
+        {
+          "clave_primaria": false,
+          "descripcion": "Valor final que paga el cliente: subtotal más IVA.",
+          "longitud": null,
+          "nombre": "total",
+          "nulable": false,
+          "precision": "12,2",
+          "tipo_sql": "NUMERIC",
+          "valor_por_defecto": {
+            "clase": "literal",
+            "valor": "0"
+          }
+        }
+      ],
+      "indices": [],
+      "nombre": "sales",
+      "origen_pim": "sale",
+      "restricciones": [
+        {
+          "expresion": "(discount_percentage >= 0 AND discount_percentage <= 10)",
+          "nombre": "ck_sales_rn_02",
+          "origen_cim": "RN-02",
+          "tipo": "verificacion"
+        }
+      ]
+    },
+    {
+      "claves_foraneas": [
+        {
+          "al_borrar": "CASCADE",
+          "columna": "sale_id",
+          "columna_referenciada": "id",
+          "tabla_referenciada": "sales"
+        },
+        {
+          "al_borrar": "RESTRICT",
+          "columna": "product_id",
+          "columna_referenciada": "id",
+          "tabla_referenciada": "products"
+        }
+      ],
+      "columnas": [
+        {
+          "clave_primaria": true,
+          "descripcion": "Identificador interno de sale_line.",
+          "longitud": null,
+          "nombre": "id",
+          "nulable": false,
+          "precision": null,
+          "tipo_sql": "SERIAL",
+          "valor_por_defecto": null
+        },
+        {
+          "clave_primaria": false,
+          "descripcion": "Cantidad de unidades del producto que se lleva el cliente.",
+          "longitud": null,
+          "nombre": "quantity",
+          "nulable": false,
+          "precision": null,
+          "tipo_sql": "INTEGER",
+          "valor_por_defecto": null
+        },
+        {
+          "clave_primaria": false,
+          "descripcion": "Precio unitario del producto al momento de la venta.",
+          "longitud": null,
+          "nombre": "unit_price",
+          "nulable": false,
+          "precision": "12,2",
+          "tipo_sql": "NUMERIC",
+          "valor_por_defecto": null
+        },
+        {
+          "clave_primaria": false,
+          "descripcion": "Importe del renglón: cantidad por precio unitario.",
+          "longitud": null,
+          "nombre": "line_amount",
+          "nulable": false,
+          "precision": "12,2",
+          "tipo_sql": "NUMERIC",
+          "valor_por_defecto": null
+        },
+        {
+          "clave_primaria": false,
+          "descripcion": "Una venta se compone de una o más líneas de venta.",
+          "longitud": null,
+          "nombre": "sale_id",
+          "nulable": false,
+          "precision": null,
+          "tipo_sql": "INTEGER",
+          "valor_por_defecto": null
+        },
+        {
+          "clave_primaria": false,
+          "descripcion": "Cada línea de venta corresponde a un producto del catálogo.",
+          "longitud": null,
+          "nombre": "product_id",
+          "nulable": false,
+          "precision": null,
+          "tipo_sql": "INTEGER",
+          "valor_por_defecto": null
+        }
+      ],
+      "indices": [
+        {
+          "columnas": [
+            "product_id"
+          ],
+          "nombre": "ix_sale_lines_product_id",
+          "origen_rnf": "RNF-04"
+        },
+        {
+          "columnas": [
+            "sale_id"
+          ],
+          "nombre": "ix_sale_lines_sale_id",
+          "origen_rnf": "RNF-04"
+        }
+      ],
+      "nombre": "sale_lines",
+      "origen_pim": "sale_line",
+      "restricciones": [
+        {
+          "expresion": "quantity > 0",
+          "nombre": "ck_sale_lines_rn_04",
+          "origen_cim": "RN-04",
+          "tipo": "verificacion"
+        }
+      ]
+    },
+    {
+      "claves_foraneas": [],
+      "columnas": [
+        {
+          "clave_primaria": true,
+          "descripcion": "Identificador interno de product.",
+          "longitud": null,
+          "nombre": "id",
+          "nulable": false,
+          "precision": null,
+          "tipo_sql": "SERIAL",
+          "valor_por_defecto": null
+        },
+        {
+          "clave_primaria": false,
+          "descripcion": "Nombre del producto con el que se identifica en el catálogo.",
+          "longitud": 255,
+          "nombre": "name",
+          "nulable": false,
+          "precision": null,
+          "tipo_sql": "VARCHAR",
+          "valor_por_defecto": null
+        },
+        {
+          "clave_primaria": false,
+          "descripcion": "Precio unitario de venta del producto, antes de descuento e IVA.",
+          "longitud": null,
+          "nombre": "price",
+          "nulable": false,
+          "precision": "12,2",
+          "tipo_sql": "NUMERIC",
+          "valor_por_defecto": null
+        },
+        {
+          "clave_primaria": false,
+          "descripcion": "Cantidad de unidades disponibles para vender.",
+          "longitud": null,
+          "nombre": "stock",
+          "nulable": false,
+          "precision": null,
+          "tipo_sql": "INTEGER",
+          "valor_por_defecto": {
+            "clase": "literal",
+            "valor": "0"
+          }
+        },
+        {
+          "clave_primaria": false,
+          "descripcion": "Cantidad mínima de existencia a partir de la cual, si el producto queda por debajo, debe avisarse para reponerlo.",
+          "longitud": null,
+          "nombre": "minimum_stock",
+          "nulable": false,
+          "precision": null,
+          "tipo_sql": "INTEGER",
+          "valor_por_defecto": {
+            "clase": "literal",
+            "valor": "0"
+          }
+        }
+      ],
+      "indices": [],
+      "nombre": "products",
+      "origen_pim": "product",
+      "restricciones": [
+        {
+          "expresion": "name",
+          "nombre": "uq_products_name",
+          "origen_cim": null,
+          "tipo": "unica"
+        },
+        {
+          "expresion": "stock >= 0",
+          "nombre": "ck_products_rn_04",
+          "origen_cim": "RN-04",
+          "tipo": "verificacion"
+        },
+        {
+          "expresion": "(name <> '' AND price > 0)",
+          "nombre": "ck_products_rn_10",
+          "origen_cim": "RN-10",
+          "tipo": "verificacion"
+        }
+      ]
+    },
+    {
+      "claves_foraneas": [
+        {
+          "al_borrar": "RESTRICT",
+          "columna": "sale_id",
+          "columna_referenciada": "id",
+          "tabla_referenciada": "sales"
+        },
+        {
+          "al_borrar": "SET NULL",
+          "columna": "customer_id",
+          "columna_referenciada": "id",
+          "tabla_referenciada": "customers"
+        }
+      ],
+      "columnas": [
+        {
+          "clave_primaria": true,
+          "descripcion": "Identificador interno de invoice.",
+          "longitud": null,
+          "nombre": "id",
+          "nulable": false,
+          "precision": null,
+          "tipo_sql": "SERIAL",
+          "valor_por_defecto": null
+        },
+        {
+          "clave_primaria": false,
+          "descripcion": "Número único de la factura con formato establecimiento-punto de emisión-secuencial (001-001-000000123).",
+          "longitud": 255,
+          "nombre": "invoice_number",
+          "nulable": false,
+          "precision": null,
+          "tipo_sql": "VARCHAR",
+          "valor_por_defecto": null
+        },
+        {
+          "clave_primaria": false,
+          "descripcion": "Primer bloque del número de factura que identifica al local que emite el comprobante.",
+          "longitud": 255,
+          "nombre": "establishment",
+          "nulable": false,
+          "precision": null,
+          "tipo_sql": "VARCHAR",
+          "valor_por_defecto": {
+            "clase": "literal",
+            "valor": "001"
+          }
+        },
+        {
+          "clave_primaria": false,
+          "descripcion": "Segundo bloque del número de factura que identifica la caja o punto de emisión.",
+          "longitud": 255,
+          "nombre": "issue_point",
+          "nulable": false,
+          "precision": null,
+          "tipo_sql": "VARCHAR",
+          "valor_por_defecto": {
+            "clase": "literal",
+            "valor": "001"
+          }
+        },
+        {
+          "clave_primaria": false,
+          "descripcion": "Tercer bloque del número de factura, que avanza de uno en uno con cada factura emitida.",
+          "longitud": null,
+          "nombre": "sequential",
+          "nulable": false,
+          "precision": null,
+          "tipo_sql": "INTEGER",
+          "valor_por_defecto": null
+        },
+        {
+          "clave_primaria": false,
+          "descripcion": "Fecha en que se emite la factura.",
+          "longitud": null,
+          "nombre": "issue_date",
+          "nulable": false,
+          "precision": null,
+          "tipo_sql": "DATE",
+          "valor_por_defecto": {
+            "clase": "funcion",
+            "valor": "CURRENT_DATE"
+          }
+        },
+        {
+          "clave_primaria": false,
+          "descripcion": "Subtotal sin IVA de la venta respaldada, ya rebajado por el descuento.",
+          "longitud": null,
+          "nombre": "subtotal",
+          "nulable": false,
+          "precision": "12,2",
+          "tipo_sql": "NUMERIC",
+          "valor_por_defecto": null
+        },
+        {
+          "clave_primaria": false,
+          "descripcion": "Valor del IVA de la factura.",
+          "longitud": null,
+          "nombre": "vat_amount",
+          "nulable": false,
+          "precision": "12,2",
+          "tipo_sql": "NUMERIC",
+          "valor_por_defecto": null
+        },
+        {
+          "clave_primaria": false,
+          "descripcion": "Valor total de la factura: subtotal más IVA.",
+          "longitud": null,
+          "nombre": "total",
+          "nulable": false,
+          "precision": "12,2",
+          "tipo_sql": "NUMERIC",
+          "valor_por_defecto": null
+        },
+        {
+          "clave_primaria": false,
+          "descripcion": "Situación de la factura: emitida o anulada.",
+          "longitud": 30,
+          "nombre": "status",
+          "nulable": false,
+          "precision": null,
+          "tipo_sql": "VARCHAR",
+          "valor_por_defecto": {
+            "clase": "literal",
+            "valor": "emitida"
+          }
+        },
+        {
+          "clave_primaria": false,
+          "descripcion": "Fecha y hora en que la factura fue anulada.",
+          "longitud": null,
+          "nombre": "voided_at",
+          "nulable": true,
+          "precision": null,
+          "tipo_sql": "TIMESTAMP",
+          "valor_por_defecto": null
+        },
+        {
+          "clave_primaria": false,
+          "descripcion": "Cada factura respalda exactamente una venta.",
+          "longitud": null,
+          "nombre": "sale_id",
+          "nulable": false,
+          "precision": null,
+          "tipo_sql": "INTEGER",
+          "valor_por_defecto": null
+        },
+        {
+          "clave_primaria": false,
+          "descripcion": "La factura puede emitirse a nombre de un cliente identificado; si no hay cliente, se emite a consumidor final.",
+          "longitud": null,
+          "nombre": "customer_id",
+          "nulable": true,
+          "precision": null,
+          "tipo_sql": "INTEGER",
+          "valor_por_defecto": null
+        }
+      ],
+      "indices": [
+        {
+          "columnas": [
+            "customer_id"
+          ],
+          "nombre": "ix_invoices_customer_id",
+          "origen_rnf": "RNF-04"
+        },
+        {
+          "columnas": [
+            "issue_date"
+          ],
+          "nombre": "ix_invoices_issue_date",
+          "origen_rnf": "RNF-04"
+        },
+        {
+          "columnas": [
+            "status"
+          ],
+          "nombre": "ix_invoices_status",
+          "origen_rnf": "RNF-04"
+        }
+      ],
+      "nombre": "invoices",
+      "origen_pim": "invoice",
+      "restricciones": [
+        {
+          "expresion": "status IN ('emitida', 'anulada')",
+          "nombre": "ck_invoices_status_valores",
+          "origen_cim": null,
+          "tipo": "verificacion"
+        },
+        {
+          "expresion": "sale_id",
+          "nombre": "uq_invoices_sale_id",
+          "origen_cim": null,
+          "tipo": "unica"
+        },
+        {
+          "expresion": "invoice_number",
+          "nombre": "uq_invoices_invoice_number",
+          "origen_cim": null,
+          "tipo": "unica"
+        },
+        {
+          "expresion": "(NOT status = 'anulada' OR voided_at IS NOT NULL)",
+          "nombre": "ck_invoices_rn_07",
+          "origen_cim": "RN-07",
+          "tipo": "verificacion"
+        }
+      ]
+    },
+    {
+      "claves_foraneas": [],
+      "columnas": [
+        {
+          "clave_primaria": true,
+          "descripcion": "Identificador interno de customer.",
+          "longitud": null,
+          "nombre": "id",
+          "nulable": false,
+          "precision": null,
+          "tipo_sql": "SERIAL",
+          "valor_por_defecto": null
+        },
+        {
+          "clave_primaria": false,
+          "descripcion": "Nombre del cliente que figura en la factura.",
+          "longitud": 255,
+          "nombre": "name",
+          "nulable": false,
+          "precision": null,
+          "tipo_sql": "VARCHAR",
+          "valor_por_defecto": null
+        },
+        {
+          "clave_primaria": false,
+          "descripcion": "Cédula o RUC del cliente.",
+          "longitud": 255,
+          "nombre": "identification",
+          "nulable": false,
+          "precision": null,
+          "tipo_sql": "VARCHAR",
+          "valor_por_defecto": null
+        },
+        {
+          "clave_primaria": false,
+          "descripcion": "Teléfono de contacto del cliente.",
+          "longitud": 255,
+          "nombre": "phone",
+          "nulable": true,
+          "precision": null,
+          "tipo_sql": "VARCHAR",
+          "valor_por_defecto": null
+        },
+        {
+          "clave_primaria": false,
+          "descripcion": "Dirección del cliente.",
+          "longitud": 255,
+          "nombre": "address",
+          "nulable": true,
+          "precision": null,
+          "tipo_sql": "VARCHAR",
+          "valor_por_defecto": null
+        }
+      ],
+      "indices": [],
+      "nombre": "customers",
+      "origen_pim": "customer",
+      "restricciones": [
+        {
+          "expresion": "identification",
+          "nombre": "uq_customers_identification",
+          "origen_cim": null,
+          "tipo": "unica"
+        }
+      ]
+    }
+  ],
+  "tacticas": [
+    {
+      "categoria": "seguridad",
+      "descripcion": "Inicio de sesión con token firmado y permisos por rol en cada ruta (401 y 403).",
+      "elementos": [
+        "app/core/seguridad.py",
+        "Macro-QA: permisos"
+      ],
+      "realizacion": "plataforma",
+      "rnf": "RNF-01",
+      "tactica": "control_de_acceso",
+      "umbral_segundos": null
+    },
+    {
+      "categoria": "seguridad",
+      "descripcion": "Las claves se guardan con PBKDF2 y sal, nunca en claro.",
+      "elementos": [
+        "app/core/seguridad.py"
+      ],
+      "realizacion": "plataforma",
+      "rnf": "RNF-01",
+      "tactica": "claves_cifradas",
+      "umbral_segundos": null
+    },
+    {
+      "categoria": "seguridad",
+      "descripcion": "Cada escritura queda registrada con su usuario, rol, ruta, momento y resultado.",
+      "elementos": [
+        "app_bitacora",
+        "app/core/bitacora.py"
+      ],
+      "realizacion": "derivada",
+      "rnf": "RNF-01",
+      "tactica": "bitacora_de_auditoria",
+      "umbral_segundos": null
+    },
+    {
+      "categoria": "fiabilidad",
+      "descripcion": "Cada operación confirma sus cambios de una vez; si una regla falla, no queda nada a medias.",
+      "elementos": [
+        "app/services/"
+      ],
+      "realizacion": "plataforma",
+      "rnf": "RNF-02",
+      "tactica": "transaccion_por_operacion",
+      "umbral_segundos": null
+    },
+    {
+      "categoria": "fiabilidad",
+      "descripcion": "Los datos se validan en la entrada (tipos y precondiciones) y en la base (CHECK, UNIQUE, claves).",
+      "elementos": [
+        "app/schemas/",
+        "sql/schema.sql"
+      ],
+      "realizacion": "plataforma",
+      "rnf": "RNF-02",
+      "tactica": "validacion_de_entradas",
+      "umbral_segundos": null
+    },
+    {
+      "categoria": "capacidad_de_interaccion",
+      "descripcion": "Un rechazo responde con el texto de la regla del negocio que se incumplió.",
+      "elementos": [
+        "app/main.py"
+      ],
+      "realizacion": "plataforma",
+      "rnf": "RNF-03",
+      "tactica": "mensajes_del_negocio",
+      "umbral_segundos": null
+    },
+    {
+      "categoria": "eficiencia_de_desempeno",
+      "descripcion": "Índices sobre las columnas por las que las operaciones buscan y sobre las claves foráneas.",
+      "elementos": [
+        "ix_sale_lines_product_id",
+        "ix_sale_lines_sale_id",
+        "ix_invoices_customer_id",
+        "ix_invoices_issue_date",
+        "ix_invoices_status"
+      ],
+      "realizacion": "derivada",
+      "rnf": "RNF-04",
+      "tactica": "indices_de_consulta",
+      "umbral_segundos": null
+    },
+    {
+      "categoria": "seguridad",
+      "descripcion": "Inicio de sesión con token firmado y permisos por rol en cada ruta (401 y 403).",
+      "elementos": [
+        "app/core/seguridad.py",
+        "Macro-QA: permisos"
+      ],
+      "realizacion": "plataforma",
+      "rnf": "RNF-05",
+      "tactica": "control_de_acceso",
+      "umbral_segundos": null
+    },
+    {
+      "categoria": "seguridad",
+      "descripcion": "Las claves se guardan con PBKDF2 y sal, nunca en claro.",
+      "elementos": [
+        "app/core/seguridad.py"
+      ],
+      "realizacion": "plataforma",
+      "rnf": "RNF-05",
+      "tactica": "claves_cifradas",
+      "umbral_segundos": null
+    },
+    {
+      "categoria": "seguridad",
+      "descripcion": "Cada escritura queda registrada con su usuario, rol, ruta, momento y resultado.",
+      "elementos": [
+        "app_bitacora",
+        "app/core/bitacora.py"
+      ],
+      "realizacion": "derivada",
+      "rnf": "RNF-05",
+      "tactica": "bitacora_de_auditoria",
+      "umbral_segundos": null
+    }
+  ]
+}

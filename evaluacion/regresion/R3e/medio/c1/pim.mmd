@@ -1,0 +1,98 @@
+classDiagram
+  direction LR
+  class product {
+    <<entity>>
+    +name: texto [1]
+    +unit_price: decimal [1]
+    +stock: entero [1] = 0
+    +minimum_stock: entero [1] = 0
+    +is_active: booleano [1] = true
+    +register_product(name: texto, unit_price: decimal, stock: entero, minimum_stock: entero) product
+    +list_products(name: texto) lista~product~
+    +get_product(product_id: referencia) product
+    +update_product(product_id: referencia, name: texto, unit_price: decimal, minimum_stock: entero) product
+    +deactivate_product(product_id: referencia) product
+    +list_top_selling_products(summary_date: fecha) lista~resultado~
+    +list_restock_alert() lista~product~
+  }
+  class customer {
+    <<entity>>
+    +full_name: texto [1]
+    +identification_number: texto [1]
+    +phone: texto [0..1]
+    +address: texto [0..1]
+    +is_active: booleano [1] = true
+    +register_customer(full_name: texto, identification_number: texto, phone: texto, address: texto) customer
+    +list_customers(full_name: texto) lista~customer~
+    +get_customer(customer_id: referencia) customer
+    +update_customer(customer_id: referencia, full_name: texto, identification_number: texto, phone: texto, address: texto) customer
+    +deactivate_customer(customer_id: referencia) customer
+  }
+  class role {
+    <<entity>>
+    +name: texto [1]
+    +register_role(name: texto) role
+    +list_roles() lista~role~
+    +get_role(role_id: referencia) role
+    +update_role(role_id: referencia, name: texto) role
+    +delete_role(role_id: referencia) role
+  }
+  class user {
+    <<entity>>
+    +username: texto [1]
+    +full_name: texto [1]
+    +is_active: booleano [1] = true
+    +register_user(username: texto, full_name: texto, role_id: referencia) user
+    +list_users(username: texto) lista~user~
+    +get_user(user_id: referencia) user
+    +update_user(user_id: referencia, full_name: texto, role_id: referencia) user
+    +deactivate_user(user_id: referencia) user
+  }
+  class sale {
+    <<entity>>
+    +sale_datetime: fecha_hora [1] = ahora
+    +discount_percentage: decimal [1] = 0
+    +subtotal: decimal [1] = 0
+    +vat_amount: decimal [1] = 0
+    +total: decimal [1] = 0
+    +register_sale(customer_id: referencia, discount_percentage: decimal, lines: lista~sale_line~) sale
+    +get_sale(sale_id: referencia) sale
+    +get_daily_summary(summary_date: fecha) resultado
+  }
+  class sale_line {
+    <<entity>>
+    +quantity: entero [1]
+    +unit_price: decimal [1]
+    +line_amount: decimal [1] = 0
+  }
+  class invoice {
+    <<entity>>
+    +invoice_number: texto [1]
+    +issue_datetime: fecha_hora [1] = ahora
+    +customer_name: texto [1]
+    +customer_identification: texto [1]
+    +customer_phone: texto [0..1]
+    +customer_address: texto [0..1]
+    +subtotal: decimal [1]
+    +vat_amount: decimal [1]
+    +total: decimal [1]
+    +status: enumeracion [1] = emitida
+    +voided_datetime: fecha_hora [0..1]
+    +issue_invoice(sale_id: referencia, customer_id: referencia, invoice_number: texto) invoice
+    +get_invoice(invoice_id: referencia) invoice
+    +list_invoices(invoice_number: texto) lista~invoice~
+    +reject_invoice_modification(invoice_id: referencia, reason: texto) resultado
+    +void_invoice(invoice_id: referencia) invoice
+  }
+  user "*" --> "1" role : REL-01
+  sale "1" *-- "1..*" sale_line : REL-02
+  sale_line "*" --> "1" product : REL-03
+  sale "*" --> "0..1" customer : REL-04
+  invoice "0..1" --> "1" sale : REL-05
+  invoice "*" --> "0..1" customer : REL-06
+  note for product "inv RN-05: self.stock >= 0\ninv RN-08: self.minimum_stock >= 0\ninv RN-08: self.stock < self.minimum_stock"
+  note for customer "inv RN-14: customer.allInstances()->isUnique(c | c.identification_number)"
+  note for user "inv RN-16: user.allInstances()->isUnique(u | u.username)"
+  note for sale "inv RN-03: self.discount_percentage >= 0 and self.discount_percentage <= 10\ninv RN-01: self.vat_amount = self.subtotal * 0.15\ninv RN-02: self.total = self.subtotal + self.vat_amount\ninv RN-09: self.sale_line->size() >= 1"
+  note for sale_line "inv RN-17: self.line_amount = self.quantity * self.unit_price\ninv RN-05: self.quantity > 0"
+  note for invoice "inv RN-01: self.vat_amount = self.subtotal * 0.15\ninv RN-02: self.total = self.subtotal + self.vat_amount\ninv RN-10: invoice.allInstances()->isUnique(i | i.invoice_number)\ninv RN-12: self.status = 'anulada' implies self.voided_datetime <> null"

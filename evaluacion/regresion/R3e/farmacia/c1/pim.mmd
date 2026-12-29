@@ -1,0 +1,133 @@
+classDiagram
+  direction LR
+  class product {
+    <<entity>>
+    +name: texto [1]
+    +presentation: texto [1]
+    +sale_price: decimal [1]
+    +is_available: booleano [1] = true
+    +create_product(name: texto, presentation: texto, sale_price: decimal) product
+    +list_products() lista~product~
+    +update_product(product_id: referencia, name: texto, presentation: texto, sale_price: decimal) product
+    +deactivate_product(product_id: referencia) product
+    +get_inventory_status() lista~resultado~
+    +get_product(product_id: referencia) product
+  }
+  class batch {
+    <<entity>>
+    +batch_number: texto [1]
+    +expiry_date: fecha [1]
+    +stock_quantity: entero [1] = 0
+    +get_product_stock_by_batch(product_id: referencia) lista~resultado~
+    +register_batch(batch_number: texto, expiry_date: fecha, product_id: referencia) batch
+    +get_batch(batch_id: referencia) batch
+    +update_batch(batch_id: referencia, batch_number: texto, expiry_date: fecha, product_id: referencia) batch
+    +delete_batch(batch_id: referencia) batch
+  }
+  class supplier {
+    <<entity>>
+    +name: texto [1]
+    +tax_id: texto [1]
+    +is_active: booleano [1] = true
+    +create_supplier(name: texto, tax_id: texto) supplier
+    +list_suppliers() lista~supplier~
+    +update_supplier(supplier_id: referencia, name: texto, tax_id: texto) supplier
+    +deactivate_supplier(supplier_id: referencia) supplier
+    +get_supplier(supplier_id: referencia) supplier
+  }
+  class customer {
+    <<entity>>
+    +name: texto [1]
+    +document_number: texto [1]
+    +phone: texto [0..1]
+    +address: texto [0..1]
+    +create_customer(name: texto, document_number: texto, phone: texto, address: texto) customer
+    +list_customers() lista~customer~
+    +update_customer(customer_id: referencia, name: texto, document_number: texto, phone: texto, address: texto) customer
+    +get_customer(customer_id: referencia) customer
+    +delete_customer(customer_id: referencia) customer
+  }
+  class purchase {
+    <<entity>>
+    +purchase_datetime: fecha_hora [1] = ahora
+    +total: decimal [1] = 0
+    +register_purchase(supplier_id: referencia, lines: lista~purchase_line~) purchase
+    +list_purchases() lista~purchase~
+  }
+  class purchase_line {
+    <<entity>>
+    +quantity: entero [1]
+    +unit_cost: decimal [1]
+    +line_amount: decimal [1]
+  }
+  class sale {
+    <<entity>>
+    +sale_datetime: fecha_hora [1] = ahora
+    +total: decimal [1] = 0
+    +register_sale(lines: lista~sale_line~) sale
+    +list_sales() lista~sale~
+    +get_sales_report(start_date: fecha, end_date: fecha) lista~resultado~
+  }
+  class sale_line {
+    <<entity>>
+    +quantity: entero [1]
+    +unit_price: decimal [1]
+    +line_amount: decimal [1]
+  }
+  class invoice {
+    <<entity>>
+    +invoice_number: texto [1]
+    +issue_datetime: fecha_hora [1] = ahora
+    +billing_type: enumeracion [1] = consumidor_final
+    +customer_name: texto [0..1]
+    +customer_document: texto [0..1]
+    +customer_phone: texto [0..1]
+    +customer_address: texto [0..1]
+    +total: decimal [1] = 0
+    +issue_invoice(sale_id: referencia, invoice_number: texto, billing_type: enumeracion, customer_id: referencia, customer_name: texto, customer_document: texto, customer_phone: texto, customer_address: texto) invoice
+    +get_invoice(invoice_id: referencia) invoice
+    +list_invoices() lista~invoice~
+    +update_invoice(invoice_id: referencia, invoice_number: texto, customer_name: texto, customer_document: texto, customer_phone: texto, customer_address: texto, customer_id: referencia) invoice
+    +delete_invoice(invoice_id: referencia) invoice
+  }
+  class user {
+    <<entity>>
+    +full_name: texto [1]
+    +username: texto [1]
+    +is_active: booleano [1] = true
+    +create_user(full_name: texto, username: texto, role_id: referencia) user
+    +list_users() lista~user~
+    +update_user(user_id: referencia, full_name: texto, username: texto, role_id: referencia) user
+    +deactivate_user(user_id: referencia) user
+  }
+  class role {
+    <<entity>>
+    +role_name: enumeracion [1]
+    +can_manage_users: booleano [1] = false
+    +register_role(role_name: enumeracion) role
+    +list_roles() lista~role~
+    +get_role(role_id: referencia) role
+    +update_role(role_id: referencia, role_name: enumeracion) role
+    +delete_role(role_id: referencia) role
+  }
+  product "0..1" --> "*" batch : REL-01
+  purchase "1" *-- "1..*" purchase_line : REL-02
+  purchase_line "*" --> "1" product : REL-03
+  purchase_line "*" --> "1" batch : REL-04
+  purchase "*" --> "1" supplier : REL-05
+  sale "1" *-- "1..*" sale_line : REL-06
+  sale_line "*" --> "1" product : REL-07
+  sale "0..1" --> "0..1" invoice : REL-08
+  invoice "*" --> "0..1" customer : REL-09
+  user "*" --> "1" role : REL-10
+  note for product "inv RN-07: self.sale_price > 0"
+  note for batch "inv RN-10: self.stock_quantity >= 0"
+  note for supplier "inv RN-04: supplier.allInstances()->isUnique(s | s.tax_id)"
+  note for customer "inv RN-05: customer.allInstances()->isUnique(c | c.document_number)\ninv RN-06: self.name <> '' and self.document_number <> ''"
+  note for purchase "inv RN-08: self.purchase_line->collect(l | l.line_amount)->sum() = self.total"
+  note for purchase_line "inv RN-08: self.quantity > 0 and self.unit_cost >= 0\ninv RN-10: self.line_amount = self.quantity * self.unit_cost"
+  note for sale "inv RN-14: self.sale_line->collect(l | l.line_amount)->sum() = self.total"
+  note for sale_line "inv RN-12: self.quantity > 0\ninv RN-14: self.line_amount = self.quantity * self.unit_price"
+  note for invoice "inv RN-15: self.billing_type = 'cliente' implies (self.customer_name <> '' and self.customer_document <> '')"
+  note for user "inv RN-03: user.allInstances()->isUnique(u | u.username)"
+  note for role "inv RN-01: self.role_name = 'dueno' implies self.can_manage_users = true"

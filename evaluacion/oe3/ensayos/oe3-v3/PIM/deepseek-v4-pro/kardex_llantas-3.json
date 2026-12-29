@@ -1,0 +1,1970 @@
+{
+ "experimento": "oe3-v3",
+ "agente": "PIM",
+ "modelo": "deepseek-v4-pro",
+ "caso": "kardex_llantas",
+ "repeticion": 3,
+ "ensayo_id": "ens-f52bdbcc489f",
+ "version_entrada": "v5",
+ "hash_entrada": "e6c6c29069c53ab7642a52e423cce514ec398ef18f8feb6346f5e995c77d037e",
+ "max_intentos": 3,
+ "prompt": {
+  "version": 12,
+  "estado": "publicada",
+  "hash": "4a694f1affce9da1030604fc38fade79b1551460b5abda26a4a2ba7d1b3d6d19"
+ },
+ "creado": "2026-11-04T04:10:31.629211+00:00",
+ "version_modelos": 5,
+ "version_precios": 2,
+ "instrumento_aceptacion": "deepseek-flash",
+ "fase": "oe3-v3",
+ "exploratorio": false,
+ "estado": "valido",
+ "intentos": 2,
+ "detalle_intentos": [
+  {
+   "intento": 1,
+   "desenlace": "rechazado",
+   "tokens": {
+    "input": 48834,
+    "output": 40670,
+    "total": 89504,
+    "cache_read": 48768
+   },
+   "segundos": 104.4,
+   "retroalimentacion": "- Campo '(raiz)': Value error, Estas operaciones crean filas con una referencia obligatoria que nadie les da:\n- OP-18 (register_purchase) crea 'purchase', que exige un 'user' (user_id), pero la operacion no lo recibe ni lo fija\n- OP-20 (register_sale) crea 'sale', que exige un 'user' (user_id), pero la operacion no lo recibe ni lo fija\n- OP-23 (register_adjustment) crea 'inventory_adjustment', que exige un 'inventory_movement' (inventory_movement_id), pero la operacion no lo recibe ni lo fija\n- OP-23 (register_adjustment) crea 'inventory_adjustment', que exige un 'user' (user_id), pero la operacion no lo recibe ni lo fija\nUna referencia obligatoria tiene que salir de algun lado: recibela como entrada (p. ej. staff_member_id) y fijala en la postcondicion que crea la fila (m.staff_member = staff_member_id), o hazla opcional si de verdad puede faltar. Si es quien hace la accion (el empleado que registra), recibela como entrada: cuando su actor esta registrado como esa entidad, la aplicacion la toma de la sesion. No la deduzcas eligiendo un registro cualquiera.\nEstas expresiones OCL no son validas sobre el modelo:\n- invariante 1 de 'inventory_adjustment' ('self.reason <> null and self.reason.size() > 0'): Llamada no admitida: '.size()'. Solo existe <entidad>.allInstances(); las operaciones de coleccion se escriben con '->'.\n- precondicion 2 de OP-23 ('reason <> null and reason.size() > 0'): Llamada no admitida: '.size()'. Solo existe <entidad>.allInstances(); las operaciones de coleccion se escriben con '->'.\nCorrige cada expresion para que use solo entidades, atributos, roles (una entidad relacionada, por su identificador) y entradas del PIM. En una precondicion o postcondicion puedes dejar 'ocl' en null si la condicion no es expresable sobre el modelo. Una invariante, en cambio, siempre lleva OCL y no usa '@pre': si la regla habla de un cambio (p. ej. que un valor no cambie), quitala de las invariantes y escribela como precondicion de la operacion que haria ese cambio.\nEl acceso lo pone la plataforma, no el modelo del negocio:\n- la entidad 'user' guarda credenciales: ['password']\n- OP-16 (create_user) recibe credenciales: ['password']\nLa plataforma ya da cuentas con la clave cifrada, el inicio de sesion, el cambio de clave y la gestion de cuentas del administrador. En el PIM no van contrasenas ni operaciones de inicio de sesion: quitalas. Si el negocio registra a sus empleados, modela a la persona sin credenciales (p. ej. full_name, username, active) con su alta; si su historia era «crear usuarios», esa alta la formaliza.\nEstas historias de usuario del CIM no tienen ninguna operacion que las formalice: ['HU-07', 'HU-09']. Cada historia debe originar al menos una operacion de dominio. Anade las operaciones faltantes declarando su origen_cim. Si una historia solo dice quien puede hacer que (permisos por rol), no lleva operacion propia: ponla en 'otras_historias' de una operacion de su actor; los permisos salen de los actores del CIM.",
+   "costo_usd": 0.081643056
+  },
+  {
+   "intento": 2,
+   "desenlace": "valido",
+   "tokens": {
+    "input": 90708,
+    "output": 39755,
+    "total": 130463,
+    "cache_read": 48768
+   },
+   "segundos": 93.218,
+   "retroalimentacion": "",
+   "costo_usd": 0.107468196
+  }
+ ],
+ "tokens": {
+  "input": 139542,
+  "output": 80425,
+  "total": 219967,
+  "cache_read": 97536
+ },
+ "segundos": 197.974,
+ "costo_usd": 0.189111252,
+ "artefacto": {
+  "resumen": "Sistema de kardex e inventario de llantas para distribución al por mayor y menor. Modela un catálogo de productos (llantas) identificados por código único con marca, descripción, medida, modelo, precio de compra y un único precio de venta; clientes y proveedores; compras a proveedores con líneas de detalle (cantidad y costo unitario) y ventas a clientes con líneas de detalle (cantidad y precio aplicado). El inventario se valora por costo promedio ponderado: cada compra recalcula el promedio y cada salida se valora al promedio vigente. El kardex registra cada movimiento con cantidad, costo y saldo en cantidad y en valor. Los movimientos no se editan ni borran: se compensan con ajustes con motivo, que solo el dueño registra. El dueño crea los usuarios de los vendedores. Se emiten reportes de ventas, compras e inventario valorado con sumas y conteos.",
+  "entidades": [
+   {
+    "identificador": "product",
+    "descripcion": "Cada llanta que el negocio importa y distribuye, identificada por un código único y descrita por marca, descripción, medida, modelo, precio de compra y precio de venta.",
+    "atributos": [
+     {
+      "nombre": "code",
+      "tipo_logico": "texto",
+      "obligatorio": true,
+      "descripcion": "Código único que identifica la llanta.",
+      "valores_admitidos": [],
+      "valor_inicial": null,
+      "longitud_minima": 1,
+      "longitud_maxima": 50
+     },
+     {
+      "nombre": "brand",
+      "tipo_logico": "texto",
+      "obligatorio": true,
+      "descripcion": "Marca de la llanta.",
+      "valores_admitidos": [],
+      "valor_inicial": null,
+      "longitud_minima": 1,
+      "longitud_maxima": 100
+     },
+     {
+      "nombre": "description",
+      "tipo_logico": "texto",
+      "obligatorio": true,
+      "descripcion": "Descripción de la llanta.",
+      "valores_admitidos": [],
+      "valor_inicial": null,
+      "longitud_minima": 1,
+      "longitud_maxima": 200
+     },
+     {
+      "nombre": "measure",
+      "tipo_logico": "texto",
+      "obligatorio": true,
+      "descripcion": "Medida de la llanta.",
+      "valores_admitidos": [],
+      "valor_inicial": null,
+      "longitud_minima": 1,
+      "longitud_maxima": 50
+     },
+     {
+      "nombre": "model",
+      "tipo_logico": "texto",
+      "obligatorio": true,
+      "descripcion": "Modelo de la llanta.",
+      "valores_admitidos": [],
+      "valor_inicial": null,
+      "longitud_minima": 1,
+      "longitud_maxima": 100
+     },
+     {
+      "nombre": "purchase_price",
+      "tipo_logico": "decimal",
+      "obligatorio": true,
+      "descripcion": "Precio de compra vigente, costo unitario de la última compra registrada.",
+      "valores_admitidos": [],
+      "valor_inicial": "0",
+      "longitud_minima": null,
+      "longitud_maxima": null
+     },
+     {
+      "nombre": "sale_price",
+      "tipo_logico": "decimal",
+      "obligatorio": true,
+      "descripcion": "Precio único de venta, igual para mayor y menor.",
+      "valores_admitidos": [],
+      "valor_inicial": null,
+      "longitud_minima": null,
+      "longitud_maxima": null
+     },
+     {
+      "nombre": "stock",
+      "tipo_logico": "entero",
+      "obligatorio": true,
+      "descripcion": "Existencia disponible en unidades de la llanta.",
+      "valores_admitidos": [],
+      "valor_inicial": "0",
+      "longitud_minima": null,
+      "longitud_maxima": null
+     },
+     {
+      "nombre": "weighted_average_cost",
+      "tipo_logico": "decimal",
+      "obligatorio": true,
+      "descripcion": "Costo promedio ponderado vigente con el que se valoran las salidas y el inventario.",
+      "valores_admitidos": [],
+      "valor_inicial": "0",
+      "longitud_minima": null,
+      "longitud_maxima": null
+     },
+     {
+      "nombre": "active",
+      "tipo_logico": "booleano",
+      "obligatorio": true,
+      "descripcion": "Indica si la llanta está disponible para nuevas compras y ventas.",
+      "valores_admitidos": [],
+      "valor_inicial": "true",
+      "longitud_minima": null,
+      "longitud_maxima": null
+     }
+    ],
+    "identificador_natural": [
+     "code"
+    ],
+    "invariantes": [
+     {
+      "origen_cim": "RN-01",
+      "texto": "El código de una llanta es único: no puede existir más de un producto con el mismo código.",
+      "ocl": "product.allInstances()->isUnique(p | p.code)"
+     },
+     {
+      "origen_cim": "RN-04",
+      "texto": "La existencia de una llanta nunca es negativa.",
+      "ocl": "self.stock >= 0"
+     }
+    ]
+   },
+   {
+    "identificador": "customer",
+    "descripcion": "Persona o negocio al que se le vende llantas, al por mayor o al por menor, identificado en cada venta.",
+    "atributos": [
+     {
+      "nombre": "name",
+      "tipo_logico": "texto",
+      "obligatorio": true,
+      "descripcion": "Nombre o razón social del cliente.",
+      "valores_admitidos": [],
+      "valor_inicial": null,
+      "longitud_minima": 1,
+      "longitud_maxima": 150
+     },
+     {
+      "nombre": "identification",
+      "tipo_logico": "texto",
+      "obligatorio": true,
+      "descripcion": "Documento de identificación del cliente.",
+      "valores_admitidos": [],
+      "valor_inicial": null,
+      "longitud_minima": 1,
+      "longitud_maxima": 20
+     },
+     {
+      "nombre": "phone",
+      "tipo_logico": "texto",
+      "obligatorio": false,
+      "descripcion": "Teléfono de contacto del cliente.",
+      "valores_admitidos": [],
+      "valor_inicial": null,
+      "longitud_minima": null,
+      "longitud_maxima": 20
+     },
+     {
+      "nombre": "active",
+      "tipo_logico": "booleano",
+      "obligatorio": true,
+      "descripcion": "Indica si el cliente está disponible para nuevas ventas.",
+      "valores_admitidos": [],
+      "valor_inicial": "true",
+      "longitud_minima": null,
+      "longitud_maxima": null
+     }
+    ],
+    "identificador_natural": [
+     "identification"
+    ],
+    "invariantes": []
+   },
+   {
+    "identificador": "supplier",
+    "descripcion": "Persona o empresa a la que el negocio le compra las llantas, incluidos los proveedores del exterior, identificado en cada compra.",
+    "atributos": [
+     {
+      "nombre": "name",
+      "tipo_logico": "texto",
+      "obligatorio": true,
+      "descripcion": "Nombre o razón social del proveedor.",
+      "valores_admitidos": [],
+      "valor_inicial": null,
+      "longitud_minima": 1,
+      "longitud_maxima": 150
+     },
+     {
+      "nombre": "identification",
+      "tipo_logico": "texto",
+      "obligatorio": true,
+      "descripcion": "Documento de identificación del proveedor.",
+      "valores_admitidos": [],
+      "valor_inicial": null,
+      "longitud_minima": 1,
+      "longitud_maxima": 20
+     },
+     {
+      "nombre": "phone",
+      "tipo_logico": "texto",
+      "obligatorio": false,
+      "descripcion": "Teléfono de contacto del proveedor.",
+      "valores_admitidos": [],
+      "valor_inicial": null,
+      "longitud_minima": null,
+      "longitud_maxima": 20
+     },
+     {
+      "nombre": "active",
+      "tipo_logico": "booleano",
+      "obligatorio": true,
+      "descripcion": "Indica si el proveedor está disponible para nuevas compras.",
+      "valores_admitidos": [],
+      "valor_inicial": "true",
+      "longitud_minima": null,
+      "longitud_maxima": null
+     }
+    ],
+    "identificador_natural": [
+     "identification"
+    ],
+    "invariantes": []
+   },
+   {
+    "identificador": "purchase",
+    "descripcion": "Operación por la que el negocio adquiere llantas de un proveedor, con sus líneas de detalle; suma existencia al inventario.",
+    "atributos": [
+     {
+      "nombre": "purchase_datetime",
+      "tipo_logico": "fecha_hora",
+      "obligatorio": true,
+      "descripcion": "Fecha y hora en que se registró la compra.",
+      "valores_admitidos": [],
+      "valor_inicial": "ahora",
+      "longitud_minima": null,
+      "longitud_maxima": null
+     },
+     {
+      "nombre": "total",
+      "tipo_logico": "decimal",
+      "obligatorio": true,
+      "descripcion": "Valor total de la compra, suma de los importes de sus líneas.",
+      "valores_admitidos": [],
+      "valor_inicial": "0",
+      "longitud_minima": null,
+      "longitud_maxima": null
+     }
+    ],
+    "identificador_natural": [],
+    "invariantes": [
+     {
+      "origen_cim": "RN-05",
+      "texto": "Toda compra debe indicar un proveedor y al menos una línea con su cantidad y costo unitario.",
+      "ocl": "self.supplier <> null and self.purchase_line->notEmpty() and self.purchase_line->forAll(l | l.quantity > 0 and l.unit_cost > 0)"
+     },
+     {
+      "origen_cim": "RN-08",
+      "texto": "El total de la compra es la suma de los importes de sus líneas.",
+      "ocl": "self.total = self.purchase_line->collect(l | l.line_amount)->sum()"
+     }
+    ]
+   },
+   {
+    "identificador": "purchase_line",
+    "descripcion": "Renglón de una compra que une una llanta con la cantidad comprada y el costo unitario al que se compró.",
+    "atributos": [
+     {
+      "nombre": "quantity",
+      "tipo_logico": "entero",
+      "obligatorio": true,
+      "descripcion": "Cantidad de unidades compradas de la llanta.",
+      "valores_admitidos": [],
+      "valor_inicial": null,
+      "longitud_minima": null,
+      "longitud_maxima": null
+     },
+     {
+      "nombre": "unit_cost",
+      "tipo_logico": "decimal",
+      "obligatorio": true,
+      "descripcion": "Costo unitario al que se compró la llanta.",
+      "valores_admitidos": [],
+      "valor_inicial": null,
+      "longitud_minima": null,
+      "longitud_maxima": null
+     },
+     {
+      "nombre": "line_amount",
+      "tipo_logico": "decimal",
+      "obligatorio": true,
+      "descripcion": "Importe de la línea, cantidad por costo unitario.",
+      "valores_admitidos": [],
+      "valor_inicial": "0",
+      "longitud_minima": null,
+      "longitud_maxima": null
+     }
+    ],
+    "identificador_natural": [],
+    "invariantes": [
+     {
+      "origen_cim": "RN-08",
+      "texto": "El importe de la línea es la cantidad por el costo unitario.",
+      "ocl": "self.line_amount = self.quantity * self.unit_cost"
+     }
+    ]
+   },
+   {
+    "identificador": "sale",
+    "descripcion": "Operación por la que el negocio entrega llantas a un cliente, con sus líneas de detalle; descuenta existencia del inventario.",
+    "atributos": [
+     {
+      "nombre": "sale_datetime",
+      "tipo_logico": "fecha_hora",
+      "obligatorio": true,
+      "descripcion": "Fecha y hora en que se registró la venta.",
+      "valores_admitidos": [],
+      "valor_inicial": "ahora",
+      "longitud_minima": null,
+      "longitud_maxima": null
+     },
+     {
+      "nombre": "total",
+      "tipo_logico": "decimal",
+      "obligatorio": true,
+      "descripcion": "Valor total de la venta, suma de los importes de sus líneas.",
+      "valores_admitidos": [],
+      "valor_inicial": "0",
+      "longitud_minima": null,
+      "longitud_maxima": null
+     }
+    ],
+    "identificador_natural": [],
+    "invariantes": [
+     {
+      "origen_cim": "RN-06",
+      "texto": "Toda venta debe indicar un cliente y al menos una línea con su cantidad.",
+      "ocl": "self.customer <> null and self.sale_line->notEmpty() and self.sale_line->forAll(l | l.quantity > 0)"
+     },
+     {
+      "origen_cim": "RN-08",
+      "texto": "El total de la venta es la suma de los importes de sus líneas.",
+      "ocl": "self.total = self.sale_line->collect(l | l.line_amount)->sum()"
+     }
+    ]
+   },
+   {
+    "identificador": "sale_line",
+    "descripcion": "Renglón de una venta que une una llanta con la cantidad vendida y el precio de venta aplicado.",
+    "atributos": [
+     {
+      "nombre": "quantity",
+      "tipo_logico": "entero",
+      "obligatorio": true,
+      "descripcion": "Cantidad de unidades vendidas de la llanta.",
+      "valores_admitidos": [],
+      "valor_inicial": null,
+      "longitud_minima": null,
+      "longitud_maxima": null
+     },
+     {
+      "nombre": "unit_price",
+      "tipo_logico": "decimal",
+      "obligatorio": true,
+      "descripcion": "Precio de venta aplicado a la llanta.",
+      "valores_admitidos": [],
+      "valor_inicial": null,
+      "longitud_minima": null,
+      "longitud_maxima": null
+     },
+     {
+      "nombre": "line_amount",
+      "tipo_logico": "decimal",
+      "obligatorio": true,
+      "descripcion": "Importe de la línea, cantidad por precio unitario.",
+      "valores_admitidos": [],
+      "valor_inicial": "0",
+      "longitud_minima": null,
+      "longitud_maxima": null
+     }
+    ],
+    "identificador_natural": [],
+    "invariantes": [
+     {
+      "origen_cim": "RN-08",
+      "texto": "El importe de la línea es la cantidad por el precio unitario.",
+      "ocl": "self.line_amount = self.quantity * self.unit_price"
+     }
+    ]
+   },
+   {
+    "identificador": "inventory_movement",
+    "descripcion": "Cada entrada o salida que afecta la existencia de una llanta: una compra, una venta o un ajuste, con su cantidad, su costo y el saldo resultante.",
+    "atributos": [
+     {
+      "nombre": "movement_type",
+      "tipo_logico": "enumeracion",
+      "obligatorio": true,
+      "descripcion": "Tipo de movimiento: entrada o salida.",
+      "valores_admitidos": [
+       "entrada",
+       "salida"
+      ],
+      "valor_inicial": null,
+      "longitud_minima": null,
+      "longitud_maxima": null
+     },
+     {
+      "nombre": "quantity",
+      "tipo_logico": "entero",
+      "obligatorio": true,
+      "descripcion": "Cantidad del movimiento, positiva.",
+      "valores_admitidos": [],
+      "valor_inicial": null,
+      "longitud_minima": null,
+      "longitud_maxima": null
+     },
+     {
+      "nombre": "unit_cost",
+      "tipo_logico": "decimal",
+      "obligatorio": true,
+      "descripcion": "Costo unitario con el que se valora el movimiento.",
+      "valores_admitidos": [],
+      "valor_inicial": null,
+      "longitud_minima": null,
+      "longitud_maxima": null
+     },
+     {
+      "nombre": "balance_quantity",
+      "tipo_logico": "entero",
+      "obligatorio": true,
+      "descripcion": "Saldo en cantidad después del movimiento.",
+      "valores_admitidos": [],
+      "valor_inicial": null,
+      "longitud_minima": null,
+      "longitud_maxima": null
+     },
+     {
+      "nombre": "balance_value",
+      "tipo_logico": "decimal",
+      "obligatorio": true,
+      "descripcion": "Saldo en valor después del movimiento.",
+      "valores_admitidos": [],
+      "valor_inicial": null,
+      "longitud_minima": null,
+      "longitud_maxima": null
+     },
+     {
+      "nombre": "movement_datetime",
+      "tipo_logico": "fecha_hora",
+      "obligatorio": true,
+      "descripcion": "Fecha y hora en que ocurrió el movimiento.",
+      "valores_admitidos": [],
+      "valor_inicial": "ahora",
+      "longitud_minima": null,
+      "longitud_maxima": null
+     }
+    ],
+    "identificador_natural": [],
+    "invariantes": [
+     {
+      "origen_cim": "RN-08",
+      "texto": "El saldo en valor del movimiento resulta de valorar la existencia al costo promedio vigente.",
+      "ocl": "self.balance_value = self.balance_quantity * self.unit_cost"
+     }
+    ]
+   },
+   {
+    "identificador": "inventory_adjustment",
+    "descripcion": "Movimiento de entrada o de salida que el dueño registra para compensar un movimiento mal registrado, siempre con el motivo que lo justifica.",
+    "atributos": [
+     {
+      "nombre": "adjustment_type",
+      "tipo_logico": "enumeracion",
+      "obligatorio": true,
+      "descripcion": "Tipo de ajuste: entrada o salida.",
+      "valores_admitidos": [
+       "entrada",
+       "salida"
+      ],
+      "valor_inicial": null,
+      "longitud_minima": null,
+      "longitud_maxima": null
+     },
+     {
+      "nombre": "quantity",
+      "tipo_logico": "entero",
+      "obligatorio": true,
+      "descripcion": "Cantidad del ajuste, positiva.",
+      "valores_admitidos": [],
+      "valor_inicial": null,
+      "longitud_minima": null,
+      "longitud_maxima": null
+     },
+     {
+      "nombre": "reason",
+      "tipo_logico": "texto",
+      "obligatorio": true,
+      "descripcion": "Motivo que justifica el ajuste.",
+      "valores_admitidos": [],
+      "valor_inicial": null,
+      "longitud_minima": 1,
+      "longitud_maxima": 300
+     },
+     {
+      "nombre": "adjustment_datetime",
+      "tipo_logico": "fecha_hora",
+      "obligatorio": true,
+      "descripcion": "Fecha y hora en que se registró el ajuste.",
+      "valores_admitidos": [],
+      "valor_inicial": "ahora",
+      "longitud_minima": null,
+      "longitud_maxima": null
+     }
+    ],
+    "identificador_natural": [],
+    "invariantes": [
+     {
+      "origen_cim": "RN-10",
+      "texto": "Todo ajuste de inventario debe indicar su motivo.",
+      "ocl": "self.reason <> null and self.reason <> ''"
+     }
+    ]
+   },
+   {
+    "identificador": "user",
+    "descripcion": "Persona que ingresa al sistema con sus propias credenciales y actúa según el rol asignado: dueño o vendedor.",
+    "atributos": [
+     {
+      "nombre": "username",
+      "tipo_logico": "texto",
+      "obligatorio": true,
+      "descripcion": "Nombre de usuario para ingresar al sistema.",
+      "valores_admitidos": [],
+      "valor_inicial": null,
+      "longitud_minima": 1,
+      "longitud_maxima": 50
+     },
+     {
+      "nombre": "full_name",
+      "tipo_logico": "texto",
+      "obligatorio": true,
+      "descripcion": "Nombre completo de la persona.",
+      "valores_admitidos": [],
+      "valor_inicial": null,
+      "longitud_minima": 1,
+      "longitud_maxima": 150
+     },
+     {
+      "nombre": "role",
+      "tipo_logico": "enumeracion",
+      "obligatorio": true,
+      "descripcion": "Rol asignado al usuario: dueño o vendedor.",
+      "valores_admitidos": [
+       "dueno",
+       "vendedor"
+      ],
+      "valor_inicial": null,
+      "longitud_minima": null,
+      "longitud_maxima": null
+     },
+     {
+      "nombre": "active",
+      "tipo_logico": "booleano",
+      "obligatorio": true,
+      "descripcion": "Indica si el usuario está activo.",
+      "valores_admitidos": [],
+      "valor_inicial": "true",
+      "longitud_minima": null,
+      "longitud_maxima": null
+     }
+    ],
+    "identificador_natural": [
+     "username"
+    ],
+    "invariantes": []
+   }
+  ],
+  "relaciones": [
+   {
+    "identificador": "REL-01",
+    "origen": "purchase",
+    "destino": "supplier",
+    "cardinalidad": "muchos_a_uno",
+    "obligatoria": true,
+    "descripcion": "Cada compra se realiza a un proveedor."
+   },
+   {
+    "identificador": "REL-02",
+    "origen": "purchase",
+    "destino": "purchase_line",
+    "cardinalidad": "uno_a_muchos",
+    "obligatoria": true,
+    "descripcion": "Una compra tiene varias líneas de detalle."
+   },
+   {
+    "identificador": "REL-03",
+    "origen": "purchase_line",
+    "destino": "product",
+    "cardinalidad": "muchos_a_uno",
+    "obligatoria": true,
+    "descripcion": "Cada línea de compra corresponde a una llanta."
+   },
+   {
+    "identificador": "REL-04",
+    "origen": "sale",
+    "destino": "customer",
+    "cardinalidad": "muchos_a_uno",
+    "obligatoria": true,
+    "descripcion": "Cada venta se realiza a un cliente."
+   },
+   {
+    "identificador": "REL-05",
+    "origen": "sale",
+    "destino": "sale_line",
+    "cardinalidad": "uno_a_muchos",
+    "obligatoria": true,
+    "descripcion": "Una venta tiene varias líneas de detalle."
+   },
+   {
+    "identificador": "REL-06",
+    "origen": "sale_line",
+    "destino": "product",
+    "cardinalidad": "muchos_a_uno",
+    "obligatoria": true,
+    "descripcion": "Cada línea de venta corresponde a una llanta."
+   },
+   {
+    "identificador": "REL-07",
+    "origen": "inventory_movement",
+    "destino": "product",
+    "cardinalidad": "muchos_a_uno",
+    "obligatoria": true,
+    "descripcion": "Cada movimiento de inventario corresponde a una llanta."
+   },
+   {
+    "identificador": "REL-08",
+    "origen": "inventory_adjustment",
+    "destino": "product",
+    "cardinalidad": "muchos_a_uno",
+    "obligatoria": true,
+    "descripcion": "Cada ajuste de inventario corresponde a una llanta."
+   },
+   {
+    "identificador": "REL-09",
+    "origen": "inventory_adjustment",
+    "destino": "inventory_movement",
+    "cardinalidad": "uno_a_uno",
+    "obligatoria": false,
+    "descripcion": "Cada ajuste genera un movimiento de inventario en el kardex."
+   },
+   {
+    "identificador": "REL-10",
+    "origen": "purchase",
+    "destino": "user",
+    "cardinalidad": "muchos_a_uno",
+    "obligatoria": true,
+    "descripcion": "Cada compra queda atribuida al usuario que la registró."
+   },
+   {
+    "identificador": "REL-11",
+    "origen": "sale",
+    "destino": "user",
+    "cardinalidad": "muchos_a_uno",
+    "obligatoria": true,
+    "descripcion": "Cada venta queda atribuida al usuario que la registró."
+   },
+   {
+    "identificador": "REL-12",
+    "origen": "inventory_adjustment",
+    "destino": "user",
+    "cardinalidad": "muchos_a_uno",
+    "obligatoria": true,
+    "descripcion": "Cada ajuste queda atribuido al usuario que lo registró."
+   }
+  ],
+  "operaciones": [
+   {
+    "identificador": "OP-01",
+    "nombre": "register_product",
+    "origen_cim": "HU-01",
+    "otras_historias": [],
+    "entidad_propietaria": "product",
+    "descripcion": "Registra una llanta con su código, marca, descripción, medida, modelo, precio de compra y precio de venta.",
+    "entradas": [
+     {
+      "nombre": "code",
+      "tipo_logico": "texto",
+      "tipo_elemento": null,
+      "obligatorio": true,
+      "descripcion": "Código único de la llanta.",
+      "coincidencia": null
+     },
+     {
+      "nombre": "brand",
+      "tipo_logico": "texto",
+      "tipo_elemento": null,
+      "obligatorio": true,
+      "descripcion": "Marca de la llanta.",
+      "coincidencia": null
+     },
+     {
+      "nombre": "description",
+      "tipo_logico": "texto",
+      "tipo_elemento": null,
+      "obligatorio": true,
+      "descripcion": "Descripción de la llanta.",
+      "coincidencia": null
+     },
+     {
+      "nombre": "measure",
+      "tipo_logico": "texto",
+      "tipo_elemento": null,
+      "obligatorio": true,
+      "descripcion": "Medida de la llanta.",
+      "coincidencia": null
+     },
+     {
+      "nombre": "model",
+      "tipo_logico": "texto",
+      "tipo_elemento": null,
+      "obligatorio": true,
+      "descripcion": "Modelo de la llanta.",
+      "coincidencia": null
+     },
+     {
+      "nombre": "purchase_price",
+      "tipo_logico": "decimal",
+      "tipo_elemento": null,
+      "obligatorio": true,
+      "descripcion": "Precio de compra inicial de la llanta.",
+      "coincidencia": null
+     },
+     {
+      "nombre": "sale_price",
+      "tipo_logico": "decimal",
+      "tipo_elemento": null,
+      "obligatorio": true,
+      "descripcion": "Precio de venta de la llanta.",
+      "coincidencia": null
+     }
+    ],
+    "salida": "La llanta registrada con todos sus datos.",
+    "salida_es_coleccion": false,
+    "naturaleza": "creacion",
+    "resultado": [],
+    "precondiciones": [
+     {
+      "texto": "El código de la llanta no debe existir ya en el catálogo.",
+      "ocl": "product.allInstances()->forAll(p | p.code <> code)"
+     }
+    ],
+    "postcondiciones": [
+     {
+      "texto": "La llanta queda guardada con los datos ingresados.",
+      "ocl": "self.code = code and self.brand = brand and self.description = description and self.measure = measure and self.model = model and self.purchase_price = purchase_price and self.sale_price = sale_price"
+     }
+    ]
+   },
+   {
+    "identificador": "OP-02",
+    "nombre": "list_products",
+    "origen_cim": "HU-01",
+    "otras_historias": [],
+    "entidad_propietaria": "product",
+    "descripcion": "Lista las llantas del catálogo.",
+    "entradas": [],
+    "salida": "Lista de llantas con sus datos.",
+    "salida_es_coleccion": true,
+    "naturaleza": "listado",
+    "resultado": [],
+    "precondiciones": [
+     {
+      "texto": "No hay condiciones previas.",
+      "ocl": "true"
+     }
+    ],
+    "postcondiciones": [
+     {
+      "texto": "Se devuelven todas las llantas del catálogo.",
+      "ocl": "result->forAll(p | product.allInstances()->includes(p))"
+     }
+    ]
+   },
+   {
+    "identificador": "OP-03",
+    "nombre": "get_product",
+    "origen_cim": "HU-01",
+    "otras_historias": [],
+    "entidad_propietaria": "product",
+    "descripcion": "Consulta una llanta y muestra todos sus datos, incluido el precio de compra vigente y el precio de venta.",
+    "entradas": [
+     {
+      "nombre": "product_id",
+      "tipo_logico": "referencia",
+      "tipo_elemento": null,
+      "obligatorio": true,
+      "descripcion": "Identificador de la llanta a consultar.",
+      "coincidencia": null
+     }
+    ],
+    "salida": "La llanta con todos sus datos.",
+    "salida_es_coleccion": false,
+    "naturaleza": "consulta",
+    "resultado": [],
+    "precondiciones": [
+     {
+      "texto": "La llanta debe existir.",
+      "ocl": "product.allInstances()->exists(p | p = product_id)"
+     }
+    ],
+    "postcondiciones": [
+     {
+      "texto": "Se devuelve la llanta consultada.",
+      "ocl": "self = product_id"
+     }
+    ]
+   },
+   {
+    "identificador": "OP-04",
+    "nombre": "update_product",
+    "origen_cim": "HU-01",
+    "otras_historias": [],
+    "entidad_propietaria": "product",
+    "descripcion": "Modifica los datos de una llanta conservando su código.",
+    "entradas": [
+     {
+      "nombre": "product_id",
+      "tipo_logico": "referencia",
+      "tipo_elemento": null,
+      "obligatorio": true,
+      "descripcion": "Identificador de la llanta a modificar.",
+      "coincidencia": null
+     },
+     {
+      "nombre": "brand",
+      "tipo_logico": "texto",
+      "tipo_elemento": null,
+      "obligatorio": true,
+      "descripcion": "Marca de la llanta.",
+      "coincidencia": null
+     },
+     {
+      "nombre": "description",
+      "tipo_logico": "texto",
+      "tipo_elemento": null,
+      "obligatorio": true,
+      "descripcion": "Descripción de la llanta.",
+      "coincidencia": null
+     },
+     {
+      "nombre": "measure",
+      "tipo_logico": "texto",
+      "tipo_elemento": null,
+      "obligatorio": true,
+      "descripcion": "Medida de la llanta.",
+      "coincidencia": null
+     },
+     {
+      "nombre": "model",
+      "tipo_logico": "texto",
+      "tipo_elemento": null,
+      "obligatorio": true,
+      "descripcion": "Modelo de la llanta.",
+      "coincidencia": null
+     },
+     {
+      "nombre": "sale_price",
+      "tipo_logico": "decimal",
+      "tipo_elemento": null,
+      "obligatorio": true,
+      "descripcion": "Precio de venta de la llanta.",
+      "coincidencia": null
+     }
+    ],
+    "salida": "La llanta con los datos actualizados.",
+    "salida_es_coleccion": false,
+    "naturaleza": "actualizacion",
+    "resultado": [],
+    "precondiciones": [
+     {
+      "texto": "La llanta debe existir.",
+      "ocl": "product.allInstances()->exists(p | p = product_id)"
+     }
+    ],
+    "postcondiciones": [
+     {
+      "texto": "La llanta conserva su código y muestra los datos actualizados.",
+      "ocl": "self.brand = brand and self.description = description and self.measure = measure and self.model = model and self.sale_price = sale_price"
+     }
+    ]
+   },
+   {
+    "identificador": "OP-05",
+    "nombre": "deactivate_product",
+    "origen_cim": "HU-01",
+    "otras_historias": [],
+    "entidad_propietaria": "product",
+    "descripcion": "Da de baja una llanta: deja de ofrecerse para nuevas compras y ventas, conservando su historial de kardex.",
+    "entradas": [
+     {
+      "nombre": "product_id",
+      "tipo_logico": "referencia",
+      "tipo_elemento": null,
+      "obligatorio": true,
+      "descripcion": "Identificador de la llanta a dar de baja.",
+      "coincidencia": null
+     }
+    ],
+    "salida": "La llanta dada de baja.",
+    "salida_es_coleccion": false,
+    "naturaleza": "actualizacion",
+    "resultado": [],
+    "precondiciones": [
+     {
+      "texto": "La llanta debe existir.",
+      "ocl": "product.allInstances()->exists(p | p = product_id)"
+     }
+    ],
+    "postcondiciones": [
+     {
+      "texto": "La llanta queda inactiva.",
+      "ocl": "self.active = false"
+     }
+    ]
+   },
+   {
+    "identificador": "OP-06",
+    "nombre": "register_customer",
+    "origen_cim": "HU-02",
+    "otras_historias": [],
+    "entidad_propietaria": "customer",
+    "descripcion": "Registra un cliente con sus datos.",
+    "entradas": [
+     {
+      "nombre": "name",
+      "tipo_logico": "texto",
+      "tipo_elemento": null,
+      "obligatorio": true,
+      "descripcion": "Nombre o razón social del cliente.",
+      "coincidencia": null
+     },
+     {
+      "nombre": "identification",
+      "tipo_logico": "texto",
+      "tipo_elemento": null,
+      "obligatorio": true,
+      "descripcion": "Documento de identificación del cliente.",
+      "coincidencia": null
+     },
+     {
+      "nombre": "phone",
+      "tipo_logico": "texto",
+      "tipo_elemento": null,
+      "obligatorio": false,
+      "descripcion": "Teléfono de contacto del cliente.",
+      "coincidencia": null
+     }
+    ],
+    "salida": "El cliente registrado.",
+    "salida_es_coleccion": false,
+    "naturaleza": "creacion",
+    "resultado": [],
+    "precondiciones": [
+     {
+      "texto": "No debe existir otro cliente con la misma identificación.",
+      "ocl": "customer.allInstances()->forAll(c | c.identification <> identification)"
+     }
+    ],
+    "postcondiciones": [
+     {
+      "texto": "El cliente queda guardado con sus datos.",
+      "ocl": "self.name = name and self.identification = identification and self.phone = phone"
+     }
+    ]
+   },
+   {
+    "identificador": "OP-07",
+    "nombre": "list_customers",
+    "origen_cim": "HU-02",
+    "otras_historias": [],
+    "entidad_propietaria": "customer",
+    "descripcion": "Lista los clientes registrados.",
+    "entradas": [],
+    "salida": "Lista de clientes.",
+    "salida_es_coleccion": true,
+    "naturaleza": "listado",
+    "resultado": [],
+    "precondiciones": [
+     {
+      "texto": "No hay condiciones previas.",
+      "ocl": "true"
+     }
+    ],
+    "postcondiciones": [
+     {
+      "texto": "Se devuelven todos los clientes.",
+      "ocl": "result->forAll(c | customer.allInstances()->includes(c))"
+     }
+    ]
+   },
+   {
+    "identificador": "OP-08",
+    "nombre": "get_customer",
+    "origen_cim": "HU-02",
+    "otras_historias": [],
+    "entidad_propietaria": "customer",
+    "descripcion": "Consulta un cliente y muestra sus datos.",
+    "entradas": [
+     {
+      "nombre": "customer_id",
+      "tipo_logico": "referencia",
+      "tipo_elemento": null,
+      "obligatorio": true,
+      "descripcion": "Identificador del cliente a consultar.",
+      "coincidencia": null
+     }
+    ],
+    "salida": "El cliente con sus datos.",
+    "salida_es_coleccion": false,
+    "naturaleza": "consulta",
+    "resultado": [],
+    "precondiciones": [
+     {
+      "texto": "El cliente debe existir.",
+      "ocl": "customer.allInstances()->exists(c | c = customer_id)"
+     }
+    ],
+    "postcondiciones": [
+     {
+      "texto": "Se devuelve el cliente consultado.",
+      "ocl": "self = customer_id"
+     }
+    ]
+   },
+   {
+    "identificador": "OP-09",
+    "nombre": "update_customer",
+    "origen_cim": "HU-02",
+    "otras_historias": [],
+    "entidad_propietaria": "customer",
+    "descripcion": "Modifica los datos de un cliente.",
+    "entradas": [
+     {
+      "nombre": "customer_id",
+      "tipo_logico": "referencia",
+      "tipo_elemento": null,
+      "obligatorio": true,
+      "descripcion": "Identificador del cliente a modificar.",
+      "coincidencia": null
+     },
+     {
+      "nombre": "name",
+      "tipo_logico": "texto",
+      "tipo_elemento": null,
+      "obligatorio": true,
+      "descripcion": "Nombre o razón social del cliente.",
+      "coincidencia": null
+     },
+     {
+      "nombre": "identification",
+      "tipo_logico": "texto",
+      "tipo_elemento": null,
+      "obligatorio": true,
+      "descripcion": "Documento de identificación del cliente.",
+      "coincidencia": null
+     },
+     {
+      "nombre": "phone",
+      "tipo_logico": "texto",
+      "tipo_elemento": null,
+      "obligatorio": false,
+      "descripcion": "Teléfono de contacto del cliente.",
+      "coincidencia": null
+     }
+    ],
+    "salida": "El cliente con los datos actualizados.",
+    "salida_es_coleccion": false,
+    "naturaleza": "actualizacion",
+    "resultado": [],
+    "precondiciones": [
+     {
+      "texto": "El cliente debe existir.",
+      "ocl": "customer.allInstances()->exists(c | c = customer_id)"
+     }
+    ],
+    "postcondiciones": [
+     {
+      "texto": "El cliente muestra los datos actualizados.",
+      "ocl": "self.name = name and self.identification = identification and self.phone = phone"
+     }
+    ]
+   },
+   {
+    "identificador": "OP-10",
+    "nombre": "deactivate_customer",
+    "origen_cim": "HU-02",
+    "otras_historias": [],
+    "entidad_propietaria": "customer",
+    "descripcion": "Da de baja un cliente: deja de estar disponible para nuevas ventas, conservando sus ventas anteriores.",
+    "entradas": [
+     {
+      "nombre": "customer_id",
+      "tipo_logico": "referencia",
+      "tipo_elemento": null,
+      "obligatorio": true,
+      "descripcion": "Identificador del cliente a dar de baja.",
+      "coincidencia": null
+     }
+    ],
+    "salida": "El cliente dado de baja.",
+    "salida_es_coleccion": false,
+    "naturaleza": "actualizacion",
+    "resultado": [],
+    "precondiciones": [
+     {
+      "texto": "El cliente debe existir.",
+      "ocl": "customer.allInstances()->exists(c | c = customer_id)"
+     }
+    ],
+    "postcondiciones": [
+     {
+      "texto": "El cliente queda inactivo.",
+      "ocl": "self.active = false"
+     }
+    ]
+   },
+   {
+    "identificador": "OP-11",
+    "nombre": "register_supplier",
+    "origen_cim": "HU-03",
+    "otras_historias": [],
+    "entidad_propietaria": "supplier",
+    "descripcion": "Registra un proveedor con sus datos.",
+    "entradas": [
+     {
+      "nombre": "name",
+      "tipo_logico": "texto",
+      "tipo_elemento": null,
+      "obligatorio": true,
+      "descripcion": "Nombre o razón social del proveedor.",
+      "coincidencia": null
+     },
+     {
+      "nombre": "identification",
+      "tipo_logico": "texto",
+      "tipo_elemento": null,
+      "obligatorio": true,
+      "descripcion": "Documento de identificación del proveedor.",
+      "coincidencia": null
+     },
+     {
+      "nombre": "phone",
+      "tipo_logico": "texto",
+      "tipo_elemento": null,
+      "obligatorio": false,
+      "descripcion": "Teléfono de contacto del proveedor.",
+      "coincidencia": null
+     }
+    ],
+    "salida": "El proveedor registrado.",
+    "salida_es_coleccion": false,
+    "naturaleza": "creacion",
+    "resultado": [],
+    "precondiciones": [
+     {
+      "texto": "No debe existir otro proveedor con la misma identificación.",
+      "ocl": "supplier.allInstances()->forAll(s | s.identification <> identification)"
+     }
+    ],
+    "postcondiciones": [
+     {
+      "texto": "El proveedor queda guardado con sus datos.",
+      "ocl": "self.name = name and self.identification = identification and self.phone = phone"
+     }
+    ]
+   },
+   {
+    "identificador": "OP-12",
+    "nombre": "list_suppliers",
+    "origen_cim": "HU-03",
+    "otras_historias": [],
+    "entidad_propietaria": "supplier",
+    "descripcion": "Lista los proveedores registrados.",
+    "entradas": [],
+    "salida": "Lista de proveedores.",
+    "salida_es_coleccion": true,
+    "naturaleza": "listado",
+    "resultado": [],
+    "precondiciones": [
+     {
+      "texto": "No hay condiciones previas.",
+      "ocl": "true"
+     }
+    ],
+    "postcondiciones": [
+     {
+      "texto": "Se devuelven todos los proveedores.",
+      "ocl": "result->forAll(s | supplier.allInstances()->includes(s))"
+     }
+    ]
+   },
+   {
+    "identificador": "OP-13",
+    "nombre": "get_supplier",
+    "origen_cim": "HU-03",
+    "otras_historias": [],
+    "entidad_propietaria": "supplier",
+    "descripcion": "Consulta un proveedor y muestra sus datos.",
+    "entradas": [
+     {
+      "nombre": "supplier_id",
+      "tipo_logico": "referencia",
+      "tipo_elemento": null,
+      "obligatorio": true,
+      "descripcion": "Identificador del proveedor a consultar.",
+      "coincidencia": null
+     }
+    ],
+    "salida": "El proveedor con sus datos.",
+    "salida_es_coleccion": false,
+    "naturaleza": "consulta",
+    "resultado": [],
+    "precondiciones": [
+     {
+      "texto": "El proveedor debe existir.",
+      "ocl": "supplier.allInstances()->exists(s | s = supplier_id)"
+     }
+    ],
+    "postcondiciones": [
+     {
+      "texto": "Se devuelve el proveedor consultado.",
+      "ocl": "self = supplier_id"
+     }
+    ]
+   },
+   {
+    "identificador": "OP-14",
+    "nombre": "update_supplier",
+    "origen_cim": "HU-03",
+    "otras_historias": [],
+    "entidad_propietaria": "supplier",
+    "descripcion": "Modifica los datos de un proveedor.",
+    "entradas": [
+     {
+      "nombre": "supplier_id",
+      "tipo_logico": "referencia",
+      "tipo_elemento": null,
+      "obligatorio": true,
+      "descripcion": "Identificador del proveedor a modificar.",
+      "coincidencia": null
+     },
+     {
+      "nombre": "name",
+      "tipo_logico": "texto",
+      "tipo_elemento": null,
+      "obligatorio": true,
+      "descripcion": "Nombre o razón social del proveedor.",
+      "coincidencia": null
+     },
+     {
+      "nombre": "identification",
+      "tipo_logico": "texto",
+      "tipo_elemento": null,
+      "obligatorio": true,
+      "descripcion": "Documento de identificación del proveedor.",
+      "coincidencia": null
+     },
+     {
+      "nombre": "phone",
+      "tipo_logico": "texto",
+      "tipo_elemento": null,
+      "obligatorio": false,
+      "descripcion": "Teléfono de contacto del proveedor.",
+      "coincidencia": null
+     }
+    ],
+    "salida": "El proveedor con los datos actualizados.",
+    "salida_es_coleccion": false,
+    "naturaleza": "actualizacion",
+    "resultado": [],
+    "precondiciones": [
+     {
+      "texto": "El proveedor debe existir.",
+      "ocl": "supplier.allInstances()->exists(s | s = supplier_id)"
+     }
+    ],
+    "postcondiciones": [
+     {
+      "texto": "El proveedor muestra los datos actualizados.",
+      "ocl": "self.name = name and self.identification = identification and self.phone = phone"
+     }
+    ]
+   },
+   {
+    "identificador": "OP-15",
+    "nombre": "deactivate_supplier",
+    "origen_cim": "HU-03",
+    "otras_historias": [],
+    "entidad_propietaria": "supplier",
+    "descripcion": "Da de baja un proveedor: deja de estar disponible para nuevas compras, conservando sus compras anteriores.",
+    "entradas": [
+     {
+      "nombre": "supplier_id",
+      "tipo_logico": "referencia",
+      "tipo_elemento": null,
+      "obligatorio": true,
+      "descripcion": "Identificador del proveedor a dar de baja.",
+      "coincidencia": null
+     }
+    ],
+    "salida": "El proveedor dado de baja.",
+    "salida_es_coleccion": false,
+    "naturaleza": "actualizacion",
+    "resultado": [],
+    "precondiciones": [
+     {
+      "texto": "El proveedor debe existir.",
+      "ocl": "supplier.allInstances()->exists(s | s = supplier_id)"
+     }
+    ],
+    "postcondiciones": [
+     {
+      "texto": "El proveedor queda inactivo.",
+      "ocl": "self.active = false"
+     }
+    ]
+   },
+   {
+    "identificador": "OP-16",
+    "nombre": "create_user",
+    "origen_cim": "HU-04",
+    "otras_historias": [],
+    "entidad_propietaria": "user",
+    "descripcion": "Crea un usuario para un vendedor con su nombre de usuario, nombre completo y rol.",
+    "entradas": [
+     {
+      "nombre": "username",
+      "tipo_logico": "texto",
+      "tipo_elemento": null,
+      "obligatorio": true,
+      "descripcion": "Nombre de usuario para ingresar al sistema.",
+      "coincidencia": null
+     },
+     {
+      "nombre": "full_name",
+      "tipo_logico": "texto",
+      "tipo_elemento": null,
+      "obligatorio": true,
+      "descripcion": "Nombre completo de la persona.",
+      "coincidencia": null
+     },
+     {
+      "nombre": "role",
+      "tipo_logico": "enumeracion",
+      "tipo_elemento": null,
+      "obligatorio": true,
+      "descripcion": "Rol asignado al usuario.",
+      "coincidencia": null
+     }
+    ],
+    "salida": "El usuario creado.",
+    "salida_es_coleccion": false,
+    "naturaleza": "creacion",
+    "resultado": [],
+    "precondiciones": [
+     {
+      "texto": "No debe existir otro usuario con el mismo nombre de usuario.",
+      "ocl": "user.allInstances()->forAll(u | u.username <> username)"
+     }
+    ],
+    "postcondiciones": [
+     {
+      "texto": "El usuario queda guardado con su nombre de usuario, nombre completo y rol.",
+      "ocl": "self.username = username and self.full_name = full_name and self.role = role"
+     }
+    ]
+   },
+   {
+    "identificador": "OP-17",
+    "nombre": "list_users",
+    "origen_cim": "HU-04",
+    "otras_historias": [],
+    "entidad_propietaria": "user",
+    "descripcion": "Consulta la lista de usuarios registrados con el rol de cada uno.",
+    "entradas": [],
+    "salida": "Lista de usuarios con su rol.",
+    "salida_es_coleccion": true,
+    "naturaleza": "listado",
+    "resultado": [],
+    "precondiciones": [
+     {
+      "texto": "No hay condiciones previas.",
+      "ocl": "true"
+     }
+    ],
+    "postcondiciones": [
+     {
+      "texto": "Se devuelven todos los usuarios con su rol.",
+      "ocl": "result->forAll(u | user.allInstances()->includes(u))"
+     }
+    ]
+   },
+   {
+    "identificador": "OP-18",
+    "nombre": "register_purchase",
+    "origen_cim": "HU-05",
+    "otras_historias": [],
+    "entidad_propietaria": "purchase",
+    "descripcion": "Registra una compra con su proveedor, sus líneas de detalle (producto, cantidad y costo unitario), suma existencia y actualiza el costo promedio y el precio de compra.",
+    "entradas": [
+     {
+      "nombre": "supplier_id",
+      "tipo_logico": "referencia",
+      "tipo_elemento": null,
+      "obligatorio": true,
+      "descripcion": "Identificador del proveedor de la compra.",
+      "coincidencia": null
+     },
+     {
+      "nombre": "user_id",
+      "tipo_logico": "referencia",
+      "tipo_elemento": null,
+      "obligatorio": true,
+      "descripcion": "Identificador del usuario que registra la compra.",
+      "coincidencia": null
+     },
+     {
+      "nombre": "lines",
+      "tipo_logico": "lista",
+      "tipo_elemento": "purchase_line",
+      "obligatorio": true,
+      "descripcion": "Líneas de la compra, cada una con su producto, cantidad y costo unitario.",
+      "coincidencia": null
+     }
+    ],
+    "salida": "La compra registrada con sus líneas y total.",
+    "salida_es_coleccion": false,
+    "naturaleza": "creacion",
+    "resultado": [],
+    "precondiciones": [
+     {
+      "texto": "El proveedor debe existir y estar activo.",
+      "ocl": "supplier.allInstances()->exists(s | s = supplier_id and s.active = true)"
+     },
+     {
+      "texto": "La compra debe tener al menos una línea con cantidad y costo unitario positivos.",
+      "ocl": "lines->notEmpty() and lines->forAll(l | l.quantity > 0 and l.unit_cost > 0)"
+     }
+    ],
+    "postcondiciones": [
+     {
+      "texto": "La compra queda asociada al proveedor indicado.",
+      "ocl": "self.supplier = supplier_id"
+     },
+     {
+      "texto": "La compra queda atribuida al usuario que la registró.",
+      "ocl": "self.user = user_id"
+     },
+     {
+      "texto": "Cada línea queda asociada a la compra y a su producto.",
+      "ocl": "lines->forAll(l | self.purchase_line->includes(l))"
+     },
+     {
+      "texto": "La existencia de cada llanta comprada se incrementa en la cantidad comprada.",
+      "ocl": "lines->forAll(l | product.allInstances()->any(p | p = l.product).stock = product.allInstances()->any(p | p = l.product).stock@pre + l.quantity)"
+     },
+     {
+      "texto": "El precio de compra de cada llanta queda como el costo unitario de la última compra.",
+      "ocl": "lines->forAll(l | product.allInstances()->any(p | p = l.product).purchase_price = l.unit_cost)"
+     },
+     {
+      "texto": "El costo promedio ponderado de cada llanta se recalcula con la compra.",
+      "ocl": "lines->forAll(l | product.allInstances()->any(p | p = l.product).weighted_average_cost = (product.allInstances()->any(p | p = l.product).weighted_average_cost@pre * product.allInstances()->any(p | p = l.product).stock@pre + l.quantity * l.unit_cost) / (product.allInstances()->any(p | p = l.product).stock@pre + l.quantity))"
+     },
+     {
+      "texto": "El total de la compra es la suma de los importes de sus líneas.",
+      "ocl": "self.total = lines->collect(l | l.line_amount)->sum()"
+     }
+    ]
+   },
+   {
+    "identificador": "OP-19",
+    "nombre": "get_purchase",
+    "origen_cim": "HU-05",
+    "otras_historias": [],
+    "entidad_propietaria": "purchase",
+    "descripcion": "Consulta una compra y muestra el proveedor, los productos, las cantidades y los costos unitarios.",
+    "entradas": [
+     {
+      "nombre": "purchase_id",
+      "tipo_logico": "referencia",
+      "tipo_elemento": null,
+      "obligatorio": true,
+      "descripcion": "Identificador de la compra a consultar.",
+      "coincidencia": null
+     }
+    ],
+    "salida": "La compra con su proveedor y líneas.",
+    "salida_es_coleccion": false,
+    "naturaleza": "consulta",
+    "resultado": [],
+    "precondiciones": [
+     {
+      "texto": "La compra debe existir.",
+      "ocl": "purchase.allInstances()->exists(p | p = purchase_id)"
+     }
+    ],
+    "postcondiciones": [
+     {
+      "texto": "Se devuelve la compra consultada.",
+      "ocl": "self = purchase_id"
+     }
+    ]
+   },
+   {
+    "identificador": "OP-20",
+    "nombre": "register_sale",
+    "origen_cim": "HU-06",
+    "otras_historias": [
+     "HU-07"
+    ],
+    "entidad_propietaria": "sale",
+    "descripcion": "Registra una venta con su cliente, sus líneas de detalle (producto y cantidad), descuenta existencia y valora la salida al costo promedio vigente.",
+    "entradas": [
+     {
+      "nombre": "customer_id",
+      "tipo_logico": "referencia",
+      "tipo_elemento": null,
+      "obligatorio": true,
+      "descripcion": "Identificador del cliente de la venta.",
+      "coincidencia": null
+     },
+     {
+      "nombre": "user_id",
+      "tipo_logico": "referencia",
+      "tipo_elemento": null,
+      "obligatorio": true,
+      "descripcion": "Identificador del usuario que registra la venta.",
+      "coincidencia": null
+     },
+     {
+      "nombre": "lines",
+      "tipo_logico": "lista",
+      "tipo_elemento": "sale_line",
+      "obligatorio": true,
+      "descripcion": "Líneas de la venta, cada una con su producto y cantidad.",
+      "coincidencia": null
+     }
+    ],
+    "salida": "La venta registrada con sus líneas y total.",
+    "salida_es_coleccion": false,
+    "naturaleza": "creacion",
+    "resultado": [],
+    "precondiciones": [
+     {
+      "texto": "El cliente debe existir y estar activo.",
+      "ocl": "customer.allInstances()->exists(c | c = customer_id and c.active = true)"
+     },
+     {
+      "texto": "La venta debe tener al menos una línea con cantidad positiva.",
+      "ocl": "lines->notEmpty() and lines->forAll(l | l.quantity > 0)"
+     },
+     {
+      "texto": "No se puede vender una cantidad mayor a la existencia disponible de cada llanta.",
+      "ocl": "lines->forAll(l | l.quantity <= product.allInstances()->any(p | p = l.product).stock)"
+     }
+    ],
+    "postcondiciones": [
+     {
+      "texto": "La venta queda asociada al cliente indicado.",
+      "ocl": "self.customer = customer_id"
+     },
+     {
+      "texto": "La venta queda atribuida al usuario que la registró.",
+      "ocl": "self.user = user_id"
+     },
+     {
+      "texto": "Cada línea queda asociada a la venta y a su producto, con el precio de venta registrado del producto.",
+      "ocl": "lines->forAll(l | self.sale_line->includes(l) and l.unit_price = product.allInstances()->any(p | p = l.product).sale_price)"
+     },
+     {
+      "texto": "La existencia de cada llanta vendida se descuenta en la cantidad vendida.",
+      "ocl": "lines->forAll(l | product.allInstances()->any(p | p = l.product).stock = product.allInstances()->any(p | p = l.product).stock@pre - l.quantity)"
+     },
+     {
+      "texto": "El total de la venta es la suma de los importes de sus líneas.",
+      "ocl": "self.total = lines->collect(l | l.line_amount)->sum()"
+     }
+    ]
+   },
+   {
+    "identificador": "OP-21",
+    "nombre": "get_sale",
+    "origen_cim": "HU-06",
+    "otras_historias": [],
+    "entidad_propietaria": "sale",
+    "descripcion": "Consulta una venta y muestra el cliente, los productos, las cantidades y los precios aplicados.",
+    "entradas": [
+     {
+      "nombre": "sale_id",
+      "tipo_logico": "referencia",
+      "tipo_elemento": null,
+      "obligatorio": true,
+      "descripcion": "Identificador de la venta a consultar.",
+      "coincidencia": null
+     }
+    ],
+    "salida": "La venta con su cliente y líneas.",
+    "salida_es_coleccion": false,
+    "naturaleza": "consulta",
+    "resultado": [],
+    "precondiciones": [
+     {
+      "texto": "La venta debe existir.",
+      "ocl": "sale.allInstances()->exists(s | s = sale_id)"
+     }
+    ],
+    "postcondiciones": [
+     {
+      "texto": "Se devuelve la venta consultada.",
+      "ocl": "self = sale_id"
+     }
+    ]
+   },
+   {
+    "identificador": "OP-22",
+    "nombre": "get_kardex",
+    "origen_cim": "HU-08",
+    "otras_historias": [
+     "HU-09"
+    ],
+    "entidad_propietaria": "inventory_movement",
+    "descripcion": "Consulta el kardex de una llanta: sus movimientos en orden, cada uno con su cantidad, costo y saldo en cantidad y en valor.",
+    "entradas": [
+     {
+      "nombre": "product_id",
+      "tipo_logico": "referencia",
+      "tipo_elemento": null,
+      "obligatorio": true,
+      "descripcion": "Identificador de la llanta cuyo kardex se consulta.",
+      "coincidencia": null
+     }
+    ],
+    "salida": "Lista de movimientos de la llanta en orden, con cantidad, costo y saldos.",
+    "salida_es_coleccion": true,
+    "naturaleza": "listado",
+    "resultado": [],
+    "precondiciones": [
+     {
+      "texto": "La llanta debe existir.",
+      "ocl": "product.allInstances()->exists(p | p = product_id)"
+     }
+    ],
+    "postcondiciones": [
+     {
+      "texto": "Se devuelven los movimientos de la llanta.",
+      "ocl": "result->forAll(m | m.product = product_id)"
+     }
+    ]
+   },
+   {
+    "identificador": "OP-23",
+    "nombre": "register_adjustment",
+    "origen_cim": "HU-10",
+    "otras_historias": [],
+    "entidad_propietaria": "inventory_adjustment",
+    "descripcion": "Registra un ajuste de entrada o de salida con su motivo, que compensa un movimiento mal registrado y queda anotado en el kardex.",
+    "entradas": [
+     {
+      "nombre": "product_id",
+      "tipo_logico": "referencia",
+      "tipo_elemento": null,
+      "obligatorio": true,
+      "descripcion": "Identificador de la llanta a ajustar.",
+      "coincidencia": null
+     },
+     {
+      "nombre": "user_id",
+      "tipo_logico": "referencia",
+      "tipo_elemento": null,
+      "obligatorio": true,
+      "descripcion": "Identificador del usuario que registra el ajuste.",
+      "coincidencia": null
+     },
+     {
+      "nombre": "adjustment_type",
+      "tipo_logico": "enumeracion",
+      "tipo_elemento": null,
+      "obligatorio": true,
+      "descripcion": "Tipo de ajuste: entrada o salida.",
+      "coincidencia": null
+     },
+     {
+      "nombre": "quantity",
+      "tipo_logico": "entero",
+      "tipo_elemento": null,
+      "obligatorio": true,
+      "descripcion": "Cantidad del ajuste, positiva.",
+      "coincidencia": null
+     },
+     {
+      "nombre": "reason",
+      "tipo_logico": "texto",
+      "tipo_elemento": null,
+      "obligatorio": true,
+      "descripcion": "Motivo que justifica el ajuste.",
+      "coincidencia": null
+     }
+    ],
+    "salida": "El ajuste registrado.",
+    "salida_es_coleccion": false,
+    "naturaleza": "creacion",
+    "resultado": [],
+    "precondiciones": [
+     {
+      "texto": "La llanta debe existir.",
+      "ocl": "product.allInstances()->exists(p | p = product_id)"
+     },
+     {
+      "texto": "El ajuste debe indicar su motivo.",
+      "ocl": "reason <> null and reason <> ''"
+     },
+     {
+      "texto": "La cantidad del ajuste debe ser positiva.",
+      "ocl": "quantity > 0"
+     },
+     {
+      "texto": "Un ajuste de salida no puede dejar la existencia en negativo.",
+      "ocl": "adjustment_type = 'salida' implies quantity <= product.allInstances()->any(p | p = product_id).stock"
+     }
+    ],
+    "postcondiciones": [
+     {
+      "texto": "El ajuste queda asociado a la llanta.",
+      "ocl": "self.product = product_id"
+     },
+     {
+      "texto": "El ajuste queda atribuido al usuario que lo registró.",
+      "ocl": "self.user = user_id"
+     },
+     {
+      "texto": "El ajuste queda guardado con su tipo, cantidad y motivo.",
+      "ocl": "self.adjustment_type = adjustment_type and self.quantity = quantity and self.reason = reason"
+     },
+     {
+      "texto": "La existencia de la llanta se actualiza según el tipo de ajuste.",
+      "ocl": "adjustment_type = 'entrada' implies product.allInstances()->any(p | p = product_id).stock = product.allInstances()->any(p | p = product_id).stock@pre + quantity and adjustment_type = 'salida' implies product.allInstances()->any(p | p = product_id).stock = product.allInstances()->any(p | p = product_id).stock@pre - quantity"
+     }
+    ]
+   },
+   {
+    "identificador": "OP-24",
+    "nombre": "sales_report",
+    "origen_cim": "HU-11",
+    "otras_historias": [],
+    "entidad_propietaria": "sale",
+    "descripcion": "Emite el reporte de ventas de un periodo con el detalle, la suma de los valores y el conteo de ventas.",
+    "entradas": [
+     {
+      "nombre": "start_date",
+      "tipo_logico": "fecha",
+      "tipo_elemento": null,
+      "obligatorio": true,
+      "descripcion": "Inicio del periodo del reporte.",
+      "coincidencia": null
+     },
+     {
+      "nombre": "end_date",
+      "tipo_logico": "fecha",
+      "tipo_elemento": null,
+      "obligatorio": true,
+      "descripcion": "Fin del periodo del reporte.",
+      "coincidencia": null
+     }
+    ],
+    "salida": "Detalle de ventas del periodo con total de valores y conteo.",
+    "salida_es_coleccion": true,
+    "naturaleza": "listado",
+    "resultado": [
+     {
+      "nombre": "sale_datetime",
+      "tipo_logico": "fecha_hora",
+      "descripcion": "Fecha y hora de la venta."
+     },
+     {
+      "nombre": "customer_name",
+      "tipo_logico": "texto",
+      "descripcion": "Nombre del cliente de la venta."
+     },
+     {
+      "nombre": "total",
+      "tipo_logico": "decimal",
+      "descripcion": "Valor total de la venta."
+     }
+    ],
+    "precondiciones": [
+     {
+      "texto": "El inicio del periodo no puede ser posterior al fin.",
+      "ocl": "start_date <= end_date"
+     }
+    ],
+    "postcondiciones": [
+     {
+      "texto": "Se devuelven las ventas del periodo con su detalle.",
+      "ocl": "result->forAll(r | sale.allInstances()->exists(s | s.sale_datetime >= start_date and s.sale_datetime <= end_date and r.sale_datetime = s.sale_datetime and r.customer_name = s.customer.name and r.total = s.total))"
+     }
+    ]
+   },
+   {
+    "identificador": "OP-25",
+    "nombre": "purchases_report",
+    "origen_cim": "HU-11",
+    "otras_historias": [],
+    "entidad_propietaria": "purchase",
+    "descripcion": "Emite el reporte de compras de un periodo con el detalle, la suma de los valores y el conteo de compras.",
+    "entradas": [
+     {
+      "nombre": "start_date",
+      "tipo_logico": "fecha",
+      "tipo_elemento": null,
+      "obligatorio": true,
+      "descripcion": "Inicio del periodo del reporte.",
+      "coincidencia": null
+     },
+     {
+      "nombre": "end_date",
+      "tipo_logico": "fecha",
+      "tipo_elemento": null,
+      "obligatorio": true,
+      "descripcion": "Fin del periodo del reporte.",
+      "coincidencia": null
+     }
+    ],
+    "salida": "Detalle de compras del periodo con total de valores y conteo.",
+    "salida_es_coleccion": true,
+    "naturaleza": "listado",
+    "resultado": [
+     {
+      "nombre": "purchase_datetime",
+      "tipo_logico": "fecha_hora",
+      "descripcion": "Fecha y hora de la compra."
+     },
+     {
+      "nombre": "supplier_name",
+      "tipo_logico": "texto",
+      "descripcion": "Nombre del proveedor de la compra."
+     },
+     {
+      "nombre": "total",
+      "tipo_logico": "decimal",
+      "descripcion": "Valor total de la compra."
+     }
+    ],
+    "precondiciones": [
+     {
+      "texto": "El inicio del periodo no puede ser posterior al fin.",
+      "ocl": "start_date <= end_date"
+     }
+    ],
+    "postcondiciones": [
+     {
+      "texto": "Se devuelven las compras del periodo con su detalle.",
+      "ocl": "result->forAll(r | purchase.allInstances()->exists(p | p.purchase_datetime >= start_date and p.purchase_datetime <= end_date and r.purchase_datetime = p.purchase_datetime and r.supplier_name = p.supplier.name and r.total = p.total))"
+     }
+    ]
+   },
+   {
+    "identificador": "OP-26",
+    "nombre": "inventory_report",
+    "origen_cim": "HU-11",
+    "otras_historias": [],
+    "entidad_propietaria": "product",
+    "descripcion": "Emite el reporte de inventario valorado: por llanta la existencia en cantidad y su valor, con el total del inventario valorado.",
+    "entradas": [],
+    "salida": "Por llanta la existencia en cantidad y su valor, con el total del inventario valorado.",
+    "salida_es_coleccion": true,
+    "naturaleza": "listado",
+    "resultado": [
+     {
+      "nombre": "code",
+      "tipo_logico": "texto",
+      "descripcion": "Código de la llanta."
+     },
+     {
+      "nombre": "stock",
+      "tipo_logico": "entero",
+      "descripcion": "Existencia en cantidad de la llanta."
+     },
+     {
+      "nombre": "stock_value",
+      "tipo_logico": "decimal",
+      "descripcion": "Valor de la existencia, existencia por costo promedio."
+     }
+    ],
+    "precondiciones": [
+     {
+      "texto": "No hay condiciones previas.",
+      "ocl": "true"
+     }
+    ],
+    "postcondiciones": [
+     {
+      "texto": "Se devuelve por llanta la existencia en cantidad y su valor.",
+      "ocl": "result->forAll(r | product.allInstances()->exists(p | r.code = p.code and r.stock = p.stock and r.stock_value = p.stock * p.weighted_average_cost))"
+     }
+    ]
+   }
+  ]
+ }
+}

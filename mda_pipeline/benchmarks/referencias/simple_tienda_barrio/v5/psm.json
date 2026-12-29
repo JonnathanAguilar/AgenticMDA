@@ -1,0 +1,1908 @@
+{
+  "estilo_arquitectonico": "por_capas",
+  "estructura_directorios": [
+    "app/main.py",
+    "app/models/category.py",
+    "app/models/product.py",
+    "app/models/movement.py",
+    "app/models/system_user.py",
+    "app/services/register_category.py",
+    "app/services/list_categories.py",
+    "app/services/update_category.py",
+    "app/services/delete_category.py",
+    "app/services/register_product.py",
+    "app/services/list_products.py",
+    "app/services/update_product.py",
+    "app/services/delete_product.py",
+    "app/services/register_entry.py",
+    "app/services/register_exit.py",
+    "app/services/list_products_by_category.py",
+    "app/services/list_movements_by_product.py",
+    "app/services/get_category.py",
+    "app/services/get_product.py",
+    "app/services/register_system_user.py",
+    "app/services/list_system_users.py",
+    "app/services/get_system_user.py",
+    "app/services/update_system_user.py",
+    "app/services/delete_system_user.py"
+  ],
+  "justificacion_pila": "Derivado del PIM sin modelo de lenguaje (ADR-029): una tabla por entidad con clave SERIAL, claves foraneas desde las relaciones, restricciones desde el identificador natural, las enumeraciones y las invariantes, y una ruta por operacion segun su naturaleza.",
+  "marcas": {
+    "claves": {},
+    "columnas": {},
+    "tacticas_retiradas": []
+  },
+  "modelo_logico": {
+    "entidades": [
+      {
+        "atributos": [
+          {
+            "descripcion": "Nombre de la categoría; identifica el rubro y no puede repetirse.",
+            "longitud_maxima": 80,
+            "longitud_minima": 1,
+            "nombre": "name",
+            "obligatorio": true,
+            "tipo_logico": "texto",
+            "valor_inicial": null,
+            "valores_admitidos": []
+          }
+        ],
+        "descripcion": "Agrupación a la que pertenece un producto (útiles escolares, regalos, etc.). Solo interesa su nombre, que no puede repetirse.",
+        "identificador": "category",
+        "identificador_natural": [
+          "name"
+        ],
+        "invariantes": [
+          {
+            "ocl": "category.allInstances()->isUnique(c | c.name)",
+            "origen_cim": "RN-01",
+            "texto": "El nombre de la categoría no puede repetirse entre categorías."
+          }
+        ]
+      },
+      {
+        "atributos": [
+          {
+            "descripcion": "Código único del producto dentro de la tienda.",
+            "longitud_maxima": 40,
+            "longitud_minima": 1,
+            "nombre": "product_code",
+            "obligatorio": true,
+            "tipo_logico": "texto",
+            "valor_inicial": null,
+            "valores_admitidos": []
+          },
+          {
+            "descripcion": "Nombre del artículo de bazar o papelería.",
+            "longitud_maxima": 120,
+            "longitud_minima": 1,
+            "nombre": "name",
+            "obligatorio": true,
+            "tipo_logico": "texto",
+            "valor_inicial": null,
+            "valores_admitidos": []
+          },
+          {
+            "descripcion": "Precio de venta de una unidad del producto.",
+            "longitud_maxima": null,
+            "longitud_minima": null,
+            "nombre": "sale_price",
+            "obligatorio": true,
+            "tipo_logico": "decimal",
+            "valor_inicial": null,
+            "valores_admitidos": []
+          },
+          {
+            "descripcion": "Unidades disponibles del producto en un momento dado.",
+            "longitud_maxima": null,
+            "longitud_minima": null,
+            "nombre": "stock",
+            "obligatorio": true,
+            "tipo_logico": "entero",
+            "valor_inicial": "0",
+            "valores_admitidos": []
+          }
+        ],
+        "descripcion": "Artículo de bazar o papelería que la tienda vende y controla, identificado por un código único y descrito por nombre, precio de venta, categoría y unidades disponibles.",
+        "identificador": "product",
+        "identificador_natural": [
+          "product_code"
+        ],
+        "invariantes": [
+          {
+            "ocl": "product.allInstances()->isUnique(p | p.product_code)",
+            "origen_cim": "RN-02",
+            "texto": "El código del producto es único entre todos los productos."
+          },
+          {
+            "ocl": "self.stock >= 0",
+            "origen_cim": "RN-07",
+            "texto": "La existencia del producto nunca puede ser negativa."
+          }
+        ]
+      },
+      {
+        "atributos": [
+          {
+            "descripcion": "Indica si el movimiento es una entrada o una salida de mercadería.",
+            "longitud_maxima": null,
+            "longitud_minima": null,
+            "nombre": "movement_type",
+            "obligatorio": true,
+            "tipo_logico": "enumeracion",
+            "valor_inicial": null,
+            "valores_admitidos": [
+              "entrada",
+              "salida"
+            ]
+          },
+          {
+            "descripcion": "Número de unidades que entran o salen en el movimiento; siempre mayor que cero.",
+            "longitud_maxima": null,
+            "longitud_minima": null,
+            "nombre": "movement_quantity",
+            "obligatorio": true,
+            "tipo_logico": "entero",
+            "valor_inicial": null,
+            "valores_admitidos": []
+          },
+          {
+            "descripcion": "Fecha en que se produce la entrada o salida de mercadería.",
+            "longitud_maxima": null,
+            "longitud_minima": null,
+            "nombre": "movement_date",
+            "obligatorio": true,
+            "tipo_logico": "fecha",
+            "valor_inicial": "ahora",
+            "valores_admitidos": []
+          }
+        ],
+        "descripcion": "Registro de una entrada o salida de mercadería de un producto, con su tipo, cantidad, fecha y el usuario que lo registró.",
+        "identificador": "movement",
+        "identificador_natural": [],
+        "invariantes": [
+          {
+            "ocl": "self.movement_quantity > 0",
+            "origen_cim": "RN-04",
+            "texto": "La cantidad del movimiento siempre es mayor que cero."
+          }
+        ]
+      },
+      {
+        "atributos": [
+          {
+            "descripcion": "Nombre de usuario con el que la persona ingresa al sistema.",
+            "longitud_maxima": 40,
+            "longitud_minima": 3,
+            "nombre": "username",
+            "obligatorio": true,
+            "tipo_logico": "texto",
+            "valor_inicial": null,
+            "valores_admitidos": []
+          },
+          {
+            "descripcion": "Nombre completo del personal de la tienda.",
+            "longitud_maxima": 120,
+            "longitud_minima": 3,
+            "nombre": "full_name",
+            "obligatorio": true,
+            "tipo_logico": "texto",
+            "valor_inicial": null,
+            "valores_admitidos": []
+          }
+        ],
+        "descripcion": "Persona de la tienda que ingresa con sus propias credenciales y queda identificada como responsable de los movimientos que registra.",
+        "identificador": "system_user",
+        "identificador_natural": [
+          "username"
+        ],
+        "invariantes": [
+          {
+            "ocl": "system_user.allInstances()->isUnique(u | u.username)",
+            "origen_cim": "RN-10",
+            "texto": "Cada usuario del sistema se identifica con un nombre de usuario propio y no repetido."
+          }
+        ]
+      }
+    ],
+    "operaciones": [
+      {
+        "descripcion": "Registra una nueva categoría de productos con su nombre, rechazando el nombre si ya existe.",
+        "entidad_propietaria": "category",
+        "entradas": [
+          {
+            "coincidencia": null,
+            "descripcion": "Nombre de la nueva categoría.",
+            "nombre": "name",
+            "obligatorio": true,
+            "tipo_elemento": null,
+            "tipo_logico": "texto"
+          }
+        ],
+        "identificador": "OP-01",
+        "naturaleza": "creacion",
+        "nombre": "register_category",
+        "origen_cim": "HU-01",
+        "otras_historias": [],
+        "postcondiciones": [
+          {
+            "ocl": "self.name = name",
+            "texto": "La categoría queda registrada con el nombre indicado."
+          }
+        ],
+        "precondiciones": [
+          {
+            "ocl": "category.allInstances()->forAll(c | c.name <> name)",
+            "texto": "No debe existir otra categoría con el mismo nombre."
+          }
+        ],
+        "resultado": [],
+        "salida": "La categoría registrada.",
+        "salida_es_coleccion": false
+      },
+      {
+        "descripcion": "Devuelve la lista de categorías registradas.",
+        "entidad_propietaria": "category",
+        "entradas": [],
+        "identificador": "OP-02",
+        "naturaleza": "listado",
+        "nombre": "list_categories",
+        "origen_cim": "HU-01",
+        "otras_historias": [],
+        "postcondiciones": [
+          {
+            "ocl": "result->forAll(c | category.allInstances()->includes(c))",
+            "texto": "Se devuelven todas las categorías registradas."
+          }
+        ],
+        "precondiciones": [
+          {
+            "ocl": "true",
+            "texto": "No requiere condiciones previas."
+          }
+        ],
+        "resultado": [],
+        "salida": "Lista de categorías con su nombre.",
+        "salida_es_coleccion": true
+      },
+      {
+        "descripcion": "Modifica el nombre de una categoría existente, sin permitir duplicados.",
+        "entidad_propietaria": "category",
+        "entradas": [
+          {
+            "coincidencia": null,
+            "descripcion": "Identificador de la categoría a modificar.",
+            "nombre": "category_id",
+            "obligatorio": true,
+            "tipo_elemento": null,
+            "tipo_logico": "referencia"
+          },
+          {
+            "coincidencia": null,
+            "descripcion": "Nuevo nombre de la categoría.",
+            "nombre": "name",
+            "obligatorio": true,
+            "tipo_elemento": null,
+            "tipo_logico": "texto"
+          }
+        ],
+        "identificador": "OP-03",
+        "naturaleza": "actualizacion",
+        "nombre": "update_category",
+        "origen_cim": "HU-01",
+        "otras_historias": [],
+        "postcondiciones": [
+          {
+            "ocl": "self.name = name",
+            "texto": "La categoría queda con el nuevo nombre."
+          }
+        ],
+        "precondiciones": [
+          {
+            "ocl": "category.allInstances()->forAll(c | c.name <> name or c = self)",
+            "texto": "Ninguna otra categoría puede tener ya ese nombre."
+          }
+        ],
+        "resultado": [],
+        "salida": "La categoría modificada.",
+        "salida_es_coleccion": false
+      },
+      {
+        "descripcion": "Da de baja una categoría existente.",
+        "entidad_propietaria": "category",
+        "entradas": [
+          {
+            "coincidencia": null,
+            "descripcion": "Identificador de la categoría a dar de baja.",
+            "nombre": "category_id",
+            "obligatorio": true,
+            "tipo_elemento": null,
+            "tipo_logico": "referencia"
+          }
+        ],
+        "identificador": "OP-04",
+        "naturaleza": "eliminacion",
+        "nombre": "delete_category",
+        "origen_cim": "HU-01",
+        "otras_historias": [],
+        "postcondiciones": [
+          {
+            "ocl": "category.allInstances()->excludes(self)",
+            "texto": "La categoría deja de existir en el sistema."
+          }
+        ],
+        "precondiciones": [
+          {
+            "ocl": "category.allInstances()->includes(self)",
+            "texto": "La categoría existe."
+          },
+          {
+            "ocl": "product.allInstances()->select(x | x.category = self)->isEmpty()",
+            "texto": "Ningun registro de product usa este category."
+          }
+        ],
+        "resultado": [],
+        "salida": "Confirmación de la baja de la categoría.",
+        "salida_es_coleccion": false
+      },
+      {
+        "descripcion": "Registra un nuevo producto con código único, nombre, precio de venta, categoría obligatoria y existencia inicial.",
+        "entidad_propietaria": "product",
+        "entradas": [
+          {
+            "coincidencia": null,
+            "descripcion": "Código único del producto.",
+            "nombre": "product_code",
+            "obligatorio": true,
+            "tipo_elemento": null,
+            "tipo_logico": "texto"
+          },
+          {
+            "coincidencia": null,
+            "descripcion": "Nombre del producto.",
+            "nombre": "name",
+            "obligatorio": true,
+            "tipo_elemento": null,
+            "tipo_logico": "texto"
+          },
+          {
+            "coincidencia": null,
+            "descripcion": "Precio de venta de una unidad.",
+            "nombre": "sale_price",
+            "obligatorio": true,
+            "tipo_elemento": null,
+            "tipo_logico": "decimal"
+          },
+          {
+            "coincidencia": null,
+            "descripcion": "Categoría a la que pertenece el producto.",
+            "nombre": "category_id",
+            "obligatorio": true,
+            "tipo_elemento": null,
+            "tipo_logico": "referencia"
+          },
+          {
+            "coincidencia": null,
+            "descripcion": "Unidades disponibles con que nace el producto.",
+            "nombre": "stock",
+            "obligatorio": true,
+            "tipo_elemento": null,
+            "tipo_logico": "entero"
+          }
+        ],
+        "identificador": "OP-05",
+        "naturaleza": "creacion",
+        "nombre": "register_product",
+        "origen_cim": "HU-02",
+        "otras_historias": [],
+        "postcondiciones": [
+          {
+            "ocl": "self.product_code = product_code and self.name = name and self.sale_price = sale_price and self.stock = stock",
+            "texto": "El producto queda registrado con su código, nombre, precio y existencia inicial."
+          },
+          {
+            "ocl": "self.category = category_id",
+            "texto": "El producto queda asociado a la categoría elegida."
+          }
+        ],
+        "precondiciones": [
+          {
+            "ocl": "product.allInstances()->forAll(p | p.product_code <> product_code)",
+            "texto": "No debe existir otro producto con el mismo código."
+          },
+          {
+            "ocl": "category.allInstances()->exists(c | c = category_id)",
+            "texto": "Debe indicarse una categoría existente para el producto."
+          },
+          {
+            "ocl": "stock >= 0",
+            "texto": "La existencia inicial no puede ser negativa."
+          }
+        ],
+        "resultado": [],
+        "salida": "El producto registrado.",
+        "salida_es_coleccion": false
+      },
+      {
+        "descripcion": "Devuelve la lista de productos registrados con sus datos y existencia.",
+        "entidad_propietaria": "product",
+        "entradas": [],
+        "identificador": "OP-06",
+        "naturaleza": "listado",
+        "nombre": "list_products",
+        "origen_cim": "HU-02",
+        "otras_historias": [],
+        "postcondiciones": [
+          {
+            "ocl": "result->forAll(p | product.allInstances()->includes(p))",
+            "texto": "Se devuelven todos los productos registrados."
+          }
+        ],
+        "precondiciones": [
+          {
+            "ocl": "true",
+            "texto": "No requiere condiciones previas."
+          }
+        ],
+        "resultado": [],
+        "salida": "Lista de productos con código, nombre, precio, categoría y existencia.",
+        "salida_es_coleccion": true
+      },
+      {
+        "descripcion": "Modifica los datos de un producto existente: código, nombre, precio de venta, categoría y existencia.",
+        "entidad_propietaria": "product",
+        "entradas": [
+          {
+            "coincidencia": null,
+            "descripcion": "Identificador del producto a modificar.",
+            "nombre": "product_id",
+            "obligatorio": true,
+            "tipo_elemento": null,
+            "tipo_logico": "referencia"
+          },
+          {
+            "coincidencia": null,
+            "descripcion": "Código único del producto.",
+            "nombre": "product_code",
+            "obligatorio": true,
+            "tipo_elemento": null,
+            "tipo_logico": "texto"
+          },
+          {
+            "coincidencia": null,
+            "descripcion": "Nombre del producto.",
+            "nombre": "name",
+            "obligatorio": true,
+            "tipo_elemento": null,
+            "tipo_logico": "texto"
+          },
+          {
+            "coincidencia": null,
+            "descripcion": "Precio de venta de una unidad.",
+            "nombre": "sale_price",
+            "obligatorio": true,
+            "tipo_elemento": null,
+            "tipo_logico": "decimal"
+          },
+          {
+            "coincidencia": null,
+            "descripcion": "Categoría a la que pertenece el producto.",
+            "nombre": "category_id",
+            "obligatorio": true,
+            "tipo_elemento": null,
+            "tipo_logico": "referencia"
+          },
+          {
+            "coincidencia": null,
+            "descripcion": "Unidades disponibles del producto.",
+            "nombre": "stock",
+            "obligatorio": true,
+            "tipo_elemento": null,
+            "tipo_logico": "entero"
+          }
+        ],
+        "identificador": "OP-07",
+        "naturaleza": "actualizacion",
+        "nombre": "update_product",
+        "origen_cim": "HU-02",
+        "otras_historias": [],
+        "postcondiciones": [
+          {
+            "ocl": "self.product_code = product_code and self.name = name and self.sale_price = sale_price and self.stock = stock",
+            "texto": "El producto queda con los datos indicados."
+          },
+          {
+            "ocl": "self.category = category_id",
+            "texto": "El producto queda asociado a la categoría elegida."
+          }
+        ],
+        "precondiciones": [
+          {
+            "ocl": "product.allInstances()->forAll(p | p.product_code <> product_code or p = self)",
+            "texto": "Ningún otro producto puede tener ya ese código."
+          },
+          {
+            "ocl": "category.allInstances()->exists(c | c = category_id)",
+            "texto": "Debe indicarse una categoría existente para el producto."
+          },
+          {
+            "ocl": "stock >= 0",
+            "texto": "La existencia no puede ser negativa."
+          }
+        ],
+        "resultado": [],
+        "salida": "El producto modificado.",
+        "salida_es_coleccion": false
+      },
+      {
+        "descripcion": "Da de baja un producto existente.",
+        "entidad_propietaria": "product",
+        "entradas": [
+          {
+            "coincidencia": null,
+            "descripcion": "Identificador del producto a dar de baja.",
+            "nombre": "product_id",
+            "obligatorio": true,
+            "tipo_elemento": null,
+            "tipo_logico": "referencia"
+          }
+        ],
+        "identificador": "OP-08",
+        "naturaleza": "eliminacion",
+        "nombre": "delete_product",
+        "origen_cim": "HU-02",
+        "otras_historias": [],
+        "postcondiciones": [
+          {
+            "ocl": "product.allInstances()->excludes(self)",
+            "texto": "El producto deja de existir en el sistema."
+          }
+        ],
+        "precondiciones": [
+          {
+            "ocl": "product.allInstances()->includes(self)",
+            "texto": "El producto existe."
+          },
+          {
+            "ocl": "movement.allInstances()->select(x | x.product = self)->isEmpty()",
+            "texto": "Ningun registro de movement usa este product."
+          }
+        ],
+        "resultado": [],
+        "salida": "Confirmación de la baja del producto.",
+        "salida_es_coleccion": false
+      },
+      {
+        "descripcion": "Registra una entrada de mercadería de un producto con su cantidad y fecha, y aumenta la existencia del producto.",
+        "entidad_propietaria": "movement",
+        "entradas": [
+          {
+            "coincidencia": null,
+            "descripcion": "Producto que ingresa a la tienda.",
+            "nombre": "product_id",
+            "obligatorio": true,
+            "tipo_elemento": null,
+            "tipo_logico": "referencia"
+          },
+          {
+            "coincidencia": null,
+            "descripcion": "Unidades que entran; debe ser mayor que cero.",
+            "nombre": "movement_quantity",
+            "obligatorio": true,
+            "tipo_elemento": null,
+            "tipo_logico": "entero"
+          },
+          {
+            "coincidencia": null,
+            "descripcion": "Fecha en que se produce la entrada.",
+            "nombre": "movement_date",
+            "obligatorio": true,
+            "tipo_elemento": null,
+            "tipo_logico": "fecha"
+          },
+          {
+            "coincidencia": null,
+            "descripcion": "Usuario del sistema que registra el movimiento.",
+            "nombre": "system_user_id",
+            "obligatorio": true,
+            "tipo_elemento": null,
+            "tipo_logico": "referencia"
+          }
+        ],
+        "identificador": "OP-09",
+        "naturaleza": "creacion",
+        "nombre": "register_entry",
+        "origen_cim": "HU-03",
+        "otras_historias": [],
+        "postcondiciones": [
+          {
+            "ocl": "self.movement_type = 'entrada' and self.movement_quantity = movement_quantity and self.movement_date = movement_date",
+            "texto": "El movimiento queda registrado como entrada con su cantidad y fecha."
+          },
+          {
+            "ocl": "self.product = product_id and self.system_user = system_user_id",
+            "texto": "El movimiento queda asociado al producto y al usuario que lo registró."
+          },
+          {
+            "ocl": "product.allInstances()->any(p | p = product_id).stock = product.allInstances()->any(p | p = product_id).stock@pre + movement_quantity",
+            "texto": "La existencia del producto sube en la cantidad indicada."
+          }
+        ],
+        "precondiciones": [
+          {
+            "ocl": "movement_quantity > 0",
+            "texto": "La cantidad debe ser mayor que cero."
+          },
+          {
+            "ocl": "product.allInstances()->exists(p | p = product_id)",
+            "texto": "El producto indicado debe existir."
+          },
+          {
+            "ocl": "system_user.allInstances()->exists(u | u = system_user_id)",
+            "texto": "El usuario que registra debe existir en el sistema."
+          }
+        ],
+        "resultado": [],
+        "salida": "El movimiento de entrada registrado.",
+        "salida_es_coleccion": false
+      },
+      {
+        "descripcion": "Registra una salida de mercadería de un producto con su cantidad y fecha, y disminuye la existencia del producto sin dejarla negativa.",
+        "entidad_propietaria": "movement",
+        "entradas": [
+          {
+            "coincidencia": null,
+            "descripcion": "Producto que sale de la tienda.",
+            "nombre": "product_id",
+            "obligatorio": true,
+            "tipo_elemento": null,
+            "tipo_logico": "referencia"
+          },
+          {
+            "coincidencia": null,
+            "descripcion": "Unidades que salen; debe ser mayor que cero.",
+            "nombre": "movement_quantity",
+            "obligatorio": true,
+            "tipo_elemento": null,
+            "tipo_logico": "entero"
+          },
+          {
+            "coincidencia": null,
+            "descripcion": "Fecha en que se produce la salida.",
+            "nombre": "movement_date",
+            "obligatorio": true,
+            "tipo_elemento": null,
+            "tipo_logico": "fecha"
+          },
+          {
+            "coincidencia": null,
+            "descripcion": "Usuario del sistema que registra el movimiento.",
+            "nombre": "system_user_id",
+            "obligatorio": true,
+            "tipo_elemento": null,
+            "tipo_logico": "referencia"
+          }
+        ],
+        "identificador": "OP-10",
+        "naturaleza": "creacion",
+        "nombre": "register_exit",
+        "origen_cim": "HU-04",
+        "otras_historias": [
+          "HU-05"
+        ],
+        "postcondiciones": [
+          {
+            "ocl": "self.movement_type = 'salida' and self.movement_quantity = movement_quantity and self.movement_date = movement_date",
+            "texto": "El movimiento queda registrado como salida con su cantidad y fecha."
+          },
+          {
+            "ocl": "self.product = product_id and self.system_user = system_user_id",
+            "texto": "El movimiento queda asociado al producto y al usuario que lo registró."
+          },
+          {
+            "ocl": "product.allInstances()->any(p | p = product_id).stock = product.allInstances()->any(p | p = product_id).stock@pre - movement_quantity",
+            "texto": "La existencia del producto baja en la cantidad indicada, pudiendo quedar en cero."
+          }
+        ],
+        "precondiciones": [
+          {
+            "ocl": "movement_quantity > 0",
+            "texto": "La cantidad debe ser mayor que cero."
+          },
+          {
+            "ocl": "product.allInstances()->exists(p | p = product_id)",
+            "texto": "El producto indicado debe existir."
+          },
+          {
+            "ocl": "product.allInstances()->any(p | p = product_id).stock >= movement_quantity",
+            "texto": "Debe haber unidades suficientes: la cantidad no puede superar la existencia actual del producto."
+          },
+          {
+            "ocl": "system_user.allInstances()->exists(u | u = system_user_id)",
+            "texto": "El usuario que registra debe existir en el sistema."
+          }
+        ],
+        "resultado": [],
+        "salida": "El movimiento de salida registrado.",
+        "salida_es_coleccion": false
+      },
+      {
+        "descripcion": "Devuelve la lista de productos que pertenecen a una categoría elegida; si no hay, la lista queda vacía.",
+        "entidad_propietaria": "product",
+        "entradas": [
+          {
+            "coincidencia": null,
+            "descripcion": "Categoría cuyos productos se quieren consultar.",
+            "nombre": "category_id",
+            "obligatorio": true,
+            "tipo_elemento": null,
+            "tipo_logico": "referencia"
+          }
+        ],
+        "identificador": "OP-11",
+        "naturaleza": "listado",
+        "nombre": "list_products_by_category",
+        "origen_cim": "HU-06",
+        "otras_historias": [],
+        "postcondiciones": [
+          {
+            "ocl": "result->forAll(p | p.category = category_id)",
+            "texto": "Se devuelven únicamente los productos que pertenecen a la categoría elegida."
+          }
+        ],
+        "precondiciones": [
+          {
+            "ocl": "category.allInstances()->exists(c | c = category_id)",
+            "texto": "La categoría indicada debe existir."
+          }
+        ],
+        "resultado": [],
+        "salida": "Lista de productos de la categoría con sus datos.",
+        "salida_es_coleccion": true
+      },
+      {
+        "descripcion": "Devuelve el historial de movimientos registrados de un producto elegido, con tipo, cantidad y fecha; si no hay, la lista queda vacía.",
+        "entidad_propietaria": "movement",
+        "entradas": [
+          {
+            "coincidencia": null,
+            "descripcion": "Producto cuyo historial de movimientos se quiere consultar.",
+            "nombre": "product_id",
+            "obligatorio": true,
+            "tipo_elemento": null,
+            "tipo_logico": "referencia"
+          }
+        ],
+        "identificador": "OP-12",
+        "naturaleza": "listado",
+        "nombre": "list_movements_by_product",
+        "origen_cim": "HU-07",
+        "otras_historias": [],
+        "postcondiciones": [
+          {
+            "ocl": "result->forAll(m | m.product = product_id)",
+            "texto": "Se devuelven únicamente los movimientos del producto elegido."
+          }
+        ],
+        "precondiciones": [
+          {
+            "ocl": "product.allInstances()->exists(p | p = product_id)",
+            "texto": "El producto indicado debe existir."
+          }
+        ],
+        "resultado": [],
+        "salida": "Lista de movimientos del producto con tipo, cantidad y fecha.",
+        "salida_es_coleccion": true
+      },
+      {
+        "descripcion": "Gestion basica del catalogo (patron P1, derivada): Devuelve un category por su identificador.",
+        "entidad_propietaria": "category",
+        "entradas": [
+          {
+            "coincidencia": null,
+            "descripcion": "Identificador del registro de category.",
+            "nombre": "category_id",
+            "obligatorio": true,
+            "tipo_elemento": null,
+            "tipo_logico": "referencia"
+          }
+        ],
+        "identificador": "OP-13",
+        "naturaleza": "consulta",
+        "nombre": "get_category",
+        "origen_cim": "HU-01",
+        "otras_historias": [],
+        "postcondiciones": [
+          {
+            "ocl": "result = self",
+            "texto": "Se devuelve el category pedido."
+          }
+        ],
+        "precondiciones": [
+          {
+            "ocl": "true",
+            "texto": "No requiere condiciones previas."
+          }
+        ],
+        "resultado": [],
+        "salida": "El category pedido.",
+        "salida_es_coleccion": false
+      },
+      {
+        "descripcion": "Gestion basica del catalogo (patron P1, derivada): Devuelve un product por su identificador.",
+        "entidad_propietaria": "product",
+        "entradas": [
+          {
+            "coincidencia": null,
+            "descripcion": "Identificador del registro de product.",
+            "nombre": "product_id",
+            "obligatorio": true,
+            "tipo_elemento": null,
+            "tipo_logico": "referencia"
+          }
+        ],
+        "identificador": "OP-14",
+        "naturaleza": "consulta",
+        "nombre": "get_product",
+        "origen_cim": "HU-02",
+        "otras_historias": [],
+        "postcondiciones": [
+          {
+            "ocl": "result = self",
+            "texto": "Se devuelve el product pedido."
+          }
+        ],
+        "precondiciones": [
+          {
+            "ocl": "true",
+            "texto": "No requiere condiciones previas."
+          }
+        ],
+        "resultado": [],
+        "salida": "El product pedido.",
+        "salida_es_coleccion": false
+      },
+      {
+        "descripcion": "Gestion basica del catalogo (patron P1, derivada): Registra un system_user nuevo.",
+        "entidad_propietaria": "system_user",
+        "entradas": [
+          {
+            "coincidencia": null,
+            "descripcion": "Nombre de usuario con el que la persona ingresa al sistema.",
+            "nombre": "username",
+            "obligatorio": true,
+            "tipo_elemento": null,
+            "tipo_logico": "texto"
+          },
+          {
+            "coincidencia": null,
+            "descripcion": "Nombre completo del personal de la tienda.",
+            "nombre": "full_name",
+            "obligatorio": true,
+            "tipo_elemento": null,
+            "tipo_logico": "texto"
+          }
+        ],
+        "identificador": "OP-15",
+        "naturaleza": "creacion",
+        "nombre": "register_system_user",
+        "origen_cim": "HU-03",
+        "otras_historias": [],
+        "postcondiciones": [
+          {
+            "ocl": "self.username = username",
+            "texto": "Queda guardado el valor de username."
+          },
+          {
+            "ocl": "self.full_name = full_name",
+            "texto": "Queda guardado el valor de full_name."
+          }
+        ],
+        "precondiciones": [
+          {
+            "ocl": "true",
+            "texto": "No requiere condiciones previas."
+          }
+        ],
+        "resultado": [],
+        "salida": "El system_user registrado.",
+        "salida_es_coleccion": false
+      },
+      {
+        "descripcion": "Gestion basica del catalogo (patron P1, derivada): Devuelve todos los registros de system_user.",
+        "entidad_propietaria": "system_user",
+        "entradas": [],
+        "identificador": "OP-16",
+        "naturaleza": "listado",
+        "nombre": "list_system_users",
+        "origen_cim": "HU-03",
+        "otras_historias": [],
+        "postcondiciones": [
+          {
+            "ocl": "result->forAll(x | system_user.allInstances()->includes(x))",
+            "texto": "Se devuelven todos los registros de system_user."
+          }
+        ],
+        "precondiciones": [
+          {
+            "ocl": "true",
+            "texto": "No requiere condiciones previas."
+          }
+        ],
+        "resultado": [],
+        "salida": "Lista de system_user.",
+        "salida_es_coleccion": true
+      },
+      {
+        "descripcion": "Gestion basica del catalogo (patron P1, derivada): Devuelve un system_user por su identificador.",
+        "entidad_propietaria": "system_user",
+        "entradas": [
+          {
+            "coincidencia": null,
+            "descripcion": "Identificador del registro de system_user.",
+            "nombre": "system_user_id",
+            "obligatorio": true,
+            "tipo_elemento": null,
+            "tipo_logico": "referencia"
+          }
+        ],
+        "identificador": "OP-17",
+        "naturaleza": "consulta",
+        "nombre": "get_system_user",
+        "origen_cim": "HU-03",
+        "otras_historias": [],
+        "postcondiciones": [
+          {
+            "ocl": "result = self",
+            "texto": "Se devuelve el system_user pedido."
+          }
+        ],
+        "precondiciones": [
+          {
+            "ocl": "true",
+            "texto": "No requiere condiciones previas."
+          }
+        ],
+        "resultado": [],
+        "salida": "El system_user pedido.",
+        "salida_es_coleccion": false
+      },
+      {
+        "descripcion": "Gestion basica del catalogo (patron P1, derivada): Modifica los datos de un system_user.",
+        "entidad_propietaria": "system_user",
+        "entradas": [
+          {
+            "coincidencia": null,
+            "descripcion": "Identificador del registro de system_user.",
+            "nombre": "system_user_id",
+            "obligatorio": true,
+            "tipo_elemento": null,
+            "tipo_logico": "referencia"
+          },
+          {
+            "coincidencia": null,
+            "descripcion": "Nombre de usuario con el que la persona ingresa al sistema.",
+            "nombre": "username",
+            "obligatorio": true,
+            "tipo_elemento": null,
+            "tipo_logico": "texto"
+          },
+          {
+            "coincidencia": null,
+            "descripcion": "Nombre completo del personal de la tienda.",
+            "nombre": "full_name",
+            "obligatorio": true,
+            "tipo_elemento": null,
+            "tipo_logico": "texto"
+          }
+        ],
+        "identificador": "OP-18",
+        "naturaleza": "actualizacion",
+        "nombre": "update_system_user",
+        "origen_cim": "HU-03",
+        "otras_historias": [],
+        "postcondiciones": [
+          {
+            "ocl": "self.username = username",
+            "texto": "Queda guardado el valor de username."
+          },
+          {
+            "ocl": "self.full_name = full_name",
+            "texto": "Queda guardado el valor de full_name."
+          }
+        ],
+        "precondiciones": [
+          {
+            "ocl": "true",
+            "texto": "No requiere condiciones previas."
+          }
+        ],
+        "resultado": [],
+        "salida": "El system_user modificado.",
+        "salida_es_coleccion": false
+      },
+      {
+        "descripcion": "Gestion basica del catalogo (patron P1, derivada): Da de baja un system_user que ningun documento usa.",
+        "entidad_propietaria": "system_user",
+        "entradas": [
+          {
+            "coincidencia": null,
+            "descripcion": "Identificador del registro de system_user.",
+            "nombre": "system_user_id",
+            "obligatorio": true,
+            "tipo_elemento": null,
+            "tipo_logico": "referencia"
+          }
+        ],
+        "identificador": "OP-19",
+        "naturaleza": "eliminacion",
+        "nombre": "delete_system_user",
+        "origen_cim": "HU-03",
+        "otras_historias": [],
+        "postcondiciones": [
+          {
+            "ocl": "system_user.allInstances()->excludes(self)",
+            "texto": "El system_user deja de existir."
+          }
+        ],
+        "precondiciones": [
+          {
+            "ocl": "movement.allInstances()->select(x | x.system_user = self)->isEmpty()",
+            "texto": "Ningun registro de movement usa este system_user."
+          }
+        ],
+        "resultado": [],
+        "salida": "Confirmacion de la baja.",
+        "salida_es_coleccion": false
+      }
+    ],
+    "relaciones": [
+      {
+        "cardinalidad": "muchos_a_uno",
+        "descripcion": "Cada producto pertenece a una categoría; una categoría agrupa muchos productos.",
+        "destino": "category",
+        "identificador": "REL-01",
+        "obligatoria": true,
+        "origen": "product"
+      },
+      {
+        "cardinalidad": "muchos_a_uno",
+        "descripcion": "Cada movimiento se refiere a un producto; un producto tiene muchos movimientos.",
+        "destino": "product",
+        "identificador": "REL-02",
+        "obligatoria": true,
+        "origen": "movement"
+      },
+      {
+        "cardinalidad": "muchos_a_uno",
+        "descripcion": "Cada movimiento queda asociado al usuario del sistema que lo registró; un usuario registra muchos movimientos.",
+        "destino": "system_user",
+        "identificador": "REL-03",
+        "obligatoria": true,
+        "origen": "movement"
+      }
+    ],
+    "resumen": "Modelo lógico del control de inventario de la tienda de barrio de bazar y papelería. El sistema organiza los productos en categorías de nombre único; cada producto tiene código único, nombre, precio de venta, categoría obligatoria y existencia (stock) que nunca puede ser negativa. Cada entrada o salida de mercadería se registra como un movimiento con producto, tipo (entrada/salida), cantidad mayor que cero y fecha, dejando constancia del usuario del sistema que lo registró; la existencia sube con las entradas y baja con las salidas, rechazándose cualquier salida que supere las unidades disponibles sin dejar rastro parcial. Se puede consultar la lista de categorías, la lista de productos, los productos de una categoría y el historial de movimientos de un producto."
+  },
+  "pila": "fastapi_postgresql",
+  "politicas": [],
+  "presentacion": {
+    "dominio": "control de inventario para tienda de barrio de bazar y papelería",
+    "etiquetas": {
+      "category": "Categoría",
+      "movement": "Movimiento",
+      "product": "Producto",
+      "system_user": "Usuario del sistema"
+    },
+    "resumen": "La tienda de barrio necesita dejar el cuaderno y llevar el inventario en un sistema: organizar los productos en categorías de nombre único, mantener cada producto con su código único, nombre, precio de venta y unidades disponibles, y registrar cada entrada o salida de mercadería con producto, tipo, cantidad y fecha, de modo que la existencia suba al entrar y baje al salir sin quedar nunca negativa. Además debe poder consultar los productos de una categoría y el historial de movimientos de un producto, dejando constancia de quién registró cada movimiento."
+  },
+  "rnf_sin_tactica": [],
+  "rutas": [
+    {
+      "campos_derivados": [],
+      "codigo_exito": 201,
+      "descripcion": "Registra una nueva categoría de productos con su nombre, rechazando el nombre si ya existe.",
+      "esquema_entrada": [
+        "name"
+      ],
+      "esquema_salida": [
+        "id",
+        "name"
+      ],
+      "metodo": "POST",
+      "origen_pim": "OP-01",
+      "ruta": "/categories"
+    },
+    {
+      "campos_derivados": [],
+      "codigo_exito": 200,
+      "descripcion": "Devuelve la lista de categorías registradas.",
+      "esquema_entrada": [],
+      "esquema_salida": [
+        "id",
+        "name"
+      ],
+      "metodo": "GET",
+      "origen_pim": "OP-02",
+      "ruta": "/categories"
+    },
+    {
+      "campos_derivados": [],
+      "codigo_exito": 200,
+      "descripcion": "Modifica el nombre de una categoría existente, sin permitir duplicados.",
+      "esquema_entrada": [
+        "category_id",
+        "name"
+      ],
+      "esquema_salida": [
+        "id",
+        "name"
+      ],
+      "metodo": "PUT",
+      "origen_pim": "OP-03",
+      "ruta": "/categories/{category_id}"
+    },
+    {
+      "campos_derivados": [],
+      "codigo_exito": 200,
+      "descripcion": "Da de baja una categoría existente.",
+      "esquema_entrada": [
+        "category_id"
+      ],
+      "esquema_salida": [
+        "id",
+        "name"
+      ],
+      "metodo": "DELETE",
+      "origen_pim": "OP-04",
+      "ruta": "/categories/{category_id}"
+    },
+    {
+      "campos_derivados": [],
+      "codigo_exito": 201,
+      "descripcion": "Registra un nuevo producto con código único, nombre, precio de venta, categoría obligatoria y existencia inicial.",
+      "esquema_entrada": [
+        "product_code",
+        "name",
+        "sale_price",
+        "category_id",
+        "stock"
+      ],
+      "esquema_salida": [
+        "id",
+        "product_code",
+        "name",
+        "sale_price",
+        "stock",
+        "category_id"
+      ],
+      "metodo": "POST",
+      "origen_pim": "OP-05",
+      "ruta": "/products"
+    },
+    {
+      "campos_derivados": [],
+      "codigo_exito": 200,
+      "descripcion": "Devuelve la lista de productos registrados con sus datos y existencia.",
+      "esquema_entrada": [],
+      "esquema_salida": [
+        "id",
+        "product_code",
+        "name",
+        "sale_price",
+        "stock",
+        "category_id"
+      ],
+      "metodo": "GET",
+      "origen_pim": "OP-06",
+      "ruta": "/products"
+    },
+    {
+      "campos_derivados": [],
+      "codigo_exito": 200,
+      "descripcion": "Modifica los datos de un producto existente: código, nombre, precio de venta, categoría y existencia.",
+      "esquema_entrada": [
+        "product_id",
+        "product_code",
+        "name",
+        "sale_price",
+        "category_id",
+        "stock"
+      ],
+      "esquema_salida": [
+        "id",
+        "product_code",
+        "name",
+        "sale_price",
+        "stock",
+        "category_id"
+      ],
+      "metodo": "PUT",
+      "origen_pim": "OP-07",
+      "ruta": "/products/{product_id}"
+    },
+    {
+      "campos_derivados": [],
+      "codigo_exito": 200,
+      "descripcion": "Da de baja un producto existente.",
+      "esquema_entrada": [
+        "product_id"
+      ],
+      "esquema_salida": [
+        "id",
+        "product_code",
+        "name",
+        "sale_price",
+        "stock",
+        "category_id"
+      ],
+      "metodo": "DELETE",
+      "origen_pim": "OP-08",
+      "ruta": "/products/{product_id}"
+    },
+    {
+      "campos_derivados": [],
+      "codigo_exito": 201,
+      "descripcion": "Registra una entrada de mercadería de un producto con su cantidad y fecha, y aumenta la existencia del producto.",
+      "esquema_entrada": [
+        "product_id",
+        "movement_quantity",
+        "movement_date",
+        "system_user_id"
+      ],
+      "esquema_salida": [
+        "id",
+        "movement_type",
+        "movement_quantity",
+        "movement_date",
+        "product_id",
+        "system_user_id"
+      ],
+      "metodo": "POST",
+      "origen_pim": "OP-09",
+      "ruta": "/movements"
+    },
+    {
+      "campos_derivados": [],
+      "codigo_exito": 201,
+      "descripcion": "Registra una salida de mercadería de un producto con su cantidad y fecha, y disminuye la existencia del producto sin dejarla negativa.",
+      "esquema_entrada": [
+        "product_id",
+        "movement_quantity",
+        "movement_date",
+        "system_user_id"
+      ],
+      "esquema_salida": [
+        "id",
+        "movement_type",
+        "movement_quantity",
+        "movement_date",
+        "product_id",
+        "system_user_id"
+      ],
+      "metodo": "POST",
+      "origen_pim": "OP-10",
+      "ruta": "/movements/register-exit"
+    },
+    {
+      "campos_derivados": [],
+      "codigo_exito": 200,
+      "descripcion": "Devuelve la lista de productos que pertenecen a una categoría elegida; si no hay, la lista queda vacía.",
+      "esquema_entrada": [
+        "category_id"
+      ],
+      "esquema_salida": [
+        "id",
+        "product_code",
+        "name",
+        "sale_price",
+        "stock",
+        "category_id"
+      ],
+      "metodo": "GET",
+      "origen_pim": "OP-11",
+      "ruta": "/products/list-products-by-category"
+    },
+    {
+      "campos_derivados": [],
+      "codigo_exito": 200,
+      "descripcion": "Devuelve el historial de movimientos registrados de un producto elegido, con tipo, cantidad y fecha; si no hay, la lista queda vacía.",
+      "esquema_entrada": [
+        "product_id"
+      ],
+      "esquema_salida": [
+        "id",
+        "movement_type",
+        "movement_quantity",
+        "movement_date",
+        "product_id",
+        "system_user_id"
+      ],
+      "metodo": "GET",
+      "origen_pim": "OP-12",
+      "ruta": "/movements"
+    },
+    {
+      "campos_derivados": [],
+      "codigo_exito": 200,
+      "descripcion": "Gestion basica del catalogo (patron P1, derivada): Devuelve un category por su identificador.",
+      "esquema_entrada": [
+        "category_id"
+      ],
+      "esquema_salida": [
+        "id",
+        "name"
+      ],
+      "metodo": "GET",
+      "origen_pim": "OP-13",
+      "ruta": "/categories/{category_id}"
+    },
+    {
+      "campos_derivados": [],
+      "codigo_exito": 200,
+      "descripcion": "Gestion basica del catalogo (patron P1, derivada): Devuelve un product por su identificador.",
+      "esquema_entrada": [
+        "product_id"
+      ],
+      "esquema_salida": [
+        "id",
+        "product_code",
+        "name",
+        "sale_price",
+        "stock",
+        "category_id"
+      ],
+      "metodo": "GET",
+      "origen_pim": "OP-14",
+      "ruta": "/products/{product_id}"
+    },
+    {
+      "campos_derivados": [],
+      "codigo_exito": 201,
+      "descripcion": "Gestion basica del catalogo (patron P1, derivada): Registra un system_user nuevo.",
+      "esquema_entrada": [
+        "username",
+        "full_name"
+      ],
+      "esquema_salida": [
+        "id",
+        "username",
+        "full_name"
+      ],
+      "metodo": "POST",
+      "origen_pim": "OP-15",
+      "ruta": "/system-users"
+    },
+    {
+      "campos_derivados": [],
+      "codigo_exito": 200,
+      "descripcion": "Gestion basica del catalogo (patron P1, derivada): Devuelve todos los registros de system_user.",
+      "esquema_entrada": [],
+      "esquema_salida": [
+        "id",
+        "username",
+        "full_name"
+      ],
+      "metodo": "GET",
+      "origen_pim": "OP-16",
+      "ruta": "/system-users"
+    },
+    {
+      "campos_derivados": [],
+      "codigo_exito": 200,
+      "descripcion": "Gestion basica del catalogo (patron P1, derivada): Devuelve un system_user por su identificador.",
+      "esquema_entrada": [
+        "system_user_id"
+      ],
+      "esquema_salida": [
+        "id",
+        "username",
+        "full_name"
+      ],
+      "metodo": "GET",
+      "origen_pim": "OP-17",
+      "ruta": "/system-users/{system_user_id}"
+    },
+    {
+      "campos_derivados": [],
+      "codigo_exito": 200,
+      "descripcion": "Gestion basica del catalogo (patron P1, derivada): Modifica los datos de un system_user.",
+      "esquema_entrada": [
+        "system_user_id",
+        "username",
+        "full_name"
+      ],
+      "esquema_salida": [
+        "id",
+        "username",
+        "full_name"
+      ],
+      "metodo": "PUT",
+      "origen_pim": "OP-18",
+      "ruta": "/system-users/{system_user_id}"
+    },
+    {
+      "campos_derivados": [],
+      "codigo_exito": 200,
+      "descripcion": "Gestion basica del catalogo (patron P1, derivada): Da de baja un system_user que ningun documento usa.",
+      "esquema_entrada": [
+        "system_user_id"
+      ],
+      "esquema_salida": [
+        "id",
+        "username",
+        "full_name"
+      ],
+      "metodo": "DELETE",
+      "origen_pim": "OP-19",
+      "ruta": "/system-users/{system_user_id}"
+    }
+  ],
+  "seguridad": {
+    "duenos": {},
+    "mecanismo": "token_hmac",
+    "permisos": {
+      "OP-01": [
+        "store_clerk",
+        "owner"
+      ],
+      "OP-02": [
+        "store_clerk",
+        "owner"
+      ],
+      "OP-03": [
+        "store_clerk",
+        "owner"
+      ],
+      "OP-04": [
+        "store_clerk",
+        "owner"
+      ],
+      "OP-05": [
+        "store_clerk",
+        "owner"
+      ],
+      "OP-06": [
+        "store_clerk",
+        "owner"
+      ],
+      "OP-07": [
+        "store_clerk",
+        "owner"
+      ],
+      "OP-08": [
+        "store_clerk",
+        "owner"
+      ],
+      "OP-09": [
+        "store_clerk",
+        "owner"
+      ],
+      "OP-10": [
+        "store_clerk",
+        "owner"
+      ],
+      "OP-11": [
+        "store_clerk",
+        "owner"
+      ],
+      "OP-12": [
+        "store_clerk",
+        "owner"
+      ],
+      "OP-13": [
+        "store_clerk",
+        "owner"
+      ],
+      "OP-14": [
+        "store_clerk",
+        "owner"
+      ],
+      "OP-15": [
+        "store_clerk",
+        "owner"
+      ],
+      "OP-16": [
+        "store_clerk",
+        "owner"
+      ],
+      "OP-17": [
+        "store_clerk",
+        "owner"
+      ],
+      "OP-18": [
+        "store_clerk",
+        "owner"
+      ],
+      "OP-19": [
+        "store_clerk",
+        "owner"
+      ]
+    },
+    "roles": [
+      {
+        "identificador": "store_clerk",
+        "nombre": "Dependiente de la tienda"
+      },
+      {
+        "identificador": "owner",
+        "nombre": "Dueño de la tienda"
+      }
+    ]
+  },
+  "tablas": [
+    {
+      "claves_foraneas": [],
+      "columnas": [
+        {
+          "clave_primaria": true,
+          "descripcion": "Identificador interno de category.",
+          "longitud": null,
+          "nombre": "id",
+          "nulable": false,
+          "precision": null,
+          "tipo_sql": "SERIAL",
+          "valor_por_defecto": null
+        },
+        {
+          "clave_primaria": false,
+          "descripcion": "Nombre de la categoría; identifica el rubro y no puede repetirse.",
+          "longitud": 80,
+          "nombre": "name",
+          "nulable": false,
+          "precision": null,
+          "tipo_sql": "VARCHAR",
+          "valor_por_defecto": null
+        }
+      ],
+      "indices": [],
+      "nombre": "categories",
+      "origen_pim": "category",
+      "restricciones": [
+        {
+          "expresion": "char_length(name) >= 1",
+          "nombre": "ck_categories_name_longitud",
+          "origen_cim": null,
+          "tipo": "verificacion"
+        },
+        {
+          "expresion": "name",
+          "nombre": "uq_categories_name",
+          "origen_cim": null,
+          "tipo": "unica"
+        }
+      ]
+    },
+    {
+      "claves_foraneas": [
+        {
+          "al_borrar": "RESTRICT",
+          "columna": "category_id",
+          "columna_referenciada": "id",
+          "tabla_referenciada": "categories"
+        }
+      ],
+      "columnas": [
+        {
+          "clave_primaria": true,
+          "descripcion": "Identificador interno de product.",
+          "longitud": null,
+          "nombre": "id",
+          "nulable": false,
+          "precision": null,
+          "tipo_sql": "SERIAL",
+          "valor_por_defecto": null
+        },
+        {
+          "clave_primaria": false,
+          "descripcion": "Código único del producto dentro de la tienda.",
+          "longitud": 40,
+          "nombre": "product_code",
+          "nulable": false,
+          "precision": null,
+          "tipo_sql": "VARCHAR",
+          "valor_por_defecto": null
+        },
+        {
+          "clave_primaria": false,
+          "descripcion": "Nombre del artículo de bazar o papelería.",
+          "longitud": 120,
+          "nombre": "name",
+          "nulable": false,
+          "precision": null,
+          "tipo_sql": "VARCHAR",
+          "valor_por_defecto": null
+        },
+        {
+          "clave_primaria": false,
+          "descripcion": "Precio de venta de una unidad del producto.",
+          "longitud": null,
+          "nombre": "sale_price",
+          "nulable": false,
+          "precision": "12,2",
+          "tipo_sql": "NUMERIC",
+          "valor_por_defecto": null
+        },
+        {
+          "clave_primaria": false,
+          "descripcion": "Unidades disponibles del producto en un momento dado.",
+          "longitud": null,
+          "nombre": "stock",
+          "nulable": false,
+          "precision": null,
+          "tipo_sql": "INTEGER",
+          "valor_por_defecto": {
+            "clase": "literal",
+            "valor": "0"
+          }
+        },
+        {
+          "clave_primaria": false,
+          "descripcion": "Cada producto pertenece a una categoría; una categoría agrupa muchos productos.",
+          "longitud": null,
+          "nombre": "category_id",
+          "nulable": false,
+          "precision": null,
+          "tipo_sql": "INTEGER",
+          "valor_por_defecto": null
+        }
+      ],
+      "indices": [],
+      "nombre": "products",
+      "origen_pim": "product",
+      "restricciones": [
+        {
+          "expresion": "char_length(product_code) >= 1",
+          "nombre": "ck_products_product_code_longitud",
+          "origen_cim": null,
+          "tipo": "verificacion"
+        },
+        {
+          "expresion": "char_length(name) >= 1",
+          "nombre": "ck_products_name_longitud",
+          "origen_cim": null,
+          "tipo": "verificacion"
+        },
+        {
+          "expresion": "product_code",
+          "nombre": "uq_products_product_code",
+          "origen_cim": null,
+          "tipo": "unica"
+        },
+        {
+          "expresion": "stock >= 0",
+          "nombre": "ck_products_rn_07",
+          "origen_cim": "RN-07",
+          "tipo": "verificacion"
+        }
+      ]
+    },
+    {
+      "claves_foraneas": [
+        {
+          "al_borrar": "RESTRICT",
+          "columna": "product_id",
+          "columna_referenciada": "id",
+          "tabla_referenciada": "products"
+        },
+        {
+          "al_borrar": "RESTRICT",
+          "columna": "system_user_id",
+          "columna_referenciada": "id",
+          "tabla_referenciada": "system_users"
+        }
+      ],
+      "columnas": [
+        {
+          "clave_primaria": true,
+          "descripcion": "Identificador interno de movement.",
+          "longitud": null,
+          "nombre": "id",
+          "nulable": false,
+          "precision": null,
+          "tipo_sql": "SERIAL",
+          "valor_por_defecto": null
+        },
+        {
+          "clave_primaria": false,
+          "descripcion": "Indica si el movimiento es una entrada o una salida de mercadería.",
+          "longitud": 30,
+          "nombre": "movement_type",
+          "nulable": false,
+          "precision": null,
+          "tipo_sql": "VARCHAR",
+          "valor_por_defecto": null
+        },
+        {
+          "clave_primaria": false,
+          "descripcion": "Número de unidades que entran o salen en el movimiento; siempre mayor que cero.",
+          "longitud": null,
+          "nombre": "movement_quantity",
+          "nulable": false,
+          "precision": null,
+          "tipo_sql": "INTEGER",
+          "valor_por_defecto": null
+        },
+        {
+          "clave_primaria": false,
+          "descripcion": "Fecha en que se produce la entrada o salida de mercadería.",
+          "longitud": null,
+          "nombre": "movement_date",
+          "nulable": false,
+          "precision": null,
+          "tipo_sql": "DATE",
+          "valor_por_defecto": {
+            "clase": "funcion",
+            "valor": "CURRENT_DATE"
+          }
+        },
+        {
+          "clave_primaria": false,
+          "descripcion": "Cada movimiento se refiere a un producto; un producto tiene muchos movimientos.",
+          "longitud": null,
+          "nombre": "product_id",
+          "nulable": false,
+          "precision": null,
+          "tipo_sql": "INTEGER",
+          "valor_por_defecto": null
+        },
+        {
+          "clave_primaria": false,
+          "descripcion": "Cada movimiento queda asociado al usuario del sistema que lo registró; un usuario registra muchos movimientos.",
+          "longitud": null,
+          "nombre": "system_user_id",
+          "nulable": false,
+          "precision": null,
+          "tipo_sql": "INTEGER",
+          "valor_por_defecto": null
+        }
+      ],
+      "indices": [],
+      "nombre": "movements",
+      "origen_pim": "movement",
+      "restricciones": [
+        {
+          "expresion": "movement_type IN ('entrada', 'salida')",
+          "nombre": "ck_movements_movement_type_valores",
+          "origen_cim": null,
+          "tipo": "verificacion"
+        },
+        {
+          "expresion": "movement_quantity > 0",
+          "nombre": "ck_movements_rn_04",
+          "origen_cim": "RN-04",
+          "tipo": "verificacion"
+        }
+      ]
+    },
+    {
+      "claves_foraneas": [],
+      "columnas": [
+        {
+          "clave_primaria": true,
+          "descripcion": "Identificador interno de system_user.",
+          "longitud": null,
+          "nombre": "id",
+          "nulable": false,
+          "precision": null,
+          "tipo_sql": "SERIAL",
+          "valor_por_defecto": null
+        },
+        {
+          "clave_primaria": false,
+          "descripcion": "Nombre de usuario con el que la persona ingresa al sistema.",
+          "longitud": 40,
+          "nombre": "username",
+          "nulable": false,
+          "precision": null,
+          "tipo_sql": "VARCHAR",
+          "valor_por_defecto": null
+        },
+        {
+          "clave_primaria": false,
+          "descripcion": "Nombre completo del personal de la tienda.",
+          "longitud": 120,
+          "nombre": "full_name",
+          "nulable": false,
+          "precision": null,
+          "tipo_sql": "VARCHAR",
+          "valor_por_defecto": null
+        }
+      ],
+      "indices": [],
+      "nombre": "system_users",
+      "origen_pim": "system_user",
+      "restricciones": [
+        {
+          "expresion": "char_length(username) >= 3",
+          "nombre": "ck_system_users_username_longitud",
+          "origen_cim": null,
+          "tipo": "verificacion"
+        },
+        {
+          "expresion": "char_length(full_name) >= 3",
+          "nombre": "ck_system_users_full_name_longitud",
+          "origen_cim": null,
+          "tipo": "verificacion"
+        },
+        {
+          "expresion": "username",
+          "nombre": "uq_system_users_username",
+          "origen_cim": null,
+          "tipo": "unica"
+        }
+      ]
+    }
+  ],
+  "tacticas": [
+    {
+      "categoria": "capacidad_de_interaccion",
+      "descripcion": "Un rechazo responde con el texto de la regla del negocio que se incumplió.",
+      "elementos": [
+        "app/main.py"
+      ],
+      "realizacion": "plataforma",
+      "rnf": "RNF-01",
+      "tactica": "mensajes_del_negocio",
+      "umbral_segundos": null
+    },
+    {
+      "categoria": "fiabilidad",
+      "descripcion": "Cada operación confirma sus cambios de una vez; si una regla falla, no queda nada a medias.",
+      "elementos": [
+        "app/services/"
+      ],
+      "realizacion": "plataforma",
+      "rnf": "RNF-02",
+      "tactica": "transaccion_por_operacion",
+      "umbral_segundos": null
+    },
+    {
+      "categoria": "fiabilidad",
+      "descripcion": "Los datos se validan en la entrada (tipos y precondiciones) y en la base (CHECK, UNIQUE, claves).",
+      "elementos": [
+        "app/schemas/",
+        "sql/schema.sql"
+      ],
+      "realizacion": "plataforma",
+      "rnf": "RNF-02",
+      "tactica": "validacion_de_entradas",
+      "umbral_segundos": null
+    },
+    {
+      "categoria": "seguridad",
+      "descripcion": "Inicio de sesión con token firmado y permisos por rol en cada ruta (401 y 403).",
+      "elementos": [
+        "app/core/seguridad.py",
+        "Macro-QA: permisos"
+      ],
+      "realizacion": "plataforma",
+      "rnf": "RNF-03",
+      "tactica": "control_de_acceso",
+      "umbral_segundos": null
+    },
+    {
+      "categoria": "seguridad",
+      "descripcion": "Las claves se guardan con PBKDF2 y sal, nunca en claro.",
+      "elementos": [
+        "app/core/seguridad.py"
+      ],
+      "realizacion": "plataforma",
+      "rnf": "RNF-03",
+      "tactica": "claves_cifradas",
+      "umbral_segundos": null
+    },
+    {
+      "categoria": "seguridad",
+      "descripcion": "Cada escritura queda registrada con su usuario, rol, ruta, momento y resultado.",
+      "elementos": [
+        "app_bitacora",
+        "app/core/bitacora.py"
+      ],
+      "realizacion": "derivada",
+      "rnf": "RNF-03",
+      "tactica": "bitacora_de_auditoria",
+      "umbral_segundos": null
+    }
+  ]
+}

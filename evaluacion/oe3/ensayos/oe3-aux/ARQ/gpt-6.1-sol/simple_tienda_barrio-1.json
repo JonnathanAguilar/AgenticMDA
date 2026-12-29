@@ -1,0 +1,112 @@
+{
+ "experimento": "oe3-aux",
+ "agente": "ARQ",
+ "modelo": "gpt-6.1-sol",
+ "caso": "simple_tienda_barrio",
+ "repeticion": 1,
+ "ensayo_id": "ens-dda56a0e6d69",
+ "version_entrada": "v5",
+ "hash_entrada": "405ae9fbe63d8b4735cb183a75447661249c6bbe21adbde436708f1622001c3f",
+ "max_intentos": 3,
+ "prompt": {
+  "version": 1,
+  "estado": "publicada",
+  "hash": "8565671c99c160f51858b24c4c400acdfa9ec793bfea916cf4b73e353f719182"
+ },
+ "creado": "2026-11-10T22:26:34.147871+00:00",
+ "version_modelos": 5,
+ "version_precios": 2,
+ "instrumento_aceptacion": "deepseek-flash",
+ "fase": "oe3-aux",
+ "exploratorio": false,
+ "estado": "valido",
+ "intentos": 1,
+ "detalle_intentos": [
+  {
+   "intento": 1,
+   "desenlace": "valido",
+   "tokens": {
+    "input": 4385,
+    "output": 900,
+    "total": 5285,
+    "cache_creation": 4382
+   },
+   "segundos": 16.658,
+   "retroalimentacion": "",
+   "costo_usd": 0.01777
+  }
+ ],
+ "tokens": {
+  "input": 4385,
+  "output": 900,
+  "total": 5285,
+  "cache_creation": 4382
+ },
+ "segundos": 16.662,
+ "costo_usd": 0.01777,
+ "artefacto": {
+  "estilo_recomendado": "por_capas",
+  "justificacion": "Recomiendo la arquitectura por capas porque el sistema es pequeño: tiene 4 entidades, 3 relaciones y 19 operaciones, principalmente de registro, consulta y modificación. Aunque sus 11 reglas son importantes, los dos cálculos consisten en sumar o restar unidades y las validaciones pueden concentrarse en los servicios. La prioridad es que guardar un movimiento y actualizar las existencias se haga como una sola operación, sin cambios parciales y evitando salidas simultáneas que dejen existencias negativas; esto puede resolverse por capas con transacciones y control de concurrencia. La arquitectura hexagonal facilitaría probar las reglas sin una base de datos, pero añadiría interfaces y archivos sin que se hayan declarado nuevas integraciones ni cambios de persistencia. Si la eligiera, ganaría ese aislamiento a cambio de mayor trabajo inicial y de mantenimiento de la estructura.",
+  "factores": [
+   {
+    "referencia": "RF-01",
+    "observacion": "La gestión de categorías guarda únicamente un nombre; separar puertos y adaptadores añadiría estructura a operaciones sencillas.",
+    "favorece": "por_capas"
+   },
+   {
+    "referencia": "RF-02",
+    "observacion": "El mantenimiento de productos encaja en servicios con validaciones de código, categoría y datos del producto.",
+    "favorece": "por_capas"
+   },
+   {
+    "referencia": "RNF-02",
+    "observacion": "La fiabilidad requiere transacciones, persistencia durable y recuperación; puede resolverse por capas sin introducir un dominio independiente.",
+    "favorece": "por_capas"
+   },
+   {
+    "referencia": "RN-07",
+    "observacion": "Aislar la regla de existencias no negativas facilitaría probar salidas insuficientes sin acceder a la base de datos.",
+    "favorece": "hexagonal"
+   },
+   {
+    "referencia": "RN-09",
+    "observacion": "Guardar el movimiento y actualizar las existencias dentro de una misma transacción resulta directo desde un servicio.",
+    "favorece": "por_capas"
+   },
+   {
+    "referencia": "RN-08",
+    "observacion": "El caso límite de una salida que deja cero unidades se beneficiaría de pruebas del dominio aisladas.",
+    "favorece": "hexagonal"
+   }
+  ],
+  "evaluaciones": [
+   {
+    "estilo": "por_capas",
+    "adecuacion": "alta",
+    "ventajas": [
+     "Permite implementar las altas, consultas, modificaciones y bajas de categorías, productos y usuarios con poca estructura adicional.",
+     "Los servicios de entrada y salida pueden coordinar el movimiento y las existencias en una transacción, con control de concurrencia.",
+     "Las validaciones de cantidad, disponibilidad y unicidad pueden centralizarse en servicios y traducirse en mensajes claros para el dependiente."
+    ],
+    "desventajas": [
+     "Las pruebas de movimientos y existencias estarán más ligadas al ORM y necesitarán pruebas con una base de datos.",
+     "Si después se cambia la persistencia, habrá que revisar los servicios que usan los modelos ORM."
+    ]
+   },
+   {
+    "estilo": "hexagonal",
+    "adecuacion": "media",
+    "ventajas": [
+     "Permite probar sin base de datos las entradas, las salidas insuficientes y las salidas que dejan exactamente cero unidades.",
+     "Si posteriormente se incorpora otro canal de registro de movimientos, puede reutilizar los casos de uso sin depender de las rutas HTTP."
+    ],
+    "desventajas": [
+     "Añade interfaces, adaptadores y conversiones para un sistema de 4 entidades cuyas operaciones son mayormente de mantenimiento y consulta.",
+     "El aislamiento de las reglas no garantiza la actualización indivisible de existencias y movimientos: siguen siendo necesarias transacciones y pruebas de concurrencia con la base de datos.",
+     "Parte del esfuerzo se dedicaría a facilitar cambios de persistencia o canales que no están solicitados en el alcance aprobado."
+    ]
+   }
+  ],
+  "estilo_elegido": null
+ }
+}

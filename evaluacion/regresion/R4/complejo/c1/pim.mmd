@@ -1,0 +1,110 @@
+classDiagram
+  direction LR
+  class product {
+    <<entity>>
+    +name: texto [1]
+    +unit_of_measure: enumeracion [1]
+    +minimum_stock: decimal [1]
+    +available_quantity: decimal [1] = 0
+    +average_cost: decimal [0..1]
+    +is_active: booleano [1] = true
+    +register_product(name: texto, unit_of_measure: enumeracion, minimum_stock: decimal) product
+    +list_products(name: texto) lista~product~
+    +get_product(product_id: referencia) product
+    +update_product(product_id: referencia, name: texto, minimum_stock: decimal) product
+    +deactivate_product(product_id: referencia) product
+    +get_product_average_cost(product_id: referencia) resultado
+    +list_replenishment_alerts() lista~product~
+    +update_minimum_stock(product_id: referencia, minimum_stock: decimal) product
+    +get_monthly_warehouse_value(report_month: mes) resultado
+    +list_products_without_movement(report_month: mes) lista~product~
+  }
+  class supplier {
+    <<entity>>
+    +company_name: texto [1]
+    +tax_id: texto [1]
+    +contact_name: texto [1]
+    +phone: texto [1]
+    +credit_days: entero [1]
+    +is_active: booleano [1] = true
+    +register_supplier(company_name: texto, tax_id: texto, contact_name: texto, phone: texto, credit_days: entero) supplier
+    +list_suppliers(company_name: texto) lista~supplier~
+    +get_supplier(supplier_id: referencia) supplier
+    +update_supplier(supplier_id: referencia, company_name: texto, tax_id: texto, contact_name: texto, phone: texto, credit_days: entero) supplier
+    +deactivate_supplier(supplier_id: referencia) supplier
+    +list_purchases_by_supplier(report_month: mes) lista~resultado~
+  }
+  class user {
+    <<entity>>
+    +username: texto [1]
+    +full_name: texto [1]
+    +role: enumeracion [1]
+    +is_active: booleano [1] = true
+    +register_user(username: texto, full_name: texto, role: enumeracion) user
+    +list_users() lista~user~
+    +get_user(user_id: referencia) user
+    +update_user(user_id: referencia, username: texto, full_name: texto, role: enumeracion) user
+    +delete_user(user_id: referencia) user
+  }
+  class stock_movement {
+    <<entity>>
+    +movement_type: enumeracion [1]
+    +registered_by_name: texto [1]
+    +registered_at: fecha_hora [1] = ahora
+    +list_stock_movements(movement_type: enumeracion, product_id: referencia) lista~stock_movement~
+    +get_stock_movement(stock_movement_id: referencia) stock_movement
+    +delete_stock_movement(stock_movement_id: referencia) stock_movement
+  }
+  class purchase {
+    <<entity>>
+    +invoice_number: texto [1]
+    +purchase_date: fecha [1]
+    +total: decimal [1]
+    +register_purchase(supplier_id: referencia, purchase_date: fecha, invoice_number: texto, lines: lista~purchase_line~, user_id: referencia) purchase
+    +list_purchases(invoice_number: texto) lista~purchase~
+    +get_purchase(purchase_id: referencia) resultado
+  }
+  class purchase_line {
+    <<entity>>
+    +quantity: decimal [1]
+    +unit_price: decimal [1]
+    +line_amount: decimal [1]
+    +update_purchase_line(purchase_line_id: referencia, quantity: decimal, unit_price: decimal) resultado
+  }
+  class sale_issue {
+    <<entity>>
+    +issue_date: fecha [1]
+    +register_sale_issue(issue_date: fecha, lines: lista~sale_issue_line~, user_id: referencia) sale_issue
+    +list_sale_issues() lista~sale_issue~
+  }
+  class sale_issue_line {
+    <<entity>>
+    +quantity: decimal [1]
+  }
+  class loss {
+    <<entity>>
+    +quantity: decimal [1]
+    +loss_date: fecha [1]
+    +reason: texto [1]
+    +register_loss(product_id: referencia, quantity: decimal, loss_date: fecha, reason: texto, user_id: referencia) loss
+    +list_losses() lista~loss~
+  }
+  purchase "*" --> "1" supplier : REL-01
+  purchase "1" *-- "1..*" purchase_line : REL-02
+  purchase_line "*" --> "1" product : REL-03
+  sale_issue "1" *-- "1..*" sale_issue_line : REL-04
+  sale_issue_line "*" --> "1" product : REL-05
+  loss "*" --> "1" product : REL-06
+  stock_movement "*" --> "1" user : REL-07
+  stock_movement "*" --> "1" product : REL-08
+  stock_movement "*" --> "0..1" purchase : REL-09
+  stock_movement "*" --> "0..1" sale_issue : REL-10
+  stock_movement "*" --> "0..1" loss : REL-11
+  note for product "inv RN-01: product.allInstances()->isUnique(p | p.name)\ninv RN-03: self.available_quantity >= 0\ninv RN-02: self.minimum_stock >= 0\ninv RN-07: self.average_cost > 0"
+  note for supplier "inv RN-04: supplier.allInstances()->isUnique(s | s.tax_id)\ninv RN-04: self.credit_days >= 0"
+  note for user "inv RN-15: user.allInstances()->isUnique(u | u.username)"
+  note for purchase "inv RN-06: self.total = self.purchase_line->collect(l | l.line_amount)->sum()\ninv RN-05: self.purchase_line->size() >= 1"
+  note for purchase_line "inv RN-06: self.line_amount = self.quantity * self.unit_price\ninv RN-05: self.quantity > 0 and self.unit_price > 0"
+  note for sale_issue "inv RN-09: self.sale_issue_line->size() >= 1"
+  note for sale_issue_line "inv RN-09: self.quantity > 0"
+  note for loss "inv RN-09: self.quantity > 0"

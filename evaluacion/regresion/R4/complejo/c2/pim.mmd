@@ -1,0 +1,101 @@
+classDiagram
+  direction LR
+  class product {
+    <<entity>>
+    +name: texto [1]
+    +unit_of_measure: texto [1]
+    +minimum_stock: decimal [1]
+    +stock: decimal [1] = 0
+    +average_cost: decimal [1] = 0
+    +is_active: booleano [1] = true
+    +register_product(name: texto, unit_of_measure: texto, minimum_stock: decimal) product
+    +list_products(name: texto) lista~product~
+    +update_product(product_id: referencia, name: texto, unit_of_measure: texto, minimum_stock: decimal) product
+    +deactivate_product(product_id: referencia) product
+    +get_product_average_cost(product_id: referencia) resultado
+    +list_restock_alerts() lista~product~
+    +change_minimum_stock(product_id: referencia, minimum_stock: decimal) product
+    +get_warehouse_value(report_month: mes) resultado
+    +list_products_without_movement(report_month: mes) lista~product~
+  }
+  class supplier {
+    <<entity>>
+    +company_name: texto [1]
+    +ruc: texto [1]
+    +contact_person: texto [1]
+    +phone: texto [1]
+    +credit_days: entero [1]
+    +is_active: booleano [1] = true
+    +register_supplier(company_name: texto, ruc: texto, contact_person: texto, phone: texto, credit_days: entero) supplier
+    +list_suppliers(company_name: texto) lista~supplier~
+    +get_supplier(supplier_id: referencia) supplier
+    +update_supplier(supplier_id: referencia, company_name: texto, ruc: texto, contact_person: texto, phone: texto, credit_days: entero) supplier
+    +deactivate_supplier(supplier_id: referencia) supplier
+    +list_purchases_by_supplier(report_month: mes) lista~resultado~
+  }
+  class purchase {
+    <<entity>>
+    +purchase_date: fecha [1]
+    +supplier_invoice_number: texto [1]
+    +total: decimal [1] = 0
+    +registered_by: texto [1]
+    +registered_at: fecha_hora [1] = ahora
+    +register_purchase(supplier_id: referencia, purchase_date: fecha, supplier_invoice_number: texto, registered_by: texto, lines: lista~purchase_line~) purchase
+    +list_purchases(supplier_invoice_number: texto) lista~purchase~
+    +get_purchase_total(purchase_id: referencia) resultado
+    +update_purchase_line(purchase_id: referencia, product_id: referencia, quantity: decimal, unit_price: decimal) purchase
+  }
+  class purchase_line {
+    <<entity>>
+    +quantity: decimal [1]
+    +unit_price: decimal [1]
+    +line_amount: decimal [1] = 0
+  }
+  class sale {
+    <<entity>>
+    +sale_date: fecha_hora [1] = ahora
+    +registered_by: texto [1]
+    +register_sale(registered_by: texto, lines: lista~sale_line~) sale
+    +list_sales() lista~sale~
+  }
+  class sale_line {
+    <<entity>>
+    +quantity: decimal [1]
+  }
+  class loss {
+    <<entity>>
+    +quantity: decimal [1]
+    +reason: texto [1]
+    +loss_date: fecha_hora [1] = ahora
+    +registered_by: texto [1]
+    +register_loss(product_id: referencia, quantity: decimal, reason: texto, registered_by: texto) loss
+    +list_losses() lista~loss~
+  }
+  class movement {
+    <<entity>>
+    +movement_type: enumeracion [1]
+    +quantity: decimal [1]
+    +performed_by: texto [1]
+    +occurred_at: fecha_hora [1] = ahora
+    +list_movements(product_id: referencia) lista~movement~
+    +get_movement(movement_id: referencia) movement
+    +get_warehouse_keeper_menu() resultado
+  }
+  purchase "*" --> "1" supplier : REL-01
+  purchase "1" *-- "1..*" purchase_line : REL-02
+  purchase_line "*" --> "1" product : REL-03
+  sale "1" *-- "1..*" sale_line : REL-04
+  sale_line "*" --> "1" product : REL-05
+  loss "*" --> "1" product : REL-06
+  movement "*" --> "1" product : REL-07
+  movement "*" --> "0..1" purchase : REL-08
+  movement "*" --> "0..1" sale : REL-09
+  movement "*" --> "0..1" loss : REL-10
+  note for product "inv RN-01: self.unit_of_measure <> null\ninv RN-02: product.allInstances()->isUnique(p | p.name)\ninv RN-03: self.stock >= 0"
+  note for supplier "inv RN-04: supplier.allInstances()->isUnique(s | s.ruc)\ninv RN-04: self.credit_days >= 0"
+  note for purchase "inv RN-05: self.supplier_invoice_number <> null and self.purchase_date <> null\ninv RN-06: purchase.allInstances()->isUnique(p | p.supplier_invoice_number)\ninv RN-07: self.purchase_line->collect(l | l.line_amount)->sum() = self.total"
+  note for purchase_line "inv RN-05: self.quantity > 0 and self.unit_price > 0\ninv RN-07: self.line_amount = self.quantity * self.unit_price"
+  note for sale "inv RN-09: self.sale_line->size() > 0"
+  note for sale_line "inv RN-10: self.quantity > 0"
+  note for loss "inv RN-10: self.quantity > 0"
+  note for movement "inv RN-11: self.performed_by <> null and self.occurred_at <> null\ninv RN-11: self.quantity > 0"

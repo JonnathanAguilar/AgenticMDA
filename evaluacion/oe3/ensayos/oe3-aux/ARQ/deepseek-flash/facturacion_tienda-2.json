@@ -1,0 +1,115 @@
+{
+ "experimento": "oe3-aux",
+ "agente": "ARQ",
+ "modelo": "deepseek-flash",
+ "caso": "facturacion_tienda",
+ "repeticion": 2,
+ "ensayo_id": "ens-e40a278ed49b",
+ "version_entrada": "v5",
+ "hash_entrada": "52a38ef738725b17ab8d7e7cbfc5de38bd4a0cc6f850b32c771b7d6b956253a8",
+ "max_intentos": 3,
+ "prompt": {
+  "version": 1,
+  "estado": "publicada",
+  "hash": "8565671c99c160f51858b24c4c400acdfa9ec793bfea916cf4b73e353f719182"
+ },
+ "creado": "2026-11-10T22:33:20.578116+00:00",
+ "version_modelos": 5,
+ "version_precios": 2,
+ "instrumento_aceptacion": "deepseek-flash",
+ "fase": "oe3-aux",
+ "exploratorio": false,
+ "estado": "valido",
+ "intentos": 1,
+ "detalle_intentos": [
+  {
+   "intento": 1,
+   "desenlace": "valido",
+   "tokens": {
+    "input": 6514,
+    "output": 1380,
+    "total": 7894,
+    "cache_read": 6272
+   },
+   "segundos": 8.472,
+   "retroalimentacion": "",
+   "costo_usd": 0.000883116
+  }
+ ],
+ "tokens": {
+  "input": 6514,
+  "output": 1380,
+  "total": 7894,
+  "cache_read": 6272
+ },
+ "segundos": 8.477,
+ "costo_usd": 0.000883116,
+ "artefacto": {
+  "estilo_recomendado": "por_capas",
+  "justificacion": "Su sistema es una tienda de abarrotes con 5 entidades, 18 operaciones y 16 reglas, casi todas de cálculo y validación sencillas (IVA del 15%, descuento máximo del 10%, no vender más de lo que hay). Es un sistema pequeño y mediano, con un solo canal de entrada (la caja y el panel del dueño) y sin previsión de integraciones: el envío al SRI queda fuera. Con ese tamaño, la arquitectura por capas le da todo lo que necesita —registrar ventas, emitir facturas, controlar inventario y sacar el resumen del día— con pocos archivos y sin ceremonia, de modo que el costo de construir y mantener es bajo y el cajero y el bodeguero tienen una aplicación directa que responde rápido. La arquitectura hexagonal sería razonable si el negocio fuera a crecer en canales (una app móvil, integración con el SRI, otra sucursal) o si las reglas fueran mucho más enrevesadas; hoy le añadiría puertos, adaptadores y capas de indirección que no le reportan ningún beneficio práctico y encarecerían cada cambio. Si eligiera hexagonal, ganaría un dominio aislado y muy fácil de probar por separado y la posibilidad de cambiar la base de datos o añadir canales sin tocar las reglas; cedería simplicidad, velocidad de entrega y claridad para quien mantenga el sistema, a cambio de una ventaja que su operación actual no aprovecha.",
+  "factores": [
+   {
+    "referencia": "RNF-05",
+    "observacion": "Se exige rapidez al registrar la venta con varias cajas a la vez; una arquitectura por capas evita indirecciones y resuelve el cálculo y el descuento de existencia en una sola ruta de servicio.",
+    "favorece": "por_capas"
+   },
+   {
+    "referencia": "RNF-02",
+    "observacion": "El personal no tiene formación técnica y necesita mensajes claros al rechazar una venta; con pocas capas el flujo de error es directo y fácil de mantener coherente.",
+    "favorece": "por_capas"
+   },
+   {
+    "referencia": "OP-10",
+    "observacion": "register_sale concentra 6 precondiciones (existencia, descuento, al menos un producto, factura), pero son validaciones lineales que caben bien en un servicio de venta sin necesidad de aislar un dominio completo.",
+    "favorece": "por_capas"
+   },
+   {
+    "referencia": "RN-01",
+    "observacion": "El cálculo del IVA del 15% sobre el subtotal descontado es una fórmula fija y sencilla; no justifica por sí sola una capa de dominio separada de la persistencia.",
+    "favorece": "por_capas"
+   },
+   {
+    "referencia": "RNF-03",
+    "observacion": "No perder ventas ni dejar operaciones a medias exige transacciones fiables; se garantiza igual de bien con servicios sobre ORM y no obliga a hexagonal.",
+    "favorece": "por_capas"
+   },
+   {
+    "referencia": "invoice",
+    "observacion": "La entidad factura con 12 atributos y su inmutabilidad (RN-09) es la pieza más delicada, pero su lógica es de estado y persistencia, no de cálculo complejo que exija aislar el dominio.",
+    "favorece": "por_capas"
+   }
+  ],
+  "evaluaciones": [
+   {
+    "estilo": "por_capas",
+    "adecuacion": "alta",
+    "ventajas": [
+     "Construye las 18 operaciones (productos, clientes, ventas, facturas y resumen del día) con rutas, servicios y modelos, sin archivos ni indirecciones extra.",
+     "El cálculo de IVA, descuento y total de la venta queda en un único servicio de venta fácil de leer y corregir.",
+     "Responde rápido al registrar ventas con varias cajas, como pide RNF-05, al no atravesar capas de puertos y adaptadores.",
+     "Menor costo de desarrollo y mantenimiento para una tienda con un solo canal de entrada."
+    ],
+    "desventajas": [
+     "Las reglas de facturación e inventario quedan mezcladas con el acceso a datos, lo que hace algo más costoso probarlas por separado.",
+     "Si mañana se añade una app móvil o la integración con el SRI, habrá que reacomodar los servicios en lugar de reutilizar un dominio ya aislado.",
+     "El riesgo de duplicar validaciones entre rutas y servicios si el equipo crece."
+    ]
+   },
+   {
+    "estilo": "hexagonal",
+    "adecuacion": "media",
+    "ventajas": [
+     "Permitiría probar aisladas las reglas de cálculo y validación (RN-01 a RN-16) sin base de datos, útil si esas reglas crecen.",
+     "Facilitaría añadir más adelante otro canal (app móvil, integración con el SRI) o cambiar la base de datos sin tocar el dominio.",
+     "Separaría con claridad la inmutabilidad de la factura (RN-09) y el control de roles (RN-13) del framework web."
+    ],
+    "desventajas": [
+     "Añade puertos, adaptadores y capas de indirección para un sistema de 5 entidades y 18 operaciones, encareciendo cada cambio sin beneficio hoy.",
+     "Más archivos y más ceremonia para un equipo pequeño que solo necesita registrar ventas y controlar inventario.",
+     "No aporta ventaja frente a RNF-05 ni RNF-02, que se resuelven igual o mejor con menos capas."
+    ]
+   }
+  ],
+  "estilo_elegido": null
+ }
+}

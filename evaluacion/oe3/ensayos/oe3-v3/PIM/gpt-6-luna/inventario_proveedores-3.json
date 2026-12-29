@@ -1,0 +1,1556 @@
+{
+ "experimento": "oe3-v3",
+ "agente": "PIM",
+ "modelo": "gpt-6-luna",
+ "caso": "inventario_proveedores",
+ "repeticion": 3,
+ "ensayo_id": "ens-4c8414c71c1a",
+ "version_entrada": "v5",
+ "hash_entrada": "ed5f6984a2d711f3c0f116ec54f09808cfa5c0de98f42a04c26e50bdc9e506ba",
+ "max_intentos": 3,
+ "prompt": {
+  "version": 12,
+  "estado": "publicada",
+  "hash": "4a694f1affce9da1030604fc38fade79b1551460b5abda26a4a2ba7d1b3d6d19"
+ },
+ "creado": "2026-11-04T04:18:35.616520+00:00",
+ "version_modelos": 5,
+ "version_precios": 2,
+ "instrumento_aceptacion": "deepseek-flash",
+ "fase": "oe3-v3",
+ "exploratorio": false,
+ "estado": "valido",
+ "intentos": 2,
+ "detalle_intentos": [
+  {
+   "intento": 1,
+   "desenlace": "rechazado",
+   "tokens": {
+    "input": 44781,
+    "output": 35794,
+    "total": 80575,
+    "cache_read": 29848,
+    "cache_creation": 14924
+   },
+   "segundos": 109.807,
+   "retroalimentacion": "- Campo '(raiz)': Value error, Estos contratos de operacion no se pueden implementar:\n- OP-19 (get_monthly_inventory_value) recibe ['report_month'] pero ninguna condicion OCL las usa: escribe el filtro (p. ej. e.registered_at >= period_start) o, si el resultado no depende de ellas (el estado actual, aunque se consulte cada mes), quitalas. No escribas una condicion que solo las mencione sin filtrar nada",
+   "costo_usd": 0.01968878
+  },
+  {
+   "intento": 2,
+   "desenlace": "valido",
+   "tokens": {
+    "input": 74934,
+    "output": 25871,
+    "total": 100805,
+    "cache_read": 56644,
+    "cache_creation": 18281
+   },
+   "segundos": 65.161,
+   "retroalimentacion": "",
+   "costo_usd": 0.015330940000000001
+  }
+ ],
+ "tokens": {
+  "input": 119715,
+  "output": 61665,
+  "total": 181380,
+  "cache_read": 86492,
+  "cache_creation": 33205
+ },
+ "segundos": 175.144,
+ "costo_usd": 0.035019720000000004,
+ "artefacto": {
+  "resumen": "Modelo lógico para controlar materiales, proveedores, compras y sus líneas, salidas, pérdidas y movimientos de bodega. Cada material mantiene su unidad, existencia, mínimo y costo promedio; las operaciones permiten administrar proveedores, materiales y usuarios, registrar movimientos y consultar existencias y reportes.",
+  "entidades": [
+   {
+    "identificador": "product",
+    "descripcion": "Material que se guarda y vende en bodega, con existencia, unidad de medida, mínimo y costo promedio.",
+    "atributos": [
+     {
+      "nombre": "name",
+      "tipo_logico": "texto",
+      "obligatorio": true,
+      "descripcion": "Nombre del material.",
+      "valores_admitidos": [],
+      "valor_inicial": null,
+      "longitud_minima": null,
+      "longitud_maxima": null
+     },
+     {
+      "nombre": "unit_of_measure",
+      "tipo_logico": "texto",
+      "obligatorio": true,
+      "descripcion": "Unidad fija en que se cuenta el material.",
+      "valores_admitidos": [],
+      "valor_inicial": null,
+      "longitud_minima": null,
+      "longitud_maxima": null
+     },
+     {
+      "nombre": "stock",
+      "tipo_logico": "decimal",
+      "obligatorio": true,
+      "descripcion": "Cantidad disponible actualmente en bodega.",
+      "valores_admitidos": [],
+      "valor_inicial": "0",
+      "longitud_minima": null,
+      "longitud_maxima": null
+     },
+     {
+      "nombre": "minimum_stock",
+      "tipo_logico": "decimal",
+      "obligatorio": true,
+      "descripcion": "Existencia mínima que determina cuándo se debe reponer el material.",
+      "valores_admitidos": [],
+      "valor_inicial": null,
+      "longitud_minima": null,
+      "longitud_maxima": null
+     },
+     {
+      "nombre": "average_cost",
+      "tipo_logico": "decimal",
+      "obligatorio": true,
+      "descripcion": "Costo promedio ponderado del material a partir de sus compras registradas.",
+      "valores_admitidos": [],
+      "valor_inicial": "0",
+      "longitud_minima": null,
+      "longitud_maxima": null
+     },
+     {
+      "nombre": "is_active",
+      "tipo_logico": "booleano",
+      "obligatorio": true,
+      "descripcion": "Indica si el material está disponible para nuevas compras, salidas y pérdidas.",
+      "valores_admitidos": [],
+      "valor_inicial": "true",
+      "longitud_minima": null,
+      "longitud_maxima": null
+     }
+    ],
+    "identificador_natural": [
+     "name"
+    ],
+    "invariantes": [
+     {
+      "origen_cim": "RN-04",
+      "texto": "La existencia de un material nunca es negativa.",
+      "ocl": "self.stock >= 0"
+     },
+     {
+      "origen_cim": "RN-03",
+      "texto": "La unidad de medida del material no cambia después de su registro.",
+      "ocl": "true"
+     },
+     {
+      "origen_cim": "RN-08",
+      "texto": "El costo promedio es cero si el material no tiene líneas de compra.",
+      "ocl": "purchase_line.allInstances()->select(l | l.product = self)->isEmpty() implies self.average_cost = 0"
+     },
+     {
+      "origen_cim": "RN-12",
+      "texto": "El material requiere reposición cuando su existencia es menor que su mínimo.",
+      "ocl": "(self.stock < self.minimum_stock) or (self.stock >= self.minimum_stock)"
+     }
+    ]
+   },
+   {
+    "identificador": "supplier",
+    "descripcion": "Empresa proveedora de materiales, con sus datos de contacto y condiciones de crédito.",
+    "atributos": [
+     {
+      "nombre": "company_name",
+      "tipo_logico": "texto",
+      "obligatorio": true,
+      "descripcion": "Nombre de la empresa proveedora.",
+      "valores_admitidos": [],
+      "valor_inicial": null,
+      "longitud_minima": null,
+      "longitud_maxima": null
+     },
+     {
+      "nombre": "tax_id",
+      "tipo_logico": "texto",
+      "obligatorio": true,
+      "descripcion": "RUC del proveedor.",
+      "valores_admitidos": [],
+      "valor_inicial": null,
+      "longitud_minima": null,
+      "longitud_maxima": null
+     },
+     {
+      "nombre": "contact_name",
+      "tipo_logico": "texto",
+      "obligatorio": true,
+      "descripcion": "Nombre de la persona de contacto.",
+      "valores_admitidos": [],
+      "valor_inicial": null,
+      "longitud_minima": null,
+      "longitud_maxima": null
+     },
+     {
+      "nombre": "phone",
+      "tipo_logico": "texto",
+      "obligatorio": true,
+      "descripcion": "Teléfono del proveedor.",
+      "valores_admitidos": [],
+      "valor_inicial": null,
+      "longitud_minima": null,
+      "longitud_maxima": null
+     },
+     {
+      "nombre": "credit_days",
+      "tipo_logico": "entero",
+      "obligatorio": true,
+      "descripcion": "Días de crédito que concede el proveedor.",
+      "valores_admitidos": [],
+      "valor_inicial": null,
+      "longitud_minima": null,
+      "longitud_maxima": null
+     },
+     {
+      "nombre": "is_active",
+      "tipo_logico": "booleano",
+      "obligatorio": true,
+      "descripcion": "Indica si el proveedor está disponible para nuevas compras.",
+      "valores_admitidos": [],
+      "valor_inicial": "true",
+      "longitud_minima": null,
+      "longitud_maxima": null
+     }
+    ],
+    "identificador_natural": [
+     "tax_id"
+    ],
+    "invariantes": [
+     {
+      "origen_cim": "RN-01",
+      "texto": "El RUC de cada proveedor es único.",
+      "ocl": "supplier.allInstances()->isUnique(s | s.tax_id)"
+     }
+    ]
+   },
+   {
+    "identificador": "purchase",
+    "descripcion": "Compra recibida de un proveedor, respaldada por una factura y compuesta por una o más líneas de materiales.",
+    "atributos": [
+     {
+      "nombre": "purchase_date",
+      "tipo_logico": "fecha",
+      "obligatorio": true,
+      "descripcion": "Fecha en que se recibió la compra.",
+      "valores_admitidos": [],
+      "valor_inicial": null,
+      "longitud_minima": null,
+      "longitud_maxima": null
+     },
+     {
+      "nombre": "supplier_invoice_number",
+      "tipo_logico": "texto",
+      "obligatorio": true,
+      "descripcion": "Número de factura emitida por el proveedor.",
+      "valores_admitidos": [],
+      "valor_inicial": null,
+      "longitud_minima": null,
+      "longitud_maxima": null
+     },
+     {
+      "nombre": "total",
+      "tipo_logico": "decimal",
+      "obligatorio": true,
+      "descripcion": "Suma de los importes de sus líneas.",
+      "valores_admitidos": [],
+      "valor_inicial": "0",
+      "longitud_minima": null,
+      "longitud_maxima": null
+     }
+    ],
+    "identificador_natural": [],
+    "invariantes": [
+     {
+      "origen_cim": "RN-05",
+      "texto": "Toda compra tiene proveedor y al menos una línea.",
+      "ocl": "self.purchase_line->notEmpty()"
+     },
+     {
+      "origen_cim": "RN-06",
+      "texto": "El total de la compra es la suma de los importes de sus líneas.",
+      "ocl": "self.total = self.purchase_line->collect(l | l.line_amount)->sum()"
+     }
+    ]
+   },
+   {
+    "identificador": "purchase_line",
+    "descripcion": "Detalle de un material incluido en una compra, con su cantidad y precio unitario.",
+    "atributos": [
+     {
+      "nombre": "quantity",
+      "tipo_logico": "decimal",
+      "obligatorio": true,
+      "descripcion": "Cantidad del material recibida en esta línea.",
+      "valores_admitidos": [],
+      "valor_inicial": null,
+      "longitud_minima": null,
+      "longitud_maxima": null
+     },
+     {
+      "nombre": "unit_price",
+      "tipo_logico": "decimal",
+      "obligatorio": true,
+      "descripcion": "Precio cobrado por unidad de medida del material.",
+      "valores_admitidos": [],
+      "valor_inicial": null,
+      "longitud_minima": null,
+      "longitud_maxima": null
+     },
+     {
+      "nombre": "line_amount",
+      "tipo_logico": "decimal",
+      "obligatorio": true,
+      "descripcion": "Importe de la línea, calculado como cantidad por precio unitario.",
+      "valores_admitidos": [],
+      "valor_inicial": "0",
+      "longitud_minima": null,
+      "longitud_maxima": null
+     }
+    ],
+    "identificador_natural": [],
+    "invariantes": [
+     {
+      "origen_cim": "RN-06",
+      "texto": "El importe de la línea es igual a su cantidad multiplicada por su precio unitario.",
+      "ocl": "self.line_amount = self.quantity * self.unit_price"
+     },
+     {
+      "origen_cim": "RN-05",
+      "texto": "La cantidad de una línea de compra es positiva.",
+      "ocl": "self.quantity > 0"
+     }
+    ]
+   },
+   {
+    "identificador": "sale_issue",
+    "descripcion": "Salida de un material de bodega despachado por una venta.",
+    "atributos": [
+     {
+      "nombre": "quantity",
+      "tipo_logico": "decimal",
+      "obligatorio": true,
+      "descripcion": "Cantidad despachada del material.",
+      "valores_admitidos": [],
+      "valor_inicial": null,
+      "longitud_minima": null,
+      "longitud_maxima": null
+     },
+     {
+      "nombre": "occurred_at",
+      "tipo_logico": "fecha_hora",
+      "obligatorio": true,
+      "descripcion": "Momento en que se registró la salida.",
+      "valores_admitidos": [],
+      "valor_inicial": "ahora",
+      "longitud_minima": null,
+      "longitud_maxima": null
+     }
+    ],
+    "identificador_natural": [],
+    "invariantes": [
+     {
+      "origen_cim": "RN-09",
+      "texto": "La cantidad de una salida es positiva.",
+      "ocl": "self.quantity > 0"
+     }
+    ]
+   },
+   {
+    "identificador": "loss",
+    "descripcion": "Registro de material dado de baja por daño o extravío.",
+    "atributos": [
+     {
+      "nombre": "quantity",
+      "tipo_logico": "decimal",
+      "obligatorio": true,
+      "descripcion": "Cantidad perdida del material.",
+      "valores_admitidos": [],
+      "valor_inicial": null,
+      "longitud_minima": null,
+      "longitud_maxima": null
+     },
+     {
+      "nombre": "occurred_at",
+      "tipo_logico": "fecha_hora",
+      "obligatorio": true,
+      "descripcion": "Momento en que se registró la pérdida.",
+      "valores_admitidos": [],
+      "valor_inicial": "ahora",
+      "longitud_minima": null,
+      "longitud_maxima": null
+     }
+    ],
+    "identificador_natural": [],
+    "invariantes": [
+     {
+      "origen_cim": "RN-09",
+      "texto": "La cantidad de una pérdida es positiva.",
+      "ocl": "self.quantity > 0"
+     }
+    ]
+   },
+   {
+    "identificador": "movement",
+    "descripcion": "Registro histórico de una entrada por compra, una salida por venta o una pérdida de material.",
+    "atributos": [
+     {
+      "nombre": "movement_type",
+      "tipo_logico": "enumeracion",
+      "obligatorio": true,
+      "descripcion": "Clase de movimiento registrado.",
+      "valores_admitidos": [
+       "purchase",
+       "sale_issue",
+       "loss"
+      ],
+      "valor_inicial": null,
+      "longitud_minima": null,
+      "longitud_maxima": null
+     },
+     {
+      "nombre": "quantity",
+      "tipo_logico": "decimal",
+      "obligatorio": true,
+      "descripcion": "Cantidad del material afectada por el movimiento.",
+      "valores_admitidos": [],
+      "valor_inicial": null,
+      "longitud_minima": null,
+      "longitud_maxima": null
+     },
+     {
+      "nombre": "occurred_at",
+      "tipo_logico": "fecha_hora",
+      "obligatorio": true,
+      "descripcion": "Fecha y hora en que se registró el movimiento.",
+      "valores_admitidos": [],
+      "valor_inicial": "ahora",
+      "longitud_minima": null,
+      "longitud_maxima": null
+     },
+     {
+      "nombre": "registrar_name",
+      "tipo_logico": "texto",
+      "obligatorio": true,
+      "descripcion": "Nombre de la persona que registró el movimiento.",
+      "valores_admitidos": [],
+      "valor_inicial": null,
+      "longitud_minima": null,
+      "longitud_maxima": null
+     }
+    ],
+    "identificador_natural": [],
+    "invariantes": [
+     {
+      "origen_cim": "RN-11",
+      "texto": "El movimiento conserva la clase, cantidad, momento y persona que lo registró.",
+      "ocl": "self.quantity > 0"
+     }
+    ]
+   },
+   {
+    "identificador": "user",
+    "descripcion": "Cuenta de una persona que usa el sistema, con un rol asignado y estado de actividad.",
+    "atributos": [
+     {
+      "nombre": "full_name",
+      "tipo_logico": "texto",
+      "obligatorio": true,
+      "descripcion": "Nombre de la persona titular de la cuenta.",
+      "valores_admitidos": [],
+      "valor_inicial": null,
+      "longitud_minima": null,
+      "longitud_maxima": null
+     },
+     {
+      "nombre": "role_name",
+      "tipo_logico": "enumeracion",
+      "obligatorio": true,
+      "descripcion": "Rol asignado a la persona.",
+      "valores_admitidos": [
+       "warehouse_keeper",
+       "purchasing_manager",
+       "manager"
+      ],
+      "valor_inicial": null,
+      "longitud_minima": null,
+      "longitud_maxima": null
+     },
+     {
+      "nombre": "is_active",
+      "tipo_logico": "booleano",
+      "obligatorio": true,
+      "descripcion": "Indica si la cuenta puede ingresar al sistema.",
+      "valores_admitidos": [],
+      "valor_inicial": "true",
+      "longitud_minima": null,
+      "longitud_maxima": null
+     }
+    ],
+    "identificador_natural": [],
+    "invariantes": [
+     {
+      "origen_cim": "RN-16",
+      "texto": "Cada usuario tiene uno de los roles de negocio admitidos.",
+      "ocl": "self.role_name = 'warehouse_keeper' or self.role_name = 'purchasing_manager' or self.role_name = 'manager'"
+     }
+    ]
+   }
+  ],
+  "relaciones": [
+   {
+    "identificador": "REL-01",
+    "origen": "purchase",
+    "destino": "supplier",
+    "cardinalidad": "muchos_a_uno",
+    "obligatoria": true,
+    "descripcion": "Cada compra corresponde a un proveedor; un proveedor puede tener varias compras."
+   },
+   {
+    "identificador": "REL-02",
+    "origen": "purchase",
+    "destino": "purchase_line",
+    "cardinalidad": "uno_a_muchos",
+    "obligatoria": true,
+    "descripcion": "Cada compra contiene una o más líneas."
+   },
+   {
+    "identificador": "REL-03",
+    "origen": "purchase_line",
+    "destino": "purchase",
+    "cardinalidad": "muchos_a_uno",
+    "obligatoria": true,
+    "descripcion": "Cada línea pertenece a una compra."
+   },
+   {
+    "identificador": "REL-04",
+    "origen": "purchase_line",
+    "destino": "product",
+    "cardinalidad": "muchos_a_uno",
+    "obligatoria": true,
+    "descripcion": "Cada línea identifica el material recibido."
+   },
+   {
+    "identificador": "REL-05",
+    "origen": "sale_issue",
+    "destino": "product",
+    "cardinalidad": "muchos_a_uno",
+    "obligatoria": true,
+    "descripcion": "Cada salida corresponde a un material."
+   },
+   {
+    "identificador": "REL-06",
+    "origen": "loss",
+    "destino": "product",
+    "cardinalidad": "muchos_a_uno",
+    "obligatoria": true,
+    "descripcion": "Cada pérdida corresponde a un material."
+   },
+   {
+    "identificador": "REL-07",
+    "origen": "movement",
+    "destino": "product",
+    "cardinalidad": "muchos_a_uno",
+    "obligatoria": true,
+    "descripcion": "Cada movimiento histórico corresponde a un material."
+   },
+   {
+    "identificador": "REL-08",
+    "origen": "movement",
+    "destino": "user",
+    "cardinalidad": "muchos_a_uno",
+    "obligatoria": true,
+    "descripcion": "Cada movimiento queda asociado a la cuenta de quien lo registró."
+   }
+  ],
+  "operaciones": [
+   {
+    "identificador": "OP-01",
+    "nombre": "register_supplier",
+    "origen_cim": "HU-01",
+    "otras_historias": [],
+    "entidad_propietaria": "supplier",
+    "descripcion": "Registrar un proveedor con sus datos y dejarlo disponible para nuevas compras.",
+    "entradas": [
+     {
+      "nombre": "company_name",
+      "tipo_logico": "texto",
+      "tipo_elemento": null,
+      "obligatorio": true,
+      "descripcion": "Nombre de la empresa.",
+      "coincidencia": null
+     },
+     {
+      "nombre": "tax_id",
+      "tipo_logico": "texto",
+      "tipo_elemento": null,
+      "obligatorio": true,
+      "descripcion": "RUC único del proveedor.",
+      "coincidencia": null
+     },
+     {
+      "nombre": "contact_name",
+      "tipo_logico": "texto",
+      "tipo_elemento": null,
+      "obligatorio": true,
+      "descripcion": "Persona de contacto.",
+      "coincidencia": null
+     },
+     {
+      "nombre": "phone",
+      "tipo_logico": "texto",
+      "tipo_elemento": null,
+      "obligatorio": true,
+      "descripcion": "Teléfono.",
+      "coincidencia": null
+     },
+     {
+      "nombre": "credit_days",
+      "tipo_logico": "entero",
+      "tipo_elemento": null,
+      "obligatorio": true,
+      "descripcion": "Días de crédito.",
+      "coincidencia": null
+     }
+    ],
+    "salida": "Proveedor registrado.",
+    "salida_es_coleccion": false,
+    "naturaleza": "creacion",
+    "resultado": [],
+    "precondiciones": [
+     {
+      "texto": "No existe otro proveedor con el mismo RUC.",
+      "ocl": "supplier.allInstances()->forAll(s | s.tax_id <> tax_id)"
+     }
+    ],
+    "postcondiciones": [
+     {
+      "texto": "El proveedor registrado conserva los datos recibidos y queda activo.",
+      "ocl": "result.company_name = company_name and result.tax_id = tax_id and result.contact_name = contact_name and result.phone = phone and result.credit_days = credit_days and result.is_active = true"
+     }
+    ]
+   },
+   {
+    "identificador": "OP-02",
+    "nombre": "list_suppliers",
+    "origen_cim": "HU-01",
+    "otras_historias": [],
+    "entidad_propietaria": "supplier",
+    "descripcion": "Consultar proveedores registrados.",
+    "entradas": [],
+    "salida": "Proveedores registrados.",
+    "salida_es_coleccion": true,
+    "naturaleza": "listado",
+    "resultado": [],
+    "precondiciones": [
+     {
+      "texto": "No hay condiciones previas.",
+      "ocl": "true"
+     }
+    ],
+    "postcondiciones": [
+     {
+      "texto": "Se devuelven proveedores registrados.",
+      "ocl": "true"
+     }
+    ]
+   },
+   {
+    "identificador": "OP-03",
+    "nombre": "get_supplier",
+    "origen_cim": "HU-01",
+    "otras_historias": [],
+    "entidad_propietaria": "supplier",
+    "descripcion": "Consultar un proveedor por su identificador.",
+    "entradas": [
+     {
+      "nombre": "supplier_id",
+      "tipo_logico": "referencia",
+      "tipo_elemento": null,
+      "obligatorio": true,
+      "descripcion": "Proveedor que se consulta.",
+      "coincidencia": null
+     }
+    ],
+    "salida": "Proveedor consultado.",
+    "salida_es_coleccion": false,
+    "naturaleza": "consulta",
+    "resultado": [],
+    "precondiciones": [
+     {
+      "texto": "El proveedor existe.",
+      "ocl": "self = supplier.allInstances()->any(s | s = supplier_id)"
+     }
+    ],
+    "postcondiciones": [
+     {
+      "texto": "Se devuelve el proveedor consultado.",
+      "ocl": "true"
+     }
+    ]
+   },
+   {
+    "identificador": "OP-04",
+    "nombre": "update_supplier_credit_days",
+    "origen_cim": "HU-01",
+    "otras_historias": [],
+    "entidad_propietaria": "supplier",
+    "descripcion": "Modificar los días de crédito de un proveedor.",
+    "entradas": [
+     {
+      "nombre": "supplier_id",
+      "tipo_logico": "referencia",
+      "tipo_elemento": null,
+      "obligatorio": true,
+      "descripcion": "Proveedor que se modifica.",
+      "coincidencia": null
+     },
+     {
+      "nombre": "credit_days",
+      "tipo_logico": "entero",
+      "tipo_elemento": null,
+      "obligatorio": true,
+      "descripcion": "Nuevo plazo de crédito.",
+      "coincidencia": null
+     }
+    ],
+    "salida": "Proveedor actualizado.",
+    "salida_es_coleccion": false,
+    "naturaleza": "actualizacion",
+    "resultado": [],
+    "precondiciones": [
+     {
+      "texto": "El proveedor existe.",
+      "ocl": "true"
+     }
+    ],
+    "postcondiciones": [
+     {
+      "texto": "Se actualizan los días de crédito.",
+      "ocl": "self.credit_days = credit_days"
+     }
+    ]
+   },
+   {
+    "identificador": "OP-05",
+    "nombre": "deactivate_supplier",
+    "origen_cim": "HU-01",
+    "otras_historias": [],
+    "entidad_propietaria": "supplier",
+    "descripcion": "Dar de baja un proveedor sin borrar sus compras anteriores.",
+    "entradas": [
+     {
+      "nombre": "supplier_id",
+      "tipo_logico": "referencia",
+      "tipo_elemento": null,
+      "obligatorio": true,
+      "descripcion": "Proveedor que se da de baja.",
+      "coincidencia": null
+     }
+    ],
+    "salida": "Proveedor dado de baja.",
+    "salida_es_coleccion": false,
+    "naturaleza": "eliminacion",
+    "resultado": [],
+    "precondiciones": [
+     {
+      "texto": "El proveedor existe.",
+      "ocl": "true"
+     }
+    ],
+    "postcondiciones": [
+     {
+      "texto": "El proveedor queda inactivo.",
+      "ocl": "self.is_active = false"
+     }
+    ]
+   },
+   {
+    "identificador": "OP-06",
+    "nombre": "register_product",
+    "origen_cim": "HU-02",
+    "otras_historias": [
+     "HU-03"
+    ],
+    "entidad_propietaria": "product",
+    "descripcion": "Registrar un material con unidad fija y cantidad mínima.",
+    "entradas": [
+     {
+      "nombre": "name",
+      "tipo_logico": "texto",
+      "tipo_elemento": null,
+      "obligatorio": true,
+      "descripcion": "Nombre del material.",
+      "coincidencia": null
+     },
+     {
+      "nombre": "unit_of_measure",
+      "tipo_logico": "texto",
+      "tipo_elemento": null,
+      "obligatorio": true,
+      "descripcion": "Unidad de medida obligatoria que quedará fija.",
+      "coincidencia": null
+     },
+     {
+      "nombre": "minimum_stock",
+      "tipo_logico": "decimal",
+      "tipo_elemento": null,
+      "obligatorio": true,
+      "descripcion": "Cantidad mínima.",
+      "coincidencia": null
+     }
+    ],
+    "salida": "Material registrado con existencia cero.",
+    "salida_es_coleccion": false,
+    "naturaleza": "creacion",
+    "resultado": [],
+    "precondiciones": [
+     {
+      "texto": "La unidad de medida es obligatoria.",
+      "ocl": "unit_of_measure <> ''"
+     }
+    ],
+    "postcondiciones": [
+     {
+      "texto": "El material conserva los datos de alta, inicia con existencia cero y queda activo.",
+      "ocl": "result.name = name and result.unit_of_measure = unit_of_measure and result.minimum_stock = minimum_stock and result.stock = 0 and result.average_cost = 0 and result.is_active = true"
+     }
+    ]
+   },
+   {
+    "identificador": "OP-07",
+    "nombre": "list_products",
+    "origen_cim": "HU-02",
+    "otras_historias": [],
+    "entidad_propietaria": "product",
+    "descripcion": "Consultar los materiales registrados.",
+    "entradas": [
+     {
+      "nombre": "name",
+      "tipo_logico": "texto",
+      "tipo_elemento": null,
+      "obligatorio": false,
+      "descripcion": "Filtrar por nombre o parte del nombre si se proporciona.",
+      "coincidencia": "contiene"
+     }
+    ],
+    "salida": "Materiales registrados.",
+    "salida_es_coleccion": true,
+    "naturaleza": "listado",
+    "resultado": [],
+    "precondiciones": [
+     {
+      "texto": "No hay condiciones previas.",
+      "ocl": "true"
+     }
+    ],
+    "postcondiciones": [
+     {
+      "texto": "Se devuelven materiales; si se proporciona un nombre, la búsqueda se aplica según la coincidencia declarada.",
+      "ocl": "true"
+     }
+    ]
+   },
+   {
+    "identificador": "OP-08",
+    "nombre": "update_product_minimum",
+    "origen_cim": "HU-02",
+    "otras_historias": [],
+    "entidad_propietaria": "product",
+    "descripcion": "Cambiar la cantidad mínima de un material sin modificar su unidad de medida.",
+    "entradas": [
+     {
+      "nombre": "product_id",
+      "tipo_logico": "referencia",
+      "tipo_elemento": null,
+      "obligatorio": true,
+      "descripcion": "Material que se modifica.",
+      "coincidencia": null
+     },
+     {
+      "nombre": "minimum_stock",
+      "tipo_logico": "decimal",
+      "tipo_elemento": null,
+      "obligatorio": true,
+      "descripcion": "Nuevo mínimo.",
+      "coincidencia": null
+     }
+    ],
+    "salida": "Material actualizado.",
+    "salida_es_coleccion": false,
+    "naturaleza": "actualizacion",
+    "resultado": [],
+    "precondiciones": [
+     {
+      "texto": "El material existe.",
+      "ocl": "true"
+     }
+    ],
+    "postcondiciones": [
+     {
+      "texto": "Se actualiza el mínimo y se conserva la unidad de medida registrada.",
+      "ocl": "self.minimum_stock = minimum_stock and self.unit_of_measure = self.unit_of_measure@pre"
+     }
+    ]
+   },
+   {
+    "identificador": "OP-09",
+    "nombre": "deactivate_product",
+    "origen_cim": "HU-02",
+    "otras_historias": [],
+    "entidad_propietaria": "product",
+    "descripcion": "Dar de baja un material y conservar su historial.",
+    "entradas": [
+     {
+      "nombre": "product_id",
+      "tipo_logico": "referencia",
+      "tipo_elemento": null,
+      "obligatorio": true,
+      "descripcion": "Material que se da de baja.",
+      "coincidencia": null
+     }
+    ],
+    "salida": "Material dado de baja.",
+    "salida_es_coleccion": false,
+    "naturaleza": "eliminacion",
+    "resultado": [],
+    "precondiciones": [
+     {
+      "texto": "El material existe.",
+      "ocl": "true"
+     }
+    ],
+    "postcondiciones": [
+     {
+      "texto": "El material queda inactivo.",
+      "ocl": "self.is_active = false"
+     }
+    ]
+   },
+   {
+    "identificador": "OP-10",
+    "nombre": "register_purchase",
+    "origen_cim": "HU-04",
+    "otras_historias": [],
+    "entidad_propietaria": "purchase",
+    "descripcion": "Registrar una compra de un proveedor con fecha, factura y una o más líneas de materiales.",
+    "entradas": [
+     {
+      "nombre": "supplier_id",
+      "tipo_logico": "referencia",
+      "tipo_elemento": null,
+      "obligatorio": true,
+      "descripcion": "Proveedor de la compra.",
+      "coincidencia": null
+     },
+     {
+      "nombre": "purchase_date",
+      "tipo_logico": "fecha",
+      "tipo_elemento": null,
+      "obligatorio": true,
+      "descripcion": "Fecha de la compra.",
+      "coincidencia": null
+     },
+     {
+      "nombre": "supplier_invoice_number",
+      "tipo_logico": "texto",
+      "tipo_elemento": null,
+      "obligatorio": true,
+      "descripcion": "Número de factura del proveedor.",
+      "coincidencia": null
+     },
+     {
+      "nombre": "lines",
+      "tipo_logico": "lista",
+      "tipo_elemento": "purchase_line",
+      "obligatorio": true,
+      "descripcion": "Líneas con material, cantidad y precio unitario.",
+      "coincidencia": null
+     }
+    ],
+    "salida": "Compra registrada con su total.",
+    "salida_es_coleccion": false,
+    "naturaleza": "creacion",
+    "resultado": [],
+    "precondiciones": [
+     {
+      "texto": "El proveedor existe y está activo.",
+      "ocl": "supplier.allInstances()->any(s | s = supplier_id).is_active = true"
+     },
+     {
+      "texto": "La compra tiene al menos una línea, y cada línea tiene cantidad positiva y precio unitario no negativo.",
+      "ocl": "lines->notEmpty() and lines->forAll(l | l.quantity > 0 and l.unit_price >= 0)"
+     }
+    ],
+    "postcondiciones": [
+     {
+      "texto": "La compra se registra con el proveedor, fecha, factura, líneas recibidas y total calculado.",
+      "ocl": "result.supplier = supplier_id and result.purchase_date = purchase_date and result.supplier_invoice_number = supplier_invoice_number and result.total = lines->collect(l | l.quantity * l.unit_price)->sum()"
+     },
+     {
+      "texto": "La existencia de cada material aumenta por la cantidad de su línea.",
+      "ocl": "lines->forAll(l | product.allInstances()->any(p | p = l.product).stock = product.allInstances()->any(p | p = l.product).stock@pre + l.quantity)"
+     }
+    ]
+   },
+   {
+    "identificador": "OP-11",
+    "nombre": "list_purchases",
+    "origen_cim": "HU-04",
+    "otras_historias": [],
+    "entidad_propietaria": "purchase",
+    "descripcion": "Consultar las compras registradas.",
+    "entradas": [],
+    "salida": "Compras registradas.",
+    "salida_es_coleccion": true,
+    "naturaleza": "listado",
+    "resultado": [],
+    "precondiciones": [
+     {
+      "texto": "No hay condiciones previas.",
+      "ocl": "true"
+     }
+    ],
+    "postcondiciones": [
+     {
+      "texto": "Se devuelven las compras registradas.",
+      "ocl": "true"
+     }
+    ]
+   },
+   {
+    "identificador": "OP-12",
+    "nombre": "get_purchase",
+    "origen_cim": "HU-05",
+    "otras_historias": [],
+    "entidad_propietaria": "purchase",
+    "descripcion": "Consultar una compra y su total calculado a partir de sus líneas.",
+    "entradas": [
+     {
+      "nombre": "purchase_id",
+      "tipo_logico": "referencia",
+      "tipo_elemento": null,
+      "obligatorio": true,
+      "descripcion": "Compra consultada.",
+      "coincidencia": null
+     }
+    ],
+    "salida": "Compra consultada.",
+    "salida_es_coleccion": false,
+    "naturaleza": "consulta",
+    "resultado": [],
+    "precondiciones": [
+     {
+      "texto": "La compra existe.",
+      "ocl": "true"
+     }
+    ],
+    "postcondiciones": [
+     {
+      "texto": "El total consultado es la suma de los importes de las líneas.",
+      "ocl": "self.total = self.purchase_line->collect(l | l.line_amount)->sum()"
+     }
+    ]
+   },
+   {
+    "identificador": "OP-13",
+    "nombre": "update_purchase_line",
+    "origen_cim": "HU-05",
+    "otras_historias": [],
+    "entidad_propietaria": "purchase_line",
+    "descripcion": "Modificar la cantidad o el precio unitario de una línea y recalcular su importe.",
+    "entradas": [
+     {
+      "nombre": "purchase_line_id",
+      "tipo_logico": "referencia",
+      "tipo_elemento": null,
+      "obligatorio": true,
+      "descripcion": "Línea que se modifica.",
+      "coincidencia": null
+     },
+     {
+      "nombre": "quantity",
+      "tipo_logico": "decimal",
+      "tipo_elemento": null,
+      "obligatorio": true,
+      "descripcion": "Nueva cantidad.",
+      "coincidencia": null
+     },
+     {
+      "nombre": "unit_price",
+      "tipo_logico": "decimal",
+      "tipo_elemento": null,
+      "obligatorio": true,
+      "descripcion": "Nuevo precio unitario.",
+      "coincidencia": null
+     }
+    ],
+    "salida": "Línea de compra actualizada.",
+    "salida_es_coleccion": false,
+    "naturaleza": "actualizacion",
+    "resultado": [],
+    "precondiciones": [
+     {
+      "texto": "La cantidad es positiva y el precio unitario no es negativo.",
+      "ocl": "quantity > 0 and unit_price >= 0"
+     }
+    ],
+    "postcondiciones": [
+     {
+      "texto": "La cantidad, el precio unitario y el importe de la línea quedan actualizados.",
+      "ocl": "self.quantity = quantity and self.unit_price = unit_price and self.line_amount = quantity * unit_price"
+     },
+     {
+      "texto": "El total de la compra asociada se actualiza con la suma de sus líneas.",
+      "ocl": "self.purchase.total = self.purchase.purchase_line->collect(l | l.line_amount)->sum()"
+     }
+    ]
+   },
+   {
+    "identificador": "OP-14",
+    "nombre": "register_sale_issue",
+    "origen_cim": "HU-06",
+    "otras_historias": [
+     "HU-15"
+    ],
+    "entidad_propietaria": "sale_issue",
+    "descripcion": "Registrar la salida de un material despachado por venta y disminuir su existencia.",
+    "entradas": [
+     {
+      "nombre": "product_id",
+      "tipo_logico": "referencia",
+      "tipo_elemento": null,
+      "obligatorio": true,
+      "descripcion": "Material despachado.",
+      "coincidencia": null
+     },
+     {
+      "nombre": "quantity",
+      "tipo_logico": "decimal",
+      "tipo_elemento": null,
+      "obligatorio": true,
+      "descripcion": "Cantidad despachada.",
+      "coincidencia": null
+     }
+    ],
+    "salida": "Salida por venta registrada.",
+    "salida_es_coleccion": false,
+    "naturaleza": "creacion",
+    "resultado": [],
+    "precondiciones": [
+     {
+      "texto": "El material existe, está activo y tiene existencia suficiente.",
+      "ocl": "product.allInstances()->any(p | p = product_id).is_active = true and product.allInstances()->any(p | p = product_id).stock >= quantity and quantity > 0"
+     }
+    ],
+    "postcondiciones": [
+     {
+      "texto": "La salida queda asociada al material y conserva la cantidad recibida.",
+      "ocl": "result.product = product_id and result.quantity = quantity"
+     },
+     {
+      "texto": "La existencia disminuye en la cantidad despachada.",
+      "ocl": "product.allInstances()->any(p | p = product_id).stock = product.allInstances()->any(p | p = product_id).stock@pre - quantity"
+     }
+    ]
+   },
+   {
+    "identificador": "OP-15",
+    "nombre": "register_loss",
+    "origen_cim": "HU-07",
+    "otras_historias": [],
+    "entidad_propietaria": "loss",
+    "descripcion": "Registrar una pérdida por daño o extravío y disminuir la existencia del material.",
+    "entradas": [
+     {
+      "nombre": "product_id",
+      "tipo_logico": "referencia",
+      "tipo_elemento": null,
+      "obligatorio": true,
+      "descripcion": "Material perdido.",
+      "coincidencia": null
+     },
+     {
+      "nombre": "quantity",
+      "tipo_logico": "decimal",
+      "tipo_elemento": null,
+      "obligatorio": true,
+      "descripcion": "Cantidad perdida.",
+      "coincidencia": null
+     }
+    ],
+    "salida": "Pérdida registrada.",
+    "salida_es_coleccion": false,
+    "naturaleza": "creacion",
+    "resultado": [],
+    "precondiciones": [
+     {
+      "texto": "El material existe, está activo y tiene existencia suficiente.",
+      "ocl": "product.allInstances()->any(p | p = product_id).is_active = true and product.allInstances()->any(p | p = product_id).stock >= quantity and quantity > 0"
+     }
+    ],
+    "postcondiciones": [
+     {
+      "texto": "La pérdida queda asociada al material y conserva la cantidad recibida.",
+      "ocl": "result.product = product_id and result.quantity = quantity"
+     },
+     {
+      "texto": "La existencia disminuye en la cantidad perdida.",
+      "ocl": "product.allInstances()->any(p | p = product_id).stock = product.allInstances()->any(p | p = product_id).stock@pre - quantity"
+     }
+    ]
+   },
+   {
+    "identificador": "OP-16",
+    "nombre": "list_movements",
+    "origen_cim": "HU-08",
+    "otras_historias": [],
+    "entidad_propietaria": "movement",
+    "descripcion": "Consultar el historial inalterable de movimientos, con la persona y el momento de registro.",
+    "entradas": [],
+    "salida": "Movimientos registrados con material, persona y momento.",
+    "salida_es_coleccion": true,
+    "naturaleza": "listado",
+    "resultado": [],
+    "precondiciones": [
+     {
+      "texto": "No hay condiciones previas.",
+      "ocl": "true"
+     }
+    ],
+    "postcondiciones": [
+     {
+      "texto": "Se devuelven los movimientos registrados.",
+      "ocl": "true"
+     }
+    ]
+   },
+   {
+    "identificador": "OP-17",
+    "nombre": "get_product_stock",
+    "origen_cim": "HU-09",
+    "otras_historias": [],
+    "entidad_propietaria": "product",
+    "descripcion": "Consultar la existencia actual, la unidad de medida y la cantidad mínima de un material.",
+    "entradas": [
+     {
+      "nombre": "product_id",
+      "tipo_logico": "referencia",
+      "tipo_elemento": null,
+      "obligatorio": true,
+      "descripcion": "Material consultado.",
+      "coincidencia": null
+     }
+    ],
+    "salida": "Material consultado.",
+    "salida_es_coleccion": false,
+    "naturaleza": "consulta",
+    "resultado": [],
+    "precondiciones": [
+     {
+      "texto": "El material existe.",
+      "ocl": "true"
+     }
+    ],
+    "postcondiciones": [
+     {
+      "texto": "Se devuelve el estado actual del material.",
+      "ocl": "true"
+     }
+    ]
+   },
+   {
+    "identificador": "OP-18",
+    "nombre": "list_products_to_reorder",
+    "origen_cim": "HU-10",
+    "otras_historias": [],
+    "entidad_propietaria": "product",
+    "descripcion": "Consultar los materiales cuya existencia está por debajo del mínimo.",
+    "entradas": [],
+    "salida": "Materiales por reponer.",
+    "salida_es_coleccion": true,
+    "naturaleza": "listado",
+    "resultado": [],
+    "precondiciones": [
+     {
+      "texto": "No hay condiciones previas.",
+      "ocl": "true"
+     }
+    ],
+    "postcondiciones": [
+     {
+      "texto": "Cada material devuelto tiene existencia inferior a su mínimo.",
+      "ocl": "result->forAll(p | p.stock < p.minimum_stock)"
+     }
+    ]
+   },
+   {
+    "identificador": "OP-19",
+    "nombre": "get_monthly_inventory_value",
+    "origen_cim": "HU-11",
+    "otras_historias": [],
+    "entidad_propietaria": "product",
+    "descripcion": "Consultar el valor vigente de la bodega, calculado con la existencia y el costo promedio de cada material. El valor actual no cambia por seleccionar un mes sin movimientos.",
+    "entradas": [],
+    "salida": "Valor total vigente de la bodega.",
+    "salida_es_coleccion": false,
+    "naturaleza": "consulta",
+    "resultado": [
+     {
+      "nombre": "warehouse_value",
+      "tipo_logico": "decimal",
+      "descripcion": "Suma de la existencia multiplicada por el costo promedio de cada material."
+     }
+    ],
+    "precondiciones": [
+     {
+      "texto": "No hay condiciones previas.",
+      "ocl": "true"
+     }
+    ],
+    "postcondiciones": [
+     {
+      "texto": "El valor reportado es la suma del valor vigente de todos los materiales.",
+      "ocl": "result.warehouse_value = product.allInstances()->collect(p | p.stock * p.average_cost)->sum()"
+     }
+    ]
+   },
+   {
+    "identificador": "OP-20",
+    "nombre": "list_products_without_monthly_movement",
+    "origen_cim": "HU-12",
+    "otras_historias": [],
+    "entidad_propietaria": "product",
+    "descripcion": "Consultar materiales que no tuvieron compras ni salidas por venta en el mes solicitado.",
+    "entradas": [
+     {
+      "nombre": "report_month",
+      "tipo_logico": "mes",
+      "tipo_elemento": null,
+      "obligatorio": true,
+      "descripcion": "Mes que se revisa.",
+      "coincidencia": null
+     }
+    ],
+    "salida": "Materiales sin compras ni salidas en el mes.",
+    "salida_es_coleccion": true,
+    "naturaleza": "listado",
+    "resultado": [],
+    "precondiciones": [
+     {
+      "texto": "El período se indica como un mes.",
+      "ocl": "true"
+     }
+    ],
+    "postcondiciones": [
+     {
+      "texto": "Cada material devuelto no tiene compras ni salidas en el mes indicado.",
+      "ocl": "result->forAll(p | purchase_line.allInstances()->select(l | l.product = p and l.purchase.purchase_date = report_month)->isEmpty() and sale_issue.allInstances()->select(s | s.product = p and s.occurred_at = report_month)->isEmpty())"
+     }
+    ]
+   },
+   {
+    "identificador": "OP-21",
+    "nombre": "list_monthly_supplier_purchases",
+    "origen_cim": "HU-13",
+    "otras_historias": [],
+    "entidad_propietaria": "supplier",
+    "descripcion": "Consultar el monto total de compras del mes para cada proveedor que tuvo compras.",
+    "entradas": [
+     {
+      "nombre": "report_month",
+      "tipo_logico": "mes",
+      "tipo_elemento": null,
+      "obligatorio": true,
+      "descripcion": "Mes que se reporta.",
+      "coincidencia": null
+     }
+    ],
+    "salida": "Proveedores y monto comprado durante el mes.",
+    "salida_es_coleccion": true,
+    "naturaleza": "listado",
+    "resultado": [
+     {
+      "nombre": "company_name",
+      "tipo_logico": "texto",
+      "descripcion": "Nombre de la empresa proveedora."
+     },
+     {
+      "nombre": "purchased_amount",
+      "tipo_logico": "decimal",
+      "descripcion": "Suma de los totales de las compras del proveedor en el mes."
+     }
+    ],
+    "precondiciones": [
+     {
+      "texto": "El período se indica como un mes.",
+      "ocl": "true"
+     }
+    ],
+    "postcondiciones": [
+     {
+      "texto": "Cada fila corresponde a un proveedor y muestra la suma de sus compras del mes.",
+      "ocl": "result->forAll(r | r.purchased_amount = purchase.allInstances()->select(p | p.supplier.company_name = r.company_name and p.purchase_date = report_month)->collect(p | p.total)->sum())"
+     }
+    ]
+   },
+   {
+    "identificador": "OP-22",
+    "nombre": "register_user",
+    "origen_cim": "HU-14",
+    "otras_historias": [],
+    "entidad_propietaria": "user",
+    "descripcion": "Registrar una cuenta de usuario con nombre y rol asignado.",
+    "entradas": [
+     {
+      "nombre": "full_name",
+      "tipo_logico": "texto",
+      "tipo_elemento": null,
+      "obligatorio": true,
+      "descripcion": "Nombre de la persona titular de la cuenta.",
+      "coincidencia": null
+     },
+     {
+      "nombre": "role_name",
+      "tipo_logico": "enumeracion",
+      "tipo_elemento": null,
+      "obligatorio": true,
+      "descripcion": "Rol asignado.",
+      "coincidencia": null
+     }
+    ],
+    "salida": "Usuario registrado.",
+    "salida_es_coleccion": false,
+    "naturaleza": "creacion",
+    "resultado": [],
+    "precondiciones": [
+     {
+      "texto": "El rol es bodeguero, jefe de compras o gerente.",
+      "ocl": "role_name = 'warehouse_keeper' or role_name = 'purchasing_manager' or role_name = 'manager'"
+     }
+    ],
+    "postcondiciones": [
+     {
+      "texto": "La cuenta queda registrada con el nombre y rol recibidos y activa.",
+      "ocl": "result.full_name = full_name and result.role_name = role_name and result.is_active = true"
+     }
+    ]
+   },
+   {
+    "identificador": "OP-23",
+    "nombre": "list_users",
+    "origen_cim": "HU-14",
+    "otras_historias": [],
+    "entidad_propietaria": "user",
+    "descripcion": "Consultar las cuentas de usuario y sus roles.",
+    "entradas": [],
+    "salida": "Usuarios registrados.",
+    "salida_es_coleccion": true,
+    "naturaleza": "listado",
+    "resultado": [],
+    "precondiciones": [
+     {
+      "texto": "No hay condiciones previas.",
+      "ocl": "true"
+     }
+    ],
+    "postcondiciones": [
+     {
+      "texto": "Se devuelven las cuentas registradas.",
+      "ocl": "true"
+     }
+    ]
+   },
+   {
+    "identificador": "OP-24",
+    "nombre": "update_user",
+    "origen_cim": "HU-14",
+    "otras_historias": [],
+    "entidad_propietaria": "user",
+    "descripcion": "Modificar el nombre o el rol asignado a una cuenta.",
+    "entradas": [
+     {
+      "nombre": "user_id",
+      "tipo_logico": "referencia",
+      "tipo_elemento": null,
+      "obligatorio": true,
+      "descripcion": "Usuario que se modifica.",
+      "coincidencia": null
+     },
+     {
+      "nombre": "full_name",
+      "tipo_logico": "texto",
+      "tipo_elemento": null,
+      "obligatorio": true,
+      "descripcion": "Nombre actualizado.",
+      "coincidencia": null
+     },
+     {
+      "nombre": "role_name",
+      "tipo_logico": "enumeracion",
+      "tipo_elemento": null,
+      "obligatorio": true,
+      "descripcion": "Rol actualizado.",
+      "coincidencia": null
+     }
+    ],
+    "salida": "Usuario actualizado.",
+    "salida_es_coleccion": false,
+    "naturaleza": "actualizacion",
+    "resultado": [],
+    "precondiciones": [
+     {
+      "texto": "El rol es uno de los roles admitidos.",
+      "ocl": "role_name = 'warehouse_keeper' or role_name = 'purchasing_manager' or role_name = 'manager'"
+     }
+    ],
+    "postcondiciones": [
+     {
+      "texto": "Se guardan el nombre y el rol recibidos.",
+      "ocl": "self.full_name = full_name and self.role_name = role_name"
+     }
+    ]
+   },
+   {
+    "identificador": "OP-25",
+    "nombre": "deactivate_user",
+    "origen_cim": "HU-14",
+    "otras_historias": [],
+    "entidad_propietaria": "user",
+    "descripcion": "Dar de baja una cuenta sin eliminar el historial de movimientos asociado.",
+    "entradas": [
+     {
+      "nombre": "user_id",
+      "tipo_logico": "referencia",
+      "tipo_elemento": null,
+      "obligatorio": true,
+      "descripcion": "Usuario que se da de baja.",
+      "coincidencia": null
+     }
+    ],
+    "salida": "Usuario dado de baja.",
+    "salida_es_coleccion": false,
+    "naturaleza": "eliminacion",
+    "resultado": [],
+    "precondiciones": [
+     {
+      "texto": "El usuario existe.",
+      "ocl": "true"
+     }
+    ],
+    "postcondiciones": [
+     {
+      "texto": "La cuenta queda inactiva.",
+      "ocl": "self.is_active = false"
+     }
+    ]
+   }
+  ]
+ }
+}

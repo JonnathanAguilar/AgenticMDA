@@ -1,0 +1,115 @@
+{
+ "experimento": "oe3-aux",
+ "agente": "ARQ",
+ "modelo": "deepseek-flash",
+ "caso": "kardex_llantas",
+ "repeticion": 2,
+ "ensayo_id": "ens-6019298d68c2",
+ "version_entrada": "v5",
+ "hash_entrada": "72955f3ae7a34d025202066a385ee9487dabf9281a368a7c1a5e0cd3215f161f",
+ "max_intentos": 3,
+ "prompt": {
+  "version": 1,
+  "estado": "publicada",
+  "hash": "8565671c99c160f51858b24c4c400acdfa9ec793bfea916cf4b73e353f719182"
+ },
+ "creado": "2026-11-10T22:34:17.255432+00:00",
+ "version_modelos": 5,
+ "version_precios": 2,
+ "instrumento_aceptacion": "deepseek-flash",
+ "fase": "oe3-aux",
+ "exploratorio": false,
+ "estado": "valido",
+ "intentos": 1,
+ "detalle_intentos": [
+  {
+   "intento": 1,
+   "desenlace": "valido",
+   "tokens": {
+    "input": 7236,
+    "output": 1444,
+    "total": 8680,
+    "cache_read": 7040
+   },
+   "segundos": 8.915,
+   "retroalimentacion": "",
+   "costo_usd": 0.00091692
+  }
+ ],
+ "tokens": {
+  "input": 7236,
+  "output": 1444,
+  "total": 8680,
+  "cache_read": 7040
+ },
+ "segundos": 8.921,
+ "costo_usd": 0.00091692,
+ "artefacto": {
+  "estilo_recomendado": "hexagonal",
+  "justificacion": "Le recomiendo la arquitectura hexagonal (puertos y adaptadores) para su kardex de llantas, y no la arquitectura por capas, porque en su negocio el corazón del sistema no es guardar datos sino calcular bien: el costo promedio ponderado que se recalcula con cada compra y con el que se valoran todas las salidas (RN-07, RN-08), el control de que nunca se venda más de lo que hay (RN-04, RN-11) y la regla de que los movimientos no se editan ni se borran sino que se compensan con ajustes (RN-09). Son 14 reglas de negocio, 10 de ellas validaciones y 2 cálculos, sobre 12 entidades y 36 operaciones: no es un CRUD pequeño. Con la arquitectura hexagonal esas reglas quedan en un núcleo aislado de la base de datos y de la pantalla, de modo que se pueden probar solas (por ejemplo, que una venta que deja la existencia en cero sí se acepte y una que la deja en negativo no) sin depender de la base de datos, y si mañana cambia el motor de base de datos o usted quiere que los vendedores registren ventas desde el celular, se agrega un adaptador nuevo sin tocar las reglas. El costo es real: más archivos y más pasos internos, algo que un sistema pequeño no justificaría. Lo que cedería si eligiera por capas es esa protección: las reglas del kardex quedarían mezcladas con el acceso a datos, cada prueba del cálculo de costo promedio tendría que pasar por la base de datos, y cualquier cambio de almacenamiento o un segundo canal de entrada obligaría a revisar el código de negocio. Dado que su inventario valorado es la información con la que usted decide compras y precios, me parece que vale la pena pagar esa complejidad hoy.",
+  "factores": [
+   {
+    "referencia": "RN-07",
+    "observacion": "El costo promedio ponderado se recalcula en cada compra y se aplica a cada salida: es un cálculo con peso propio que conviene tener aislado y probado sin la base de datos.",
+    "favorece": "hexagonal"
+   },
+   {
+    "referencia": "RN-09",
+    "observacion": "Los movimientos no se editan ni se borran y se compensan con ajustes: es una regla de dominio transversal que debe vivir en un núcleo único y no repartida entre rutas y consultas.",
+    "favorece": "hexagonal"
+   },
+   {
+    "referencia": "RNF-03",
+    "observacion": "No perder ni alterar movimientos y no dejar ventas o compras a medias exige concentrar la lógica transaccional del kardex en casos de uso claros, separados del acceso a datos.",
+    "favorece": "hexagonal"
+   },
+   {
+    "referencia": "RNF-04",
+    "observacion": "Usuarios sin formación técnica que vienen de Excel necesitan mensajes claros al rechazar una operación; aislar el dominio permite devolver motivos de rechazo uniformes desde un solo lugar.",
+    "favorece": "hexagonal"
+   },
+   {
+    "referencia": "OP-28",
+    "observacion": "La operación de recálculo del costo promedio es la pieza más delicada del sistema y se beneficia de poder probarse aislada de la persistencia.",
+    "favorece": "hexagonal"
+   },
+   {
+    "referencia": "RNF-01",
+    "observacion": "Con dos o tres usuarios y unos 200 productos el volumen es modesto: el rendimiento no exige ninguna arquitectura especial, así que no inclina la balanza hacia la simplicidad por capas.",
+    "favorece": "por_capas"
+   }
+  ],
+  "evaluaciones": [
+   {
+    "estilo": "por_capas",
+    "adecuacion": "media",
+    "ventajas": [
+     "Menos archivos y menos indirecciones: el equipo ve rápido dónde está cada cosa en las 36 operaciones.",
+     "Avanza más rápido en las partes de altas, consultas y bajas de productos, clientes, proveedores y usuarios (RF-01 a RF-04).",
+     "Suficiente para el volumen declarado en RNF-01: dos o tres usuarios y unos 200 productos."
+    ],
+    "desventajas": [
+     "El cálculo del costo promedio ponderado (RN-07, OP-28) y las validaciones de existencia (RN-04, RN-11) quedan mezclados con el acceso a datos y son más difíciles de probar solos.",
+     "La regla de no editar ni borrar movimientos (RN-09) se puede colar por cualquier ruta si no hay un núcleo único que la imponga.",
+     "Cambiar de base de datos o añadir otro canal de entrada (por ejemplo, ventas desde el celular) obligaría a tocar el código de negocio."
+    ]
+   },
+   {
+    "estilo": "hexagonal",
+    "adecuacion": "alta",
+    "ventajas": [
+     "Las 14 reglas del kardex, en especial el costo promedio ponderado (RN-07) y el control de existencias (RN-04), quedan en un núcleo probado sin base de datos.",
+     "La regla de movimientos inmutables compensados con ajustes (RN-09) se aplica en un solo punto, sin importar por dónde entre la operación.",
+     "Permite añadir más adelante otro canal de entrada o cambiar la persistencia sin tocar las reglas de negocio.",
+     "Facilita devolver mensajes de rechazo uniformes y claros, como pide RNF-04."
+    ],
+    "desventajas": [
+     "Más archivos e indirecciones para un equipo pequeño: cada operación del kardex atraviesa puerto y adaptador.",
+     "Mayor esfuerzo inicial en las partes simples (productos, clientes, proveedores, usuarios) que no tienen reglas complejas.",
+     "Exige disciplina del equipo para no saltarse los puertos y consultar la base de datos directamente."
+    ]
+   }
+  ],
+  "estilo_elegido": null
+ }
+}

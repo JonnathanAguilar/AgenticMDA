@@ -1,0 +1,161 @@
+classDiagram
+  direction LR
+  class product {
+    <<entity>>
+    +product_code: texto [1]
+    +brand: texto [1]
+    +description: texto [1]
+    +size: texto [1]
+    +model: texto [1]
+    +purchase_price: decimal [1] = 0
+    +sale_price: decimal [1]
+    +weighted_average_cost: decimal [1] = 0
+    +stock_quantity: entero [1] = 0
+    +is_active: booleano [1] = true
+    +register_product(product_code: texto, brand: texto, description: texto, size: texto, model: texto, purchase_price: decimal, sale_price: decimal) product
+    +list_products(product_code: texto, brand: texto) lista~product~
+    +get_product(product_id: referencia) product
+    +update_product(product_id: referencia, brand: texto, description: texto, size: texto, model: texto, sale_price: decimal) product
+    +deactivate_product(product_id: referencia) product
+    +list_inventory_valued() lista~resultado~
+    +recalculate_weighted_average_cost(product_id: referencia) resultado
+  }
+  class customer {
+    <<entity>>
+    +customer_name: texto [1]
+    +document_number: texto [1]
+    +phone: texto [0..1]
+    +address: texto [0..1]
+    +is_active: booleano [1] = true
+    +register_customer(customer_name: texto, document_number: texto, phone: texto, address: texto) customer
+    +list_customers(customer_name: texto) lista~customer~
+    +get_customer(customer_id: referencia) customer
+    +update_customer(customer_id: referencia, customer_name: texto, phone: texto, address: texto) customer
+    +deactivate_customer(customer_id: referencia) customer
+  }
+  class supplier {
+    <<entity>>
+    +supplier_name: texto [1]
+    +document_number: texto [1]
+    +phone: texto [0..1]
+    +address: texto [0..1]
+    +is_foreign: booleano [1] = false
+    +is_active: booleano [1] = true
+    +register_supplier(supplier_name: texto, document_number: texto, phone: texto, address: texto, is_foreign: booleano) supplier
+    +list_suppliers(supplier_name: texto) lista~supplier~
+    +get_supplier(supplier_id: referencia) supplier
+    +update_supplier(supplier_id: referencia, supplier_name: texto, phone: texto, address: texto, is_foreign: booleano) supplier
+    +deactivate_supplier(supplier_id: referencia) supplier
+  }
+  class role {
+    <<entity>>
+    +role_name: texto [1]
+    +can_create_users: booleano [1] = false
+    +can_register_adjustments: booleano [1] = false
+    +register_role(role_name: texto) role
+    +list_roles() lista~role~
+    +get_role(role_id: referencia) role
+    +update_role(role_id: referencia, role_name: texto) role
+    +delete_role(role_id: referencia) role
+  }
+  class user {
+    <<entity>>
+    +username: texto [1]
+    +full_name: texto [1]
+    +is_active: booleano [1] = true
+    +register_user(username: texto, full_name: texto, role_id: referencia) user
+    +list_users() lista~resultado~
+    +get_user(user_id: referencia) user
+    +update_user(user_id: referencia, username: texto, full_name: texto, role_id: referencia) user
+    +delete_user(user_id: referencia) user
+  }
+  class purchase {
+    <<entity>>
+    +purchase_number: texto [1]
+    +purchase_datetime: fecha_hora [1] = ahora
+    +total_amount: decimal [1] = 0
+    +register_purchase(supplier_id: referencia, user_id: referencia, purchase_number: texto, lines: lista~purchase_line~) purchase
+    +get_purchase(purchase_id: referencia) purchase
+  }
+  class purchase_line {
+    <<entity>>
+    +quantity: entero [1]
+    +unit_cost: decimal [1]
+    +line_amount: decimal [1] = 0
+  }
+  class sale {
+    <<entity>>
+    +sale_number: texto [1]
+    +sale_datetime: fecha_hora [1] = ahora
+    +total_amount: decimal [1] = 0
+    +total_cost: decimal [1] = 0
+    +register_sale(customer_id: referencia, user_id: referencia, sale_number: texto, lines: lista~sale_line~) sale
+    +get_sale(sale_id: referencia) sale
+  }
+  class sale_line {
+    <<entity>>
+    +quantity: entero [1]
+    +unit_price: decimal [1]
+    +unit_cost: decimal [1] = 0
+    +line_amount: decimal [1] = 0
+  }
+  class inventory_movement {
+    <<entity>>
+    +movement_datetime: fecha_hora [1] = ahora
+    +movement_type: enumeracion [1]
+    +movement_source: enumeracion [1]
+    +quantity: entero [1]
+    +unit_cost: decimal [1] = 0
+    +movement_amount: decimal [1] = 0
+    +balance_quantity: entero [1] = 0
+    +balance_value: decimal [1] = 0
+    +reason: texto [0..1]
+    +get_product_kardex(product_id: referencia) lista~resultado~
+  }
+  class inventory_adjustment {
+    <<entity>>
+    +adjustment_datetime: fecha_hora [1] = ahora
+    +adjustment_type: enumeracion [1]
+    +quantity: entero [1]
+    +reason: texto [1]
+    +register_inventory_adjustment(product_id: referencia, user_id: referencia, adjustment_type: enumeracion, quantity: entero, reason: texto) inventory_adjustment
+  }
+  class report {
+    <<entity>>
+    +report_type: enumeracion [1]
+    +report_month: mes [0..1]
+    +generated_datetime: fecha_hora [1] = ahora
+    +operation_count: entero [1] = 0
+    +total_value: decimal [1] = 0
+    +get_sales_report(report_month: mes, user_id: referencia) resultado
+    +get_purchases_report(report_month: mes, user_id: referencia) resultado
+    +get_inventory_report(user_id: referencia) resultado
+  }
+  user "*" --> "1" role : REL-01
+  purchase "*" --> "1" supplier : REL-02
+  purchase "1" *-- "1..*" purchase_line : REL-03
+  purchase_line "*" --> "1" product : REL-04
+  sale "*" --> "1" customer : REL-05
+  sale "1" *-- "1..*" sale_line : REL-06
+  sale_line "*" --> "1" product : REL-07
+  inventory_movement "*" --> "1" product : REL-08
+  inventory_movement "*" --> "0..1" purchase : REL-09
+  inventory_movement "*" --> "0..1" sale : REL-10
+  inventory_movement "*" --> "0..1" inventory_adjustment : REL-11
+  inventory_adjustment "*" --> "1" product : REL-12
+  purchase "*" --> "1" user : REL-13
+  sale "*" --> "1" user : REL-14
+  inventory_adjustment "*" --> "1" user : REL-15
+  report "*" --> "1" user : REL-16
+  note for product "inv RN-01: product.allInstances()->isUnique(p | p.product_code)\ninv RN-04: self.stock_quantity >= 0\ninv RN-07: self.weighted_average_cost >= 0 and self.purchase_price >= 0\ninv RN-02: self.sale_price >= 0"
+  note for customer "inv RN-06: customer.allInstances()->isUnique(c | c.document_number)"
+  note for supplier "inv RN-05: supplier.allInstances()->isUnique(s | s.document_number)"
+  note for role "inv RN-12: self.role_name = 'dueno' implies (self.can_create_users = true and self.can_register_adjustments = true)"
+  note for user "inv RN-12: user.allInstances()->isUnique(u | u.username)"
+  note for purchase "inv RN-05: self.purchase_line->size() >= 1\ninv RN-05: self.total_amount = self.purchase_line->collect(l | l.line_amount)->sum()"
+  note for purchase_line "inv RN-05: self.quantity > 0 and self.unit_cost >= 0\ninv RN-05: self.line_amount = self.quantity * self.unit_cost"
+  note for sale "inv RN-06: self.sale_line->size() >= 1\ninv RN-06: self.total_amount = self.sale_line->collect(l | l.line_amount)->sum()"
+  note for sale_line "inv RN-06: self.quantity > 0 and self.unit_price >= 0\ninv RN-02: self.line_amount = self.quantity * self.unit_price"
+  note for inventory_movement "inv RN-08: self.movement_amount = self.quantity * self.unit_cost\ninv RN-08: self.balance_quantity >= 0\ninv RN-09: self.quantity > 0"
+  note for inventory_adjustment "inv RN-10: self.reason <> ''\ninv RN-11: self.quantity > 0"
+  note for report "inv RN-14: self.operation_count >= 0 and self.total_value >= 0"

@@ -1,0 +1,119 @@
+{
+ "experimento": "oe3-aux",
+ "agente": "ARQ",
+ "modelo": "deepseek-flash",
+ "caso": "inventario_proveedores",
+ "repeticion": 1,
+ "ensayo_id": "ens-900cbaaf3690",
+ "version_entrada": "v5",
+ "hash_entrada": "72fe5bb0c506ee7452918b32ae569cd2994f7dad7486f5288211682bfdaf07d5",
+ "max_intentos": 3,
+ "prompt": {
+  "version": 1,
+  "estado": "publicada",
+  "hash": "8565671c99c160f51858b24c4c400acdfa9ec793bfea916cf4b73e353f719182"
+ },
+ "creado": "2026-11-10T22:29:42.921334+00:00",
+ "version_modelos": 5,
+ "version_precios": 2,
+ "instrumento_aceptacion": "deepseek-flash",
+ "fase": "oe3-aux",
+ "exploratorio": false,
+ "estado": "valido",
+ "intentos": 1,
+ "detalle_intentos": [
+  {
+   "intento": 1,
+   "desenlace": "valido",
+   "tokens": {
+    "input": 7820,
+    "output": 1324,
+    "total": 9144,
+    "cache_read": 1920
+   },
+   "segundos": 7.843,
+   "retroalimentacion": "",
+   "costo_usd": 0.0016851599999999998
+  }
+ ],
+ "tokens": {
+  "input": 7820,
+  "output": 1324,
+  "total": 9144,
+  "cache_read": 1920
+ },
+ "segundos": 7.849,
+ "costo_usd": 0.0016851599999999998,
+ "artefacto": {
+  "estilo_recomendado": "hexagonal",
+  "justificacion": "Le recomiendo la arquitectura hexagonal (puertos y adaptadores) porque su sistema no es un simple listado de altas y bajas: el corazón del negocio son cálculos y validaciones encadenadas. Cada compra, salida o pérdida tiene que mover la existencia, recalcular el costo promedio ponderado y disparar el aviso de reposición, y además no se puede registrar una salida mayor a lo que hay. Son 17 reglas de negocio, 4 de ellas de cálculo y 8 de validación, sobre 9 entidades y 33 operaciones. Con la arquitectura por capas esas reglas quedan mezcladas con el acceso a la base de datos, y cualquier error de cálculo (por ejemplo, en el costo promedio o en el valor mensual de bodega) es difícil de detectar y de corregir sin tocar todo. La hexagonal pone esas reglas en un núcleo aislado que se puede probar solo, sin base de datos, lo que le da la exactitud que exige RNF-07 y la tranquilidad de que la existencia siempre cuadre con el historial (RNF-03). El costo es real: más archivos y más pasos internos, algo que en un sistema pequeño sería excesivo, pero aquí se paga con creces porque el valor del sistema está justamente en que los números salgan bien. Si eligiera por capas, ganaría simplicidad inicial y menos código, pero cedería la facilidad para probar y aislar esos cálculos, y cualquier cambio futuro en la forma de guardar los datos o en agregar otro canal (por ejemplo, una app para el bodeguero) obligaría a revisar la lógica repartida por todas partes.",
+  "factores": [
+   {
+    "referencia": "RNF-07",
+    "observacion": "Exige exactitud en existencias, totales de compra y costo promedio; aislar el dominio permite probar esos cálculos sin depender de la base de datos.",
+    "favorece": "hexagonal"
+   },
+   {
+    "referencia": "RN-08",
+    "observacion": "El costo promedio ponderado por cantidad es un cálculo con peso propio que conviene tener en un núcleo de dominio probado de forma aislada.",
+    "favorece": "hexagonal"
+   },
+   {
+    "referencia": "RN-09",
+    "observacion": "La validación de no sacar más de la existencia disponible cruza varias entidades y debe ejecutarse de forma consistente antes de tocar la persistencia.",
+    "favorece": "hexagonal"
+   },
+   {
+    "referencia": "RNF-03",
+    "observacion": "La fiabilidad de que la existencia cuadre con el historial se apoya en casos de uso transaccionales bien delimitados en el dominio.",
+    "favorece": "hexagonal"
+   },
+   {
+    "referencia": "OP-10",
+    "observacion": "Registrar una compra tiene 5 precondiciones y dispara actualización de existencias y costo promedio: es un caso de uso con lógica densa, no un simple alta.",
+    "favorece": "hexagonal"
+   },
+   {
+    "referencia": "RNF-04",
+    "observacion": "La usabilidad para personal sin formación técnica se resuelve en la capa de interfaz y mensajes, algo que no exige un dominio aislado.",
+    "favorece": "por_capas"
+   },
+   {
+    "referencia": "OP-02",
+    "observacion": "Consultas simples como listar proveedores o materiales son CRUD directo que en capas se resuelve con muy poco código.",
+    "favorece": "por_capas"
+   }
+  ],
+  "evaluaciones": [
+   {
+    "estilo": "por_capas",
+    "adecuacion": "media",
+    "ventajas": [
+     "Menos archivos y menos pasos internos: el equipo puede tener el sistema funcionando antes.",
+     "Las consultas y altas sencillas (OP-02, OP-06, OP-24) se resuelven de forma directa sobre los modelos.",
+     "Estructura familiar y fácil de entender para un equipo pequeño."
+    ],
+    "desventajas": [
+     "Las 17 reglas de negocio quedan mezcladas con el acceso a datos, dificultando probar el costo promedio (RN-08) y el valor de bodega (RN-13) de forma aislada.",
+     "Un cambio en la persistencia o la llegada de otro canal obligaría a revisar la lógica repartida por los servicios.",
+     "El riesgo de inconsistencias entre existencia e historial (RNF-03) es mayor al no tener un núcleo de dominio claramente delimitado."
+    ]
+   },
+   {
+    "estilo": "hexagonal",
+    "adecuacion": "alta",
+    "ventajas": [
+     "El núcleo de dominio concentra los cálculos de existencia, total de compra y costo promedio (RN-06, RN-08, RN-13) y se puede probar sin base de datos.",
+     "Las validaciones cruzadas como no sacar más de la existencia (RN-09) y el aviso de reposición (RN-12) quedan en un único lugar coherente.",
+     "Permite cambiar la persistencia o añadir otro canal (por ejemplo, una app de bodega) sin tocar las reglas del negocio."
+    ],
+    "desventajas": [
+     "Más archivos e indirecciones: mayor esfuerzo inicial para un equipo pequeño.",
+     "Requiere disciplina para no filtrar lógica de negocio hacia los adaptadores.",
+     "Las operaciones puramente CRUD (OP-29 a OP-33 sobre role) resultan más ceremoniosas de lo necesario."
+    ]
+   }
+  ],
+  "estilo_elegido": null
+ }
+}

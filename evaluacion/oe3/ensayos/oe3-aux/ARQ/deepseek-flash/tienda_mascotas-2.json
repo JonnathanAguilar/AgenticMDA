@@ -1,0 +1,115 @@
+{
+ "experimento": "oe3-aux",
+ "agente": "ARQ",
+ "modelo": "deepseek-flash",
+ "caso": "tienda_mascotas",
+ "repeticion": 2,
+ "ensayo_id": "ens-60da648531cd",
+ "version_entrada": "v5",
+ "hash_entrada": "d1d9a97d54650d0c38a893976fc615cc62e3799d2fd0416dc0fa2cb6bb4ba449",
+ "max_intentos": 3,
+ "prompt": {
+  "version": 1,
+  "estado": "publicada",
+  "hash": "8565671c99c160f51858b24c4c400acdfa9ec793bfea916cf4b73e353f719182"
+ },
+ "creado": "2026-11-10T22:32:15.804149+00:00",
+ "version_modelos": 5,
+ "version_precios": 2,
+ "instrumento_aceptacion": "deepseek-flash",
+ "fase": "oe3-aux",
+ "exploratorio": false,
+ "estado": "valido",
+ "intentos": 1,
+ "detalle_intentos": [
+  {
+   "intento": 1,
+   "desenlace": "valido",
+   "tokens": {
+    "input": 6311,
+    "output": 1382,
+    "total": 7693,
+    "cache_read": 6144
+   },
+   "segundos": 9.07,
+   "retroalimentacion": "",
+   "costo_usd": 0.000872682
+  }
+ ],
+ "tokens": {
+  "input": 6311,
+  "output": 1382,
+  "total": 7693,
+  "cache_read": 6144
+ },
+ "segundos": 9.078,
+ "costo_usd": 0.000872682,
+ "artefacto": {
+  "estilo_recomendado": "hexagonal",
+  "justificacion": "Su sistema es pequeño en número de entidades (4), pero no es un simple CRUD: 16 reglas de negocio, de las cuales 10 son validaciones y restricciones y 2 son cálculos, giran alrededor de un único punto delicado: la existencia del producto. La existencia no se edita a mano, solo cambia con movimientos, nunca puede quedar negativa, un ajuste la deja igual a la cantidad contada y exige motivo, un producto inactivo no admite movimientos, y cada salida congela el precio del momento de la venta para que los reportes de ventas no cambien después. Ese conjunto de reglas es exactamente lo que conviene tener aislado y probado por sí solo, sin depender de la base de datos ni de la pantalla web: si mañana cambia la forma de guardar los datos o se agrega otra vía de entrada (por ejemplo, una app para el celular del turno), las reglas del inventario no se tocan. Por eso recomiendo la arquitectura hexagonal. Si eligiera la arquitectura por capas, ganaría menos archivos y algo menos de trabajo inicial, pero las reglas de stock y de precio quedarían mezcladas con el acceso a datos y con las rutas web, y cada cambio o error de cálculo costaría más de encontrar y de probar. Con 22 operaciones y 10 historias, el costo extra de la hexagonal es acotado; el riesgo real de su negocio no es el tamaño del sistema, sino que un movimiento mal validado descuadre el inventario.",
+  "factores": [
+   {
+    "referencia": "RN-07",
+    "observacion": "La prohibición de dejar la existencia en negativo es una regla de negocio que debe validarse siempre, sin importar por qué canal o pantalla llegue la salida; aislarla en el dominio evita que se escape en algún camino.",
+    "favorece": "hexagonal"
+   },
+   {
+    "referencia": "RN-08",
+    "observacion": "Guardar el precio vigente en cada salida y no alterarlo después es una regla con consecuencias contables en los reportes; conviene tenerla en un caso de uso probado aparte de la base de datos.",
+    "favorece": "hexagonal"
+   },
+   {
+    "referencia": "RNF-03",
+    "observacion": "La fiabilidad exigida (el stock debe coincidir siempre con la suma de movimientos y ninguna operación puede quedar a medias) se prueba mejor con las reglas de inventario aisladas y con puertos claros hacia la persistencia.",
+    "favorece": "hexagonal"
+   },
+   {
+    "referencia": "RNF-01",
+    "observacion": "El control de acceso por rol (solo el dueño administra usuarios) es una regla transversal que se implementa limpiamente como un servicio de dominio o puerto propio, sin mezclarse con las rutas HTTP.",
+    "favorece": "hexagonal"
+   },
+   {
+    "referencia": "OP-14",
+    "observacion": "El ajuste de inventario combina fijar la existencia a la cantidad contada y exigir motivo; es una operación con lógica propia que se beneficia de estar en un caso de uso explícito y testeable.",
+    "favorece": "hexagonal"
+   },
+   {
+    "referencia": "RNF-04",
+    "observacion": "La rapidez en reportes con muchos movimientos acumulados se resuelve sobre todo en la base de datos; la hexagonal no estorba, pero tampoco es su principal argumento, y la por capas lo cubriría igual.",
+    "favorece": "por_capas"
+   }
+  ],
+  "evaluaciones": [
+   {
+    "estilo": "hexagonal",
+    "adecuacion": "alta",
+    "ventajas": [
+     "Las 16 reglas de inventario y precio (RN-05 a RN-12) quedan en un dominio probado sin base de datos, lo que reduce el riesgo de descuadres.",
+     "Permite añadir más adelante otra vía de entrada (app móvil del turno, integración con proveedor) sin reescribir las reglas de stock.",
+     "Cambiar la forma de guardar los movimientos o los reportes no obliga a tocar la lógica de negocio.",
+     "Los reportes de inventario y ventas (OP-15, OP-16) se pueden probar con datos simulados antes de tener la base real."
+    ],
+    "desventajas": [
+     "Más archivos e indirecciones para un sistema de solo 4 entidades y 2 usuarios.",
+     "El equipo debe mantener interfaces (puertos) y adaptadores, lo que exige más disciplina y algo más de tiempo inicial.",
+     "Para operaciones simples como listar categorías o usuarios (OP-02, OP-18) la estructura resulta más pesada de lo necesario."
+    ]
+   },
+   {
+    "estilo": "por_capas",
+    "adecuacion": "media",
+    "ventajas": [
+     "Es la opción más rápida de arrancar: rutas, servicios y modelos directos sobre la base de datos para 22 operaciones.",
+     "Menos archivos y menos conceptos que explicar, útil si el mantenimiento lo hará una sola persona.",
+     "Los reportes de inventario y ventas se resuelven con consultas directas, cómodo para RNF-04."
+    ],
+    "desventajas": [
+     "Las reglas críticas de stock y precio (RN-07, RN-08, RN-11) quedan mezcladas con el acceso a datos y las rutas, más difíciles de probar y de auditar.",
+     "Un cambio futuro de persistencia o un segundo canal de entrada obligaría a reescribir buena parte de los servicios.",
+     "El riesgo de que alguna ruta se salte una validación de inventario crece al no haber un único punto de dominio."
+    ]
+   }
+  ],
+  "estilo_elegido": null
+ }
+}

@@ -1,0 +1,120 @@
+{
+ "experimento": "oe3-aux",
+ "agente": "ARQ",
+ "modelo": "gpt-6.1-sol",
+ "caso": "tienda_mascotas",
+ "repeticion": 1,
+ "ensayo_id": "ens-239a1b484ee7",
+ "version_entrada": "v5",
+ "hash_entrada": "d1d9a97d54650d0c38a893976fc615cc62e3799d2fd0416dc0fa2cb6bb4ba449",
+ "max_intentos": 3,
+ "prompt": {
+  "version": 1,
+  "estado": "publicada",
+  "hash": "8565671c99c160f51858b24c4c400acdfa9ec793bfea916cf4b73e353f719182"
+ },
+ "creado": "2026-11-10T22:27:25.830332+00:00",
+ "version_modelos": 5,
+ "version_precios": 2,
+ "instrumento_aceptacion": "deepseek-flash",
+ "fase": "oe3-aux",
+ "exploratorio": false,
+ "estado": "valido",
+ "intentos": 1,
+ "detalle_intentos": [
+  {
+   "intento": 1,
+   "desenlace": "valido",
+   "tokens": {
+    "input": 5573,
+    "output": 1069,
+    "total": 6642,
+    "cache_read": 1525,
+    "cache_creation": 4045
+   },
+   "segundos": 20.165,
+   "retroalimentacion": "",
+   "costo_usd": 0.0189385
+  }
+ ],
+ "tokens": {
+  "input": 5573,
+  "output": 1069,
+  "total": 6642,
+  "cache_read": 1525,
+  "cache_creation": 4045
+ },
+ "segundos": 20.172,
+ "costo_usd": 0.0189385,
+ "artefacto": {
+  "estilo_recomendado": "hexagonal",
+  "justificacion": "Recomiendo la arquitectura hexagonal. Aunque el sistema es pequeño —4 entidades, 2 relaciones y 22 operaciones—, su parte más delicada no es mantener el catálogo, sino registrar movimientos sin descuadrar las existencias ni alterar los importes históricos de venta. Separar estas reglas del acceso a la base de datos permite comprobarlas de forma aislada, especialmente las ventas sin stock suficiente, los ajustes y los movimientos de productos inactivos. La arquitectura por capas permitiría construirlo con menos archivos y menor esfuerzo inicial, y también puede cumplir los requisitos; a cambio, las pruebas de estas reglas quedarían más ligadas a la persistencia. El costo adicional de la opción hexagonal se justifica por la importancia de la exactitud del inventario, no por futuras integraciones que no están solicitadas. En cualquiera de las dos opciones habrá que garantizar transacciones y controlar las ventas simultáneas: el estilo por sí solo no evita inconsistencias.",
+  "factores": [
+   {
+    "referencia": "RNF-03",
+    "observacion": "La coherencia entre movimientos y existencias merece casos de uso aislados y pruebas específicas; además requiere transacciones en la persistencia.",
+    "favorece": "hexagonal"
+   },
+   {
+    "referencia": "RN-07",
+    "observacion": "El rechazo de salidas que dejarían stock negativo es una regla central que conviene probar sin depender de la base de datos.",
+    "favorece": "hexagonal"
+   },
+   {
+    "referencia": "RN-08",
+    "observacion": "Conservar el precio de cada venta exige separar la regla de captura del precio de posteriores modificaciones del producto.",
+    "favorece": "hexagonal"
+   },
+   {
+    "referencia": "RN-11",
+    "observacion": "El ajuste combina una validación obligatoria con un cambio de existencia distinto del de una entrada; merece pruebas propias del negocio.",
+    "favorece": "hexagonal"
+   },
+   {
+    "referencia": "RN-12",
+    "observacion": "La condición de producto inactivo debe impedir los cuatro tipos de movimiento sin eliminar su historial ni excluirlo de los reportes.",
+    "favorece": "hexagonal"
+   },
+   {
+    "referencia": "RF-01",
+    "observacion": "La gestión de categorías es sencilla y se resolvería con menos piezas mediante rutas, servicios y modelos de persistencia.",
+    "favorece": "por_capas"
+   },
+   {
+    "referencia": "RNF-05",
+    "observacion": "Solo se solicita una aplicación web; no hay otros canales declarados que justifiquen adaptadores de entrada adicionales.",
+    "favorece": "por_capas"
+   }
+  ],
+  "evaluaciones": [
+   {
+    "estilo": "por_capas",
+    "adecuacion": "media",
+    "ventajas": [
+     "Reduce el esfuerzo inicial para administrar categorías, productos y usuarios en un sistema de cuatro entidades.",
+     "Permite implementar directamente los dos reportes mediante consultas a la base de datos.",
+     "Puede coordinar el registro del movimiento y la actualización del stock en una transacción desde el servicio."
+    ],
+    "desventajas": [
+     "Al quedar las reglas cerca del acceso a datos, probar ajustes, precios históricos y bloqueos de productos inactivos puede requerir preparar una base de datos.",
+     "Los servicios de movimientos deben evitar duplicar las comprobaciones de producto activo y las reglas de actualización de existencias entre las cuatro operaciones."
+    ]
+   },
+   {
+    "estilo": "hexagonal",
+    "adecuacion": "alta",
+    "ventajas": [
+     "Permite probar sin base de datos el rechazo por stock insuficiente, el motivo obligatorio del ajuste y el bloqueo de movimientos de productos inactivos.",
+     "Aísla la captura del precio de venta y las reglas de cálculo del reporte respecto de los modelos de persistencia.",
+     "Hace explícita la coordinación de cada movimiento y su actualización de existencias, dejando la transacción a cargo del adaptador de persistencia."
+    ],
+    "desventajas": [
+     "Añade interfaces, adaptadores y conversiones para un sistema de solo cuatro entidades, incluso en operaciones sencillas como mantener categorías.",
+     "Exige pruebas de integración adicionales para verificar transacciones y ventas simultáneas; las pruebas aisladas del negocio no cubren esos riesgos.",
+     "La independencia respecto de otros canales o bases de datos aporta un beneficio limitado hoy, porque no se han solicitado esos cambios."
+    ]
+   }
+  ],
+  "estilo_elegido": null
+ }
+}

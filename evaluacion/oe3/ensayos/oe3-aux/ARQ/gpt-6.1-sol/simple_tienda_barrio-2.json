@@ -1,0 +1,107 @@
+{
+ "experimento": "oe3-aux",
+ "agente": "ARQ",
+ "modelo": "gpt-6.1-sol",
+ "caso": "simple_tienda_barrio",
+ "repeticion": 2,
+ "ensayo_id": "ens-8bcb6d9cf45b",
+ "version_entrada": "v5",
+ "hash_entrada": "405ae9fbe63d8b4735cb183a75447661249c6bbe21adbde436708f1622001c3f",
+ "max_intentos": 3,
+ "prompt": {
+  "version": 1,
+  "estado": "publicada",
+  "hash": "8565671c99c160f51858b24c4c400acdfa9ec793bfea916cf4b73e353f719182"
+ },
+ "creado": "2026-11-10T22:31:42.167297+00:00",
+ "version_modelos": 5,
+ "version_precios": 2,
+ "instrumento_aceptacion": "deepseek-flash",
+ "fase": "oe3-aux",
+ "exploratorio": false,
+ "estado": "valido",
+ "intentos": 1,
+ "detalle_intentos": [
+  {
+   "intento": 1,
+   "desenlace": "valido",
+   "tokens": {
+    "input": 4385,
+    "output": 934,
+    "total": 5319,
+    "cache_read": 4382
+   },
+   "segundos": 17.932,
+   "retroalimentacion": "",
+   "costo_usd": 0.009784200000000002
+  }
+ ],
+ "tokens": {
+  "input": 4385,
+  "output": 934,
+  "total": 5319,
+  "cache_read": 4382
+ },
+ "segundos": 17.936,
+ "costo_usd": 0.009784200000000002,
+ "artefacto": {
+  "estilo_recomendado": "por_capas",
+  "justificacion": "Recomiendo la arquitectura por capas porque permite resolver este inventario con menos complejidad y un esfuerzo proporcionado al tamaño de la tienda: son 4 entidades y 19 operaciones, principalmente de registro, consulta y modificación. Las 11 reglas incluyen controles importantes, pero los 2 cálculos son sumar y restar existencias; no hay exigencias declaradas de nuevos canales o cambios de base de datos. La prioridad es concentrar las entradas y salidas en servicios que registren el movimiento y actualicen la existencia como una sola operación, evitando también que salidas simultáneas dejen un saldo negativo. La arquitectura hexagonal facilitaría probar las reglas sin una base de datos, pero añadiría interfaces y adaptadores para un dominio acotado. Si la eligiera, ganaría aislamiento para futuras ampliaciones a cambio de más trabajo inicial y mantenimiento. Ninguna de las dos arquitecturas garantiza por sí sola que no se pierdan datos: ambas necesitan transacciones, controles de concurrencia y respaldo.",
+  "factores": [
+   {
+    "referencia": "RF-01",
+    "observacion": "La gestión de categorías guarda únicamente un nombre; separarla mediante puertos y adaptadores aportaría poco frente a un servicio sencillo.",
+    "favorece": "por_capas"
+   },
+   {
+    "referencia": "RF-02",
+    "observacion": "El mantenimiento de productos concentra altas, consultas, modificaciones y bajas con datos acotados, adecuados para servicios sobre modelos de persistencia.",
+    "favorece": "por_capas"
+   },
+   {
+    "referencia": "RNF-02",
+    "observacion": "La actualización de existencias y el registro del movimiento deben confirmarse juntos; un servicio con una transacción permite resolverlo sin introducir puertos adicionales.",
+    "favorece": "por_capas"
+   },
+   {
+    "referencia": "RN-07",
+    "observacion": "Aislar la regla que impide existencias negativas facilitaría probar rechazos y límites sin depender de la base de datos.",
+    "favorece": "hexagonal"
+   },
+   {
+    "referencia": "RN-08",
+    "observacion": "La salida que deja el saldo exactamente en cero es un caso de negocio que podría probarse directamente en un dominio aislado.",
+    "favorece": "hexagonal"
+   }
+  ],
+  "evaluaciones": [
+   {
+    "estilo": "por_capas",
+    "adecuacion": "alta",
+    "ventajas": [
+     "Reduce archivos e interfaces para mantener categorías, productos y usuarios en un sistema de 4 entidades.",
+     "Permite concentrar entradas y salidas en servicios que coordinen el movimiento y la existencia dentro de una misma transacción.",
+     "Resuelve directamente las consultas de productos por categoría y movimientos por producto mediante el acceso a datos."
+    ],
+    "desventajas": [
+     "Las pruebas de movimientos ligadas al ORM necesitarán una base de datos de prueba para comprobar transacciones y concurrencia.",
+     "Si después se cambia la persistencia, habrá que revisar los servicios de inventario que utilicen directamente los modelos ORM."
+    ]
+   },
+   {
+    "estilo": "hexagonal",
+    "adecuacion": "media",
+    "ventajas": [
+     "Permite probar cantidades inválidas, salidas sin unidades suficientes y saldo final cero sin utilizar una base de datos.",
+     "Facilita reutilizar las reglas de entradas y salidas si en el futuro se incorpora otro canal de registro."
+    ],
+    "desventajas": [
+     "Añade interfaces y adaptadores para operaciones sencillas como mantener categorías o consultar productos, aumentando el trabajo inicial.",
+     "El aislamiento del dominio no elimina las pruebas con una base de datos real para asegurar movimientos completos y evitar salidas simultáneas incompatibles.",
+     "El esfuerzo para facilitar nuevos canales o cambiar la persistencia no responde a una necesidad declarada de la tienda."
+    ]
+   }
+  ],
+  "estilo_elegido": null
+ }
+}

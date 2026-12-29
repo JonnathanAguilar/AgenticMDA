@@ -1,0 +1,112 @@
+{
+ "experimento": "oe3-aux",
+ "agente": "ARQ",
+ "modelo": "gpt-6.1-sol",
+ "caso": "farmacia",
+ "repeticion": 3,
+ "ensayo_id": "ens-0cc327ff7f82",
+ "version_entrada": "v5",
+ "hash_entrada": "d84137818ea35723521d25b5f945896491a5f60a7f8dfc82f2f40a002afd8e57",
+ "max_intentos": 3,
+ "prompt": {
+  "version": 1,
+  "estado": "publicada",
+  "hash": "8565671c99c160f51858b24c4c400acdfa9ec793bfea916cf4b73e353f719182"
+ },
+ "creado": "2026-11-10T22:42:10.696748+00:00",
+ "version_modelos": 5,
+ "version_precios": 2,
+ "instrumento_aceptacion": "deepseek-flash",
+ "fase": "oe3-aux",
+ "exploratorio": false,
+ "estado": "valido",
+ "intentos": 1,
+ "detalle_intentos": [
+  {
+   "intento": 1,
+   "desenlace": "valido",
+   "tokens": {
+    "input": 6892,
+    "output": 983,
+    "total": 7875,
+    "cache_read": 6889
+   },
+   "segundos": 18.216,
+   "retroalimentacion": "",
+   "costo_usd": 0.0105249
+  }
+ ],
+ "tokens": {
+  "input": 6892,
+  "output": 983,
+  "total": 7875,
+  "cache_read": 6889
+ },
+ "segundos": 18.22,
+ "costo_usd": 0.0105249,
+ "artefacto": {
+  "estilo_recomendado": "hexagonal",
+  "justificacion": "Recomiendo la arquitectura hexagonal porque el núcleo de esta farmacia no consiste solo en registrar y consultar datos: cada venta debe comprobar existencias y caducidades, repartir el descuento entre lotes y conservar los precios aplicados. Con 10 entidades, 32 operaciones y 22 reglas, conviene poder comprobar esas decisiones sin depender de la aplicación web ni de la base de datos. La separación debe concentrarse en ventas, compras e inventario, evitando interfaces innecesarias. La arquitectura por capas permitiría construir los catálogos y reportes con menos trabajo inicial, y el único canal web favorece esa sencillez; a cambio, las pruebas de las reglas del mostrador quedarían más ligadas al acceso a datos. La recomendación no presupone futuras integraciones: se justifica por las reglas actuales. En cualquiera de las dos opciones habrá que implementar transacciones y control de concurrencia para evitar ventas o movimientos incompletos.",
+  "factores": [
+   {
+    "referencia": "RN-16",
+    "observacion": "Repartir una venta entre lotes por orden de caducidad merece pruebas aisladas de agotamiento y reparto entre varios lotes.",
+    "favorece": "hexagonal"
+   },
+   {
+    "referencia": "RF-09",
+    "observacion": "Las comprobaciones combinadas de disponibilidad, cantidad y caducidad forman una política de venta que conviene separar de las consultas a la base de datos.",
+    "favorece": "hexagonal"
+   },
+   {
+    "referencia": "RN-02",
+    "observacion": "Conservar el precio histórico de cada venta exige comprobar que los cambios posteriores del medicamento no alteren lo vendido.",
+    "favorece": "hexagonal"
+   },
+   {
+    "referencia": "RNF-04",
+    "observacion": "Aislar los casos de uso ayuda a delimitar y probar qué debe completarse conjuntamente; el adaptador de persistencia deberá garantizarlo mediante transacciones.",
+    "favorece": "hexagonal"
+   },
+   {
+    "referencia": "RF-01",
+    "observacion": "El mantenimiento de medicamentos encaja directamente en rutas, servicios y modelos, sin necesitar puertos adicionales.",
+    "favorece": "por_capas"
+   },
+   {
+    "referencia": "RNF-05",
+    "observacion": "Solo se exige acceso desde navegador; no hay un segundo canal declarado que compense por sí mismo añadir adaptadores.",
+    "favorece": "por_capas"
+   }
+  ],
+  "evaluaciones": [
+   {
+    "estilo": "por_capas",
+    "adecuacion": "media",
+    "ventajas": [
+     "Menos archivos e interfaces para administrar medicamentos, proveedores, clientes y usuarios.",
+     "Implementación directa de consultas por fechas y reportes mediante el ORM, suficiente para el canal web previsto."
+    ],
+    "desventajas": [
+     "La selección de lotes y las validaciones de venta quedan próximas al ORM, dificultando probar sus combinaciones sin preparar persistencia.",
+     "Modificar el manejo de lotes puede afectar servicios que también coordinan escrituras de ventas y existencias, exigiendo más pruebas de integración."
+    ]
+   },
+   {
+    "estilo": "hexagonal",
+    "adecuacion": "alta",
+    "ventajas": [
+     "Permite probar caducidad, disponibilidad y reparto entre lotes sin levantar la base de datos.",
+     "Separa las decisiones de venta y conservación de precios históricos de los detalles de almacenamiento y presentación de la factura.",
+     "Hace explícita la coordinación de compras y ventas con los cambios de existencia, manteniendo la implementación transaccional en persistencia."
+    ],
+    "desventajas": [
+     "Añade interfaces, adaptadores y conversiones para catálogos sencillos que por capas necesitarían menos código.",
+     "Las pruebas aisladas no comprueban bloqueos ni transacciones reales: seguirán siendo necesarias pruebas con base de datos para las ventas simultáneas del mostrador.",
+     "Con un único canal web y sin cambios de persistencia solicitados, parte de su flexibilidad no aporta un beneficio inmediato."
+    ]
+   }
+  ],
+  "estilo_elegido": null
+ }
+}

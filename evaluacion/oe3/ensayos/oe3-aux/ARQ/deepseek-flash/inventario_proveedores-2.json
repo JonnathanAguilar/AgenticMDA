@@ -1,0 +1,125 @@
+{
+ "experimento": "oe3-aux",
+ "agente": "ARQ",
+ "modelo": "deepseek-flash",
+ "caso": "inventario_proveedores",
+ "repeticion": 2,
+ "ensayo_id": "ens-4517272c1fa0",
+ "version_entrada": "v5",
+ "hash_entrada": "72fe5bb0c506ee7452918b32ae569cd2994f7dad7486f5288211682bfdaf07d5",
+ "max_intentos": 3,
+ "prompt": {
+  "version": 1,
+  "estado": "publicada",
+  "hash": "8565671c99c160f51858b24c4c400acdfa9ec793bfea916cf4b73e353f719182"
+ },
+ "creado": "2026-11-10T22:35:06.535708+00:00",
+ "version_modelos": 5,
+ "version_precios": 2,
+ "instrumento_aceptacion": "deepseek-flash",
+ "fase": "oe3-aux",
+ "exploratorio": false,
+ "estado": "valido",
+ "intentos": 1,
+ "detalle_intentos": [
+  {
+   "intento": 1,
+   "desenlace": "valido",
+   "tokens": {
+    "input": 7820,
+    "output": 1562,
+    "total": 9382,
+    "cache_read": 7680
+   },
+   "segundos": 9.376,
+   "retroalimentacion": "",
+   "costo_usd": 0.00098124
+  }
+ ],
+ "tokens": {
+  "input": 7820,
+  "output": 1562,
+  "total": 9382,
+  "cache_read": 7680
+ },
+ "segundos": 9.386,
+ "costo_usd": 0.00098124,
+ "artefacto": {
+  "estilo_recomendado": "hexagonal",
+  "justificacion": "Le recomiendo construir este sistema con arquitectura hexagonal (puertos y adaptadores) y no por capas simples. La razón no es el tamaño —9 entidades y 33 operaciones es un sistema mediano, no un monstruo— sino el peso de las reglas del negocio. Su sistema no es solo \"guardar datos\": tiene 17 reglas, de las cuales 4 son cálculos (el total de la compra, el costo promedio ponderado, el valor mensual de la bodega, el monto comprado por proveedor) y 8 son validaciones y restricciones que se cruzan entre sí (no sacar más de lo que hay en existencia, la unidad de medida que no se puede cambiar, el RUC único, el movimiento que no se puede borrar). Además, el corazón del negocio —la existencia y el costo promedio de cada material— se deriva de los movimientos, y usted mismo exige que la existencia siempre cuadre con el historial (RNF-03) y que los cálculos sean exactos (RNF-07). Con la arquitectura hexagonal esas reglas viven en un núcleo aislado que se puede probar solo, sin base de datos de por medio, y que no se rompe si mañana cambia el motor de base de datos o si quiere que el bodeguero registre desde una tablet o un celular además del navegador. El costo es real: más archivos y más pasos internos, algo que un programador nuevo tarda un poco más en entender. Si eligiera la arquitectura por capas, ganaría simplicidad y velocidad para arrancar, pero las reglas de existencia y costo promedio quedarían mezcladas con el acceso a datos: cada prueba de \"no dejar la existencia en negativo\" o \"calcular bien el promedio\" tendría que montar la base de datos, y cualquier cambio futuro de canal o de persistencia tocaría el corazón del negocio. En su caso, el ahorro de hoy no compensa el riesgo de que un cálculo de costo o una existencia quede mal.",
+  "factores": [
+   {
+    "referencia": "RNF-07",
+    "observacion": "Exige que existencias, totales de compra y costo promedio sean exactos; aislar esas reglas de cálculo en el dominio permite probarlas una por una sin depender de la base de datos.",
+    "favorece": "hexagonal"
+   },
+   {
+    "referencia": "RNF-03",
+    "observacion": "La existencia debe cuadrar siempre con el historial de movimientos; concentrar esa lógica en un núcleo único evita que se disperse entre rutas y consultas.",
+    "favorece": "hexagonal"
+   },
+   {
+    "referencia": "RN-08",
+    "observacion": "El costo promedio ponderado por cantidad es un cálculo con peso propio que conviene tener en un solo lugar, probado y reutilizado por los reportes.",
+    "favorece": "hexagonal"
+   },
+   {
+    "referencia": "RN-09",
+    "observacion": "La validación de no sacar ni perder más de la existencia actual cruza varias entidades y debe probarse aislada de la persistencia.",
+    "favorece": "hexagonal"
+   },
+   {
+    "referencia": "RNF-06",
+    "observacion": "El historial de movimientos no puede alterarse ni borrarse; la regla de inmutabilidad debe residir en el dominio y no depender de que cada ruta la recuerde.",
+    "favorece": "hexagonal"
+   },
+   {
+    "referencia": "OP-10",
+    "observacion": "Registrar una compra dispara varias reglas a la vez (validar líneas, calcular total, subir existencia, recalcular costo promedio); es el caso de uso que más se beneficia de un dominio aislado y testeable.",
+    "favorece": "hexagonal"
+   },
+   {
+    "referencia": "movement",
+    "observacion": "La entidad que concentra el historial inmutable y del que se derivan existencia y reportes es el núcleo del dominio y justifica separarlo del acceso a datos.",
+    "favorece": "hexagonal"
+   },
+   {
+    "referencia": "RNF-04",
+    "observacion": "La facilidad de uso para personal sin formación técnica se resuelve sobre todo en la interfaz y los mensajes, algo que ambos estilos cubren igual; no inclina la balanza.",
+    "favorece": "por_capas"
+   }
+  ],
+  "evaluaciones": [
+   {
+    "estilo": "hexagonal",
+    "adecuacion": "alta",
+    "ventajas": [
+     "Permite probar aisladas las 4 reglas de cálculo y las 8 validaciones (existencia, costo promedio, total de compra) sin montar la base de datos.",
+     "La existencia y el costo promedio quedan en un solo núcleo, lo que ayuda a cumplir que la existencia siempre cuadre con el historial (RNF-03).",
+     "Si mañana el bodeguero registra desde una tablet o se integra con otro sistema, se añade un adaptador sin tocar las reglas de negocio.",
+     "Cambiar de motor de base de datos o de framework web no obliga a reescribir los cálculos ni las validaciones."
+    ],
+    "desventajas": [
+     "Más archivos e indirecciones: un programador nuevo tarda más en ubicar dónde está cada cosa.",
+     "Mayor esfuerzo inicial para un sistema de 9 entidades que, en su parte de catálogos (proveedores, materiales, usuarios), es CRUD sencillo.",
+     "Riesgo de sobredimensionar si el equipo no tiene experiencia con puertos y adaptadores."
+    ]
+   },
+   {
+    "estilo": "por_capas",
+    "adecuacion": "media",
+    "ventajas": [
+     "Arranque más rápido y menos ceremonia para los catálogos de proveedores, materiales, usuarios y roles (OP-01 a OP-09, OP-23 a OP-33).",
+     "Estructura familiar y fácil de explicar a cualquier programador que se sume al proyecto.",
+     "Menos archivos que mantener en un sistema mediano de 9 entidades."
+    ],
+    "desventajas": [
+     "Las reglas de existencia, costo promedio y total de compra quedan mezcladas con el acceso a datos, dificultando probarlas aisladas (RNF-07).",
+     "La inmutabilidad del historial de movimientos (RNF-06, RN-11) depende de que cada servicio la recuerde, con riesgo de que alguna ruta la omita.",
+     "Añadir otro canal de entrada o cambiar la persistencia obliga a tocar los servicios que contienen las reglas del negocio."
+    ]
+   }
+  ],
+  "estilo_elegido": null
+ }
+}

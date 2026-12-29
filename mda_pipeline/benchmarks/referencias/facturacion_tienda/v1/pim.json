@@ -1,0 +1,704 @@
+{
+  "resumen": "Sistema de facturación para tienda de abarrotes que gestiona el registro de ventas con cálculo automático de impuestos y descuentos, mantiene un catálogo de productos con control de inventario, permite la anulación de facturas con restauración de stock, y genera reportes diarios de ventas. El sistema diferencia permisos entre dueño (puede anular facturas y modificar precios) y cajero (solo registra ventas), aplicando reglas de negocio para validar descuentos, calcular impuestos y mantener la integridad del inventario.",
+  "entidades": [
+    {
+      "identificador": "product",
+      "descripcion": "Artículo de abarrotes que se vende en la tienda, caracterizado por su nombre, precio unitario y cantidad disponible en inventario.",
+      "atributos": [
+        {
+          "nombre": "product_id",
+          "tipo_logico": "texto",
+          "obligatorio": true,
+          "descripcion": "Identificador único del producto en el sistema",
+          "valores_admitidos": []
+        },
+        {
+          "nombre": "name",
+          "tipo_logico": "texto",
+          "obligatorio": true,
+          "descripcion": "Nombre del producto de abarrotes",
+          "valores_admitidos": []
+        },
+        {
+          "nombre": "unit_price",
+          "tipo_logico": "decimal",
+          "obligatorio": true,
+          "descripcion": "Precio unitario del producto en la moneda de la tienda",
+          "valores_admitidos": []
+        },
+        {
+          "nombre": "available_quantity",
+          "tipo_logico": "entero",
+          "obligatorio": true,
+          "descripcion": "Cantidad disponible del producto en el inventario actual",
+          "valores_admitidos": []
+        },
+        {
+          "nombre": "low_stock_threshold",
+          "tipo_logico": "entero",
+          "obligatorio": false,
+          "descripcion": "Cantidad mínima de producto que genera alerta de bajo stock",
+          "valores_admitidos": []
+        }
+      ],
+      "identificador_natural": [
+        "product_id"
+      ]
+    },
+    {
+      "identificador": "customer",
+      "descripcion": "Persona que realiza una compra en la tienda, puede ser identificado con sus datos o comprar de forma anónima.",
+      "atributos": [
+        {
+          "nombre": "customer_id",
+          "tipo_logico": "texto",
+          "obligatorio": true,
+          "descripcion": "Identificador único del cliente en el sistema",
+          "valores_admitidos": []
+        },
+        {
+          "nombre": "name",
+          "tipo_logico": "texto",
+          "obligatorio": false,
+          "descripcion": "Nombre completo del cliente",
+          "valores_admitidos": []
+        },
+        {
+          "nombre": "id_document",
+          "tipo_logico": "texto",
+          "obligatorio": false,
+          "descripcion": "Documento de identificación personal del cliente (cédula de identidad o RUC)",
+          "valores_admitidos": []
+        },
+        {
+          "nombre": "phone",
+          "tipo_logico": "texto",
+          "obligatorio": false,
+          "descripcion": "Número de teléfono del cliente",
+          "valores_admitidos": []
+        },
+        {
+          "nombre": "address",
+          "tipo_logico": "texto",
+          "obligatorio": false,
+          "descripcion": "Dirección de domicilio del cliente",
+          "valores_admitidos": []
+        }
+      ],
+      "identificador_natural": [
+        "customer_id"
+      ]
+    },
+    {
+      "identificador": "invoice",
+      "descripcion": "Documento que registra una venta realizada a un cliente, incluyendo los productos vendidos, cantidades, precios, descuentos e impuestos aplicados.",
+      "atributos": [
+        {
+          "nombre": "invoice_id",
+          "tipo_logico": "texto",
+          "obligatorio": true,
+          "descripcion": "Identificador único de la factura en el sistema",
+          "valores_admitidos": []
+        },
+        {
+          "nombre": "invoice_number",
+          "tipo_logico": "texto",
+          "obligatorio": true,
+          "descripcion": "Número único y secuencial asignado a cada factura que no puede repetirse",
+          "valores_admitidos": []
+        },
+        {
+          "nombre": "issue_date",
+          "tipo_logico": "fecha_hora",
+          "obligatorio": true,
+          "descripcion": "Fecha y hora en que se emitió la factura",
+          "valores_admitidos": []
+        },
+        {
+          "nombre": "subtotal",
+          "tipo_logico": "decimal",
+          "obligatorio": true,
+          "descripcion": "Suma del precio de todos los productos sin descuentos ni impuestos",
+          "valores_admitidos": []
+        },
+        {
+          "nombre": "discount_percentage",
+          "tipo_logico": "decimal",
+          "obligatorio": false,
+          "descripcion": "Porcentaje de descuento aplicado a la venta, máximo 10%",
+          "valores_admitidos": []
+        },
+        {
+          "nombre": "discount_amount",
+          "tipo_logico": "decimal",
+          "obligatorio": false,
+          "descripcion": "Monto en dinero del descuento aplicado",
+          "valores_admitidos": []
+        },
+        {
+          "nombre": "taxable_amount",
+          "tipo_logico": "decimal",
+          "obligatorio": true,
+          "descripcion": "Monto sobre el cual se calcula el IVA, después de aplicar descuentos",
+          "valores_admitidos": []
+        },
+        {
+          "nombre": "tax_amount",
+          "tipo_logico": "decimal",
+          "obligatorio": true,
+          "descripcion": "Monto del IVA calculado como el 15% del monto gravable",
+          "valores_admitidos": []
+        },
+        {
+          "nombre": "total_amount",
+          "tipo_logico": "decimal",
+          "obligatorio": true,
+          "descripcion": "Monto total de la factura incluyendo impuestos",
+          "valores_admitidos": []
+        },
+        {
+          "nombre": "status",
+          "tipo_logico": "enumeracion",
+          "obligatorio": true,
+          "descripcion": "Estado actual de la factura",
+          "valores_admitidos": [
+            "emitida",
+            "anulada"
+          ]
+        },
+        {
+          "nombre": "is_ticket",
+          "tipo_logico": "booleano",
+          "obligatorio": true,
+          "descripcion": "Indica si la factura se emitió como ticket sin datos del cliente",
+          "valores_admitidos": []
+        }
+      ],
+      "identificador_natural": [
+        "invoice_number"
+      ]
+    },
+    {
+      "identificador": "inventory",
+      "descripcion": "Cantidad disponible de cada producto en la tienda en un momento determinado.",
+      "atributos": [
+        {
+          "nombre": "inventory_id",
+          "tipo_logico": "texto",
+          "obligatorio": true,
+          "descripcion": "Identificador único del registro de inventario",
+          "valores_admitidos": []
+        },
+        {
+          "nombre": "quantity_available",
+          "tipo_logico": "entero",
+          "obligatorio": true,
+          "descripcion": "Cantidad actual disponible del producto",
+          "valores_admitidos": []
+        },
+        {
+          "nombre": "last_updated",
+          "tipo_logico": "fecha_hora",
+          "obligatorio": true,
+          "descripcion": "Fecha y hora de la última actualización del inventario",
+          "valores_admitidos": []
+        }
+      ],
+      "identificador_natural": [
+        "inventory_id"
+      ]
+    },
+    {
+      "identificador": "discount",
+      "descripcion": "Reducción porcentual del precio de una venta aplicada a clientes frecuentes, calculada antes de aplicar el impuesto.",
+      "atributos": [
+        {
+          "nombre": "discount_id",
+          "tipo_logico": "texto",
+          "obligatorio": true,
+          "descripcion": "Identificador único del descuento",
+          "valores_admitidos": []
+        },
+        {
+          "nombre": "percentage",
+          "tipo_logico": "decimal",
+          "obligatorio": true,
+          "descripcion": "Porcentaje de descuento, máximo 10%",
+          "valores_admitidos": []
+        },
+        {
+          "nombre": "description",
+          "tipo_logico": "texto",
+          "obligatorio": false,
+          "descripcion": "Descripción del motivo o tipo de descuento",
+          "valores_admitidos": []
+        }
+      ],
+      "identificador_natural": [
+        "discount_id"
+      ]
+    },
+    {
+      "identificador": "tax",
+      "descripcion": "Impuesto sobre el valor agregado del 15% que se aplica al monto total de la venta después de descuentos.",
+      "atributos": [
+        {
+          "nombre": "tax_id",
+          "tipo_logico": "texto",
+          "obligatorio": true,
+          "descripcion": "Identificador único del impuesto",
+          "valores_admitidos": []
+        },
+        {
+          "nombre": "rate",
+          "tipo_logico": "decimal",
+          "obligatorio": true,
+          "descripcion": "Tasa del impuesto, fija en 15% para IVA",
+          "valores_admitidos": []
+        },
+        {
+          "nombre": "tax_type",
+          "tipo_logico": "texto",
+          "obligatorio": true,
+          "descripcion": "Tipo de impuesto, en este caso IVA",
+          "valores_admitidos": []
+        }
+      ],
+      "identificador_natural": [
+        "tax_id"
+      ]
+    },
+    {
+      "identificador": "sales_report",
+      "descripcion": "Resumen diario que muestra el total de ventas, cantidad de facturas emitidas y productos más vendidos.",
+      "atributos": [
+        {
+          "nombre": "report_id",
+          "tipo_logico": "texto",
+          "obligatorio": true,
+          "descripcion": "Identificador único del reporte",
+          "valores_admitidos": []
+        },
+        {
+          "nombre": "report_date",
+          "tipo_logico": "fecha",
+          "obligatorio": true,
+          "descripcion": "Fecha del día para el cual se genera el reporte",
+          "valores_admitidos": []
+        },
+        {
+          "nombre": "total_sales",
+          "tipo_logico": "decimal",
+          "obligatorio": true,
+          "descripcion": "Total de ventas del día en dinero",
+          "valores_admitidos": []
+        },
+        {
+          "nombre": "invoice_count",
+          "tipo_logico": "entero",
+          "obligatorio": true,
+          "descripcion": "Cantidad de facturas emitidas durante el día",
+          "valores_admitidos": []
+        },
+        {
+          "nombre": "generated_at",
+          "tipo_logico": "fecha_hora",
+          "obligatorio": true,
+          "descripcion": "Fecha y hora en que se generó el reporte",
+          "valores_admitidos": []
+        }
+      ],
+      "identificador_natural": [
+        "report_id"
+      ]
+    }
+  ],
+  "relaciones": [
+    {
+      "identificador": "REL-01",
+      "origen": "invoice",
+      "destino": "customer",
+      "cardinalidad": "muchos_a_uno",
+      "obligatoria": false,
+      "descripcion": "Una factura puede estar asociada a un cliente identificado, o ser emitida sin datos del cliente como ticket"
+    },
+    {
+      "identificador": "REL-02",
+      "origen": "invoice",
+      "destino": "product",
+      "cardinalidad": "muchos_a_muchos",
+      "obligatoria": true,
+      "descripcion": "Una factura contiene uno o más productos, y un producto puede aparecer en múltiples facturas"
+    },
+    {
+      "identificador": "REL-03",
+      "origen": "inventory",
+      "destino": "product",
+      "cardinalidad": "uno_a_uno",
+      "obligatoria": true,
+      "descripcion": "Cada producto tiene un registro de inventario que mantiene su cantidad disponible"
+    },
+    {
+      "identificador": "REL-04",
+      "origen": "invoice",
+      "destino": "discount",
+      "cardinalidad": "muchos_a_uno",
+      "obligatoria": false,
+      "descripcion": "Una factura puede tener aplicado un descuento, o ninguno"
+    },
+    {
+      "identificador": "REL-05",
+      "origen": "invoice",
+      "destino": "tax",
+      "cardinalidad": "muchos_a_uno",
+      "obligatoria": true,
+      "descripcion": "Toda factura tiene aplicado el impuesto IVA del 15%"
+    },
+    {
+      "identificador": "REL-06",
+      "origen": "sales_report",
+      "destino": "invoice",
+      "cardinalidad": "uno_a_muchos",
+      "obligatoria": true,
+      "descripcion": "Un reporte diario agrupa todas las facturas emitidas en ese día"
+    }
+  ],
+  "operaciones": [
+    {
+      "identificador": "OP-01",
+      "nombre": "register_product",
+      "origen_cim": "HU-02",
+      "entidad_propietaria": "product",
+      "descripcion": "Registra un nuevo producto en el catálogo con nombre, precio unitario e inventario inicial",
+      "entradas": [
+        {
+          "nombre": "name",
+          "tipo_logico": "texto",
+          "tipo_elemento": null,
+          "obligatorio": true,
+          "descripcion": "Nombre del producto a registrar"
+        },
+        {
+          "nombre": "unit_price",
+          "tipo_logico": "decimal",
+          "tipo_elemento": null,
+          "obligatorio": true,
+          "descripcion": "Precio unitario del producto"
+        },
+        {
+          "nombre": "initial_quantity",
+          "tipo_logico": "entero",
+          "tipo_elemento": null,
+          "obligatorio": true,
+          "descripcion": "Cantidad inicial de inventario para el producto"
+        },
+        {
+          "nombre": "low_stock_threshold",
+          "tipo_logico": "entero",
+          "tipo_elemento": null,
+          "obligatorio": false,
+          "descripcion": "Cantidad mínima que genera alerta de bajo stock"
+        }
+      ],
+      "salida": "Producto registrado con identificador único y cantidad disponible inicializada",
+      "precondiciones": [
+        "El usuario es el dueño de la tienda",
+        "El nombre del producto no está vacío",
+        "El precio unitario es mayor a cero",
+        "La cantidad inicial es mayor o igual a cero"
+      ],
+      "postcondiciones": [
+        "El producto se registra en el catálogo",
+        "Se crea un registro de inventario con la cantidad inicial",
+        "El producto está disponible para ser vendido"
+      ]
+    },
+    {
+      "identificador": "OP-02",
+      "nombre": "modify_product_price",
+      "origen_cim": "HU-02",
+      "entidad_propietaria": "product",
+      "descripcion": "Modifica el precio unitario de un producto existente",
+      "entradas": [
+        {
+          "nombre": "product_id",
+          "tipo_logico": "texto",
+          "tipo_elemento": null,
+          "obligatorio": true,
+          "descripcion": "Identificador del producto cuyo precio se modifica"
+        },
+        {
+          "nombre": "new_unit_price",
+          "tipo_logico": "decimal",
+          "tipo_elemento": null,
+          "obligatorio": true,
+          "descripcion": "Nuevo precio unitario del producto"
+        }
+      ],
+      "salida": "Precio del producto actualizado",
+      "precondiciones": [
+        "El usuario es el dueño de la tienda",
+        "El producto existe en el catálogo",
+        "El nuevo precio es mayor a cero"
+      ],
+      "postcondiciones": [
+        "El precio unitario del producto se actualiza",
+        "El nuevo precio se aplica a futuras ventas"
+      ]
+    },
+    {
+      "identificador": "OP-03",
+      "nombre": "register_sale",
+      "origen_cim": "HU-01",
+      "entidad_propietaria": "invoice",
+      "descripcion": "Registra una venta con productos, cantidades y datos del cliente, calculando automáticamente descuentos e impuestos",
+      "entradas": [
+        {
+          "nombre": "sale_items",
+          "tipo_logico": "lista",
+          "tipo_elemento": "product",
+          "obligatorio": true,
+          "descripcion": "Lista de productos con sus cantidades a vender"
+        },
+        {
+          "nombre": "customer_name",
+          "tipo_logico": "texto",
+          "tipo_elemento": null,
+          "obligatorio": false,
+          "descripcion": "Nombre del cliente, opcional para emitir como ticket"
+        },
+        {
+          "nombre": "customer_id_document",
+          "tipo_logico": "texto",
+          "tipo_elemento": null,
+          "obligatorio": false,
+          "descripcion": "Documento de identificación del cliente (cédula o RUC)"
+        },
+        {
+          "nombre": "customer_phone",
+          "tipo_logico": "texto",
+          "tipo_elemento": null,
+          "obligatorio": false,
+          "descripcion": "Teléfono del cliente"
+        },
+        {
+          "nombre": "customer_address",
+          "tipo_logico": "texto",
+          "tipo_elemento": null,
+          "obligatorio": false,
+          "descripcion": "Dirección del cliente"
+        },
+        {
+          "nombre": "discount_percentage",
+          "tipo_logico": "decimal",
+          "tipo_elemento": null,
+          "obligatorio": false,
+          "descripcion": "Porcentaje de descuento a aplicar, máximo 10%"
+        }
+      ],
+      "salida": "Factura emitida con número único, detalles de productos, descuentos, impuestos y total",
+      "precondiciones": [
+        "El usuario es dueño o cajero",
+        "Todos los productos en la venta existen en el catálogo",
+        "La cantidad de cada producto no excede el inventario disponible",
+        "Si se aplica descuento, no excede el 10%",
+        "Al menos un producto está incluido en la venta"
+      ],
+      "postcondiciones": [
+        "Se genera una factura con número único y secuencial",
+        "El estado de la factura es 'emitida'",
+        "Se calcula el subtotal, descuento, IVA (15%) y total",
+        "El inventario se reduce por la cantidad vendida de cada producto",
+        "Si no hay datos del cliente, se marca como ticket",
+        "La factura es imprimible"
+      ]
+    },
+    {
+      "identificador": "OP-04",
+      "nombre": "cancel_invoice",
+      "origen_cim": "HU-03",
+      "entidad_propietaria": "invoice",
+      "descripcion": "Anula una factura emitida por error, restaurando el inventario de los productos vendidos",
+      "entradas": [
+        {
+          "nombre": "invoice_number",
+          "tipo_logico": "texto",
+          "tipo_elemento": null,
+          "obligatorio": true,
+          "descripcion": "Número de la factura a anular"
+        }
+      ],
+      "salida": "Factura marcada como anulada con registro auditable",
+      "precondiciones": [
+        "El usuario es el dueño de la tienda",
+        "La factura existe en el sistema",
+        "La factura tiene estado 'emitida'",
+        "La factura no ha sido anulada previamente"
+      ],
+      "postcondiciones": [
+        "El estado de la factura cambia a 'anulada'",
+        "La factura anulada queda registrada en el sistema para auditoría",
+        "El inventario se restaura con las cantidades de productos que estaban en la factura",
+        "La factura no puede ser modificada después de la anulación"
+      ]
+    },
+    {
+      "identificador": "OP-05",
+      "nombre": "apply_discount",
+      "origen_cim": "HU-04",
+      "entidad_propietaria": "discount",
+      "descripcion": "Aplica un descuento porcentual a una venta antes de calcular el IVA",
+      "entradas": [
+        {
+          "nombre": "discount_percentage",
+          "tipo_logico": "decimal",
+          "tipo_elemento": null,
+          "obligatorio": true,
+          "descripcion": "Porcentaje de descuento a aplicar"
+        }
+      ],
+      "salida": "Descuento validado y listo para aplicar en la venta",
+      "precondiciones": [
+        "El descuento es un valor numérico positivo",
+        "El descuento no excede el 10%"
+      ],
+      "postcondiciones": [
+        "El descuento se aplica al subtotal de la venta",
+        "El IVA se calcula sobre el monto después del descuento",
+        "El monto del descuento se registra en la factura"
+      ]
+    },
+    {
+      "identificador": "OP-06",
+      "nombre": "check_low_stock_alert",
+      "origen_cim": "HU-05",
+      "entidad_propietaria": "product",
+      "descripcion": "Verifica y genera alertas cuando la cantidad de un producto está por debajo del umbral establecido",
+      "entradas": [
+        {
+          "nombre": "product_id",
+          "tipo_logico": "texto",
+          "tipo_elemento": null,
+          "obligatorio": true,
+          "descripcion": "Identificador del producto a verificar"
+        }
+      ],
+      "salida": "Alerta de bajo stock si la cantidad disponible está por debajo del umbral",
+      "precondiciones": [
+        "El producto existe en el catálogo",
+        "El producto tiene un umbral de bajo stock configurado"
+      ],
+      "postcondiciones": [
+        "Si la cantidad disponible es menor al umbral, se genera una alerta",
+        "La alerta se muestra al registrar una venta o consultar inventario",
+        "El sistema registra la alerta para el dueño"
+      ]
+    },
+    {
+      "identificador": "OP-07",
+      "nombre": "generate_daily_sales_report",
+      "origen_cim": "HU-06",
+      "entidad_propietaria": "sales_report",
+      "descripcion": "Genera un reporte diario con el total de ventas, cantidad de facturas emitidas y productos más vendidos",
+      "entradas": [
+        {
+          "nombre": "report_date",
+          "tipo_logico": "fecha",
+          "tipo_elemento": null,
+          "obligatorio": true,
+          "descripcion": "Fecha del día para el cual se genera el reporte"
+        }
+      ],
+      "salida": "Reporte diario con total de ventas, cantidad de facturas y productos más vendidos",
+      "precondiciones": [
+        "El usuario es el dueño de la tienda",
+        "Existen facturas emitidas en la fecha especificada"
+      ],
+      "postcondiciones": [
+        "Se calcula el total de ventas del día (suma de todas las facturas emitidas)",
+        "Se cuenta la cantidad de facturas emitidas",
+        "Se identifican los productos más vendidos en orden de cantidad",
+        "El reporte se genera con fecha y hora de creación",
+        "El reporte es accesible para consulta"
+      ]
+    },
+    {
+      "identificador": "OP-08",
+      "nombre": "register_cashier_sale",
+      "origen_cim": "HU-07",
+      "entidad_propietaria": "invoice",
+      "descripcion": "Registra una venta durante el turno del cajero, emitiendo una factura con cálculo automático de IVA",
+      "entradas": [
+        {
+          "nombre": "sale_items",
+          "tipo_logico": "lista",
+          "tipo_elemento": "product",
+          "obligatorio": true,
+          "descripcion": "Lista de productos con sus cantidades a vender"
+        },
+        {
+          "nombre": "customer_name",
+          "tipo_logico": "texto",
+          "tipo_elemento": null,
+          "obligatorio": false,
+          "descripcion": "Nombre del cliente, opcional"
+        },
+        {
+          "nombre": "customer_id_document",
+          "tipo_logico": "texto",
+          "tipo_elemento": null,
+          "obligatorio": false,
+          "descripcion": "Documento de identificación del cliente"
+        }
+      ],
+      "salida": "Factura imprimible con número único, productos, IVA y total",
+      "precondiciones": [
+        "El usuario es cajero",
+        "Todos los productos existen en el catálogo",
+        "La cantidad de cada producto no excede el inventario disponible",
+        "Al menos un producto está incluido en la venta"
+      ],
+      "postcondiciones": [
+        "Se genera una factura con número único y secuencial",
+        "El estado de la factura es 'emitida'",
+        "Se calcula el subtotal, IVA (15%) y total",
+        "El inventario se reduce por la cantidad vendida",
+        "La factura es imprimible"
+      ]
+    },
+    {
+      "identificador": "OP-09",
+      "nombre": "check_product_availability",
+      "origen_cim": "HU-08",
+      "entidad_propietaria": "product",
+      "descripcion": "Consulta la disponibilidad de un producto antes de vender, impidiendo vender más de lo disponible",
+      "entradas": [
+        {
+          "nombre": "product_id",
+          "tipo_logico": "texto",
+          "tipo_elemento": null,
+          "obligatorio": true,
+          "descripcion": "Identificador del producto a consultar"
+        },
+        {
+          "nombre": "requested_quantity",
+          "tipo_logico": "entero",
+          "tipo_elemento": null,
+          "obligatorio": true,
+          "descripcion": "Cantidad que se desea vender"
+        }
+      ],
+      "salida": "Confirmación de disponibilidad o rechazo si la cantidad solicitada excede el stock",
+      "precondiciones": [
+        "El producto existe en el catálogo",
+        "La cantidad solicitada es mayor a cero"
+      ],
+      "postcondiciones": [
+        "Se verifica la cantidad disponible en inventario",
+        "Si la cantidad solicitada es menor o igual a la disponible, se confirma la disponibilidad",
+        "Si la cantidad solicitada excede la disponible, se rechaza la venta",
+        "Se muestra la cantidad disponible al usuario"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,25 @@
+# Imagen del servicio generado, con valores fijos. No editar a mano.
+FROM {{ imagen_python }}
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PIP_NO_CACHE_DIR=1 \
+    PIP_DISABLE_PIP_VERSION_CHECK=1
+
+WORKDIR /app
+
+# Las dependencias se instalan antes de copiar el codigo para que la capa de pip se
+# reutilice entre ejecuciones: cambian los cuerpos, no las dependencias fijadas.
+COPY requirements.txt .
+RUN pip install -r requirements.txt
+
+COPY . .
+
+# El servicio no corre como root. El propietario es el usuario del servicio porque
+# las pruebas internas escriben su cache en el directorio de trabajo.
+RUN useradd --create-home --uid 10001 servicio && chown -R servicio /app
+USER servicio
+
+EXPOSE 8000
+
+CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]

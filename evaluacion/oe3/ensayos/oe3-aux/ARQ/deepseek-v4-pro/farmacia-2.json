@@ -1,0 +1,101 @@
+{
+ "experimento": "oe3-aux",
+ "agente": "ARQ",
+ "modelo": "deepseek-v4-pro",
+ "caso": "farmacia",
+ "repeticion": 2,
+ "ensayo_id": "ens-15b705fc7461",
+ "version_entrada": "v5",
+ "hash_entrada": "d84137818ea35723521d25b5f945896491a5f60a7f8dfc82f2f40a002afd8e57",
+ "max_intentos": 3,
+ "prompt": {
+  "version": 1,
+  "estado": "publicada",
+  "hash": "8565671c99c160f51858b24c4c400acdfa9ec793bfea916cf4b73e353f719182"
+ },
+ "creado": "2026-11-10T22:36:14.631012+00:00",
+ "version_modelos": 5,
+ "version_precios": 2,
+ "instrumento_aceptacion": "deepseek-flash",
+ "fase": "oe3-aux",
+ "exploratorio": false,
+ "estado": "valido",
+ "intentos": 1,
+ "detalle_intentos": [
+  {
+   "intento": 1,
+   "desenlace": "valido",
+   "tokens": {
+    "input": 7746,
+    "output": 1066,
+    "total": 8812,
+    "cache_read": 7680
+   },
+   "segundos": 9.165,
+   "retroalimentacion": "",
+   "costo_usd": 0.0023231999999999997
+  }
+ ],
+ "tokens": {
+  "input": 7746,
+  "output": 1066,
+  "total": 8812,
+  "cache_read": 7680
+ },
+ "segundos": 9.17,
+ "costo_usd": 0.0023231999999999997,
+ "artefacto": {
+  "estilo_recomendado": "por_capas",
+  "justificacion": "Para su farmacia recomiendo la arquitectura por capas. Su sistema es de tamaño mediano (10 entidades, 32 operaciones) y la mayor parte del trabajo es registrar, consultar, modificar y dar de baja: medicamentos, proveedores, clientes, usuarios, compras y ventas. Las reglas de negocio, aunque hay 22, son en su mayoría validaciones sencillas (un dato obligatorio, una cantidad mayor que cero, una fecha coherente) y cálculos directos (sumar líneas, multiplicar cantidad por precio). El único punto con lógica algo más fina es el descuento de existencia por lote que caduca antes (RN-16), pero es una regla acotada que se puede implementar y probar sin necesidad de aislar todo el dominio. La arquitectura hexagonal le aportaría más archivos, más interfaces y más indirecciones para un sistema que hoy tiene un único canal de entrada (la aplicación web del mostrador) y una sola base de datos que no está previsto cambiar. Ese costo de complejidad no se justifica a la escala de una PYME con dos o tres personas usando el sistema a la vez. Si eligiera hexagonal, ganaría poder probar las reglas aisladas de la base de datos y cambiar la persistencia en el futuro, pero pagaría hoy con más código que mantener y más curva para quien lo desarrolle, sin un beneficio concreto para su operación diaria.",
+  "factores": [
+   {
+    "referencia": "RNF-02",
+    "observacion": "Solo dos o tres personas usan el sistema a la vez en el mostrador: no hay presión de concurrencia ni de escala que exija aislar el dominio con puertos y adaptadores.",
+    "favorece": "por_capas"
+   },
+   {
+    "referencia": "RNF-01",
+    "observacion": "La aplicación debe ser intuitiva y fácil de usar para personal sin formación técnica; la simplicidad de la arquitectura por capas facilita mantener y evolucionar el sistema sin complejidad innecesaria.",
+    "favorece": "por_capas"
+   },
+   {
+    "referencia": "RN-16",
+    "observacion": "El descuento de existencia por lote que caduca antes es la regla con más peso propio del sistema; es un buen candidato a aislar y probar, lo que inclina parcialmente hacia hexagonal.",
+    "favorece": "hexagonal"
+   },
+   {
+    "referencia": "RN-15",
+    "observacion": "Las validaciones de venta (sin existencia, cantidad excedida, lote caducado) son reglas de negocio que conviene probar con cuidado, lo que favorece aislar el dominio.",
+    "favorece": "hexagonal"
+   }
+  ],
+  "evaluaciones": [
+   {
+    "estilo": "por_capas",
+    "adecuacion": "alta",
+    "ventajas": [
+     "Encaja con un sistema mayormente CRUD de 10 entidades y 32 operaciones, sin capas ni interfaces extra.",
+     "La lógica de venta y descuento por lote (RN-16) queda cerca del acceso a datos, suficiente para una farmacia con 2-3 usuarios simultáneos.",
+     "Menos archivos y menos indirecciones: más fácil de mantener y de entender para quien desarrolle a escala PYME."
+    ],
+    "desventajas": [
+     "Las reglas de venta y descuento por lote quedan acopladas al ORM, lo que dificulta probarlas aisladas de la base de datos.",
+     "Si en el futuro se quisiera cambiar la persistencia o añadir otro canal (otra app, integraciones), habría que refactorizar la lógica de negocio."
+    ]
+   },
+   {
+    "estilo": "hexagonal",
+    "adecuacion": "media",
+    "ventajas": [
+     "Aísla las reglas de venta (RN-15) y el descuento por lote que caduca antes (RN-16) para probarlas sin base de datos.",
+     "Facilita cambiar la persistencia o añadir canales sin tocar el dominio, útil si la farmacia creciera o se integrara con otros sistemas."
+    ],
+    "desventajas": [
+     "Añade puertos, adaptadores y más archivos a un sistema de un solo canal de entrada y una sola base de datos, sin beneficio inmediato.",
+     "Más indirecciones y más código que mantener para un equipo pequeño, encareciendo la evolución de un sistema mayormente CRUD."
+    ]
+   }
+  ],
+  "estilo_elegido": null
+ }
+}

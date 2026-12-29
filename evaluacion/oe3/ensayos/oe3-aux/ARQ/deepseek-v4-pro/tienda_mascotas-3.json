@@ -1,0 +1,101 @@
+{
+ "experimento": "oe3-aux",
+ "agente": "ARQ",
+ "modelo": "deepseek-v4-pro",
+ "caso": "tienda_mascotas",
+ "repeticion": 3,
+ "ensayo_id": "ens-27e860878f3f",
+ "version_entrada": "v5",
+ "hash_entrada": "d1d9a97d54650d0c38a893976fc615cc62e3799d2fd0416dc0fa2cb6bb4ba449",
+ "max_intentos": 3,
+ "prompt": {
+  "version": 1,
+  "estado": "publicada",
+  "hash": "8565671c99c160f51858b24c4c400acdfa9ec793bfea916cf4b73e353f719182"
+ },
+ "creado": "2026-11-10T22:38:01.664157+00:00",
+ "version_modelos": 5,
+ "version_precios": 2,
+ "instrumento_aceptacion": "deepseek-flash",
+ "fase": "oe3-aux",
+ "exploratorio": false,
+ "estado": "valido",
+ "intentos": 1,
+ "detalle_intentos": [
+  {
+   "intento": 1,
+   "desenlace": "valido",
+   "tokens": {
+    "input": 6322,
+    "output": 1217,
+    "total": 7539,
+    "cache_read": 6272
+   },
+   "segundos": 9.103,
+   "retroalimentacion": "",
+   "costo_usd": 0.002580644
+  }
+ ],
+ "tokens": {
+  "input": 6322,
+  "output": 1217,
+  "total": 7539,
+  "cache_read": 6272
+ },
+ "segundos": 9.113,
+ "costo_usd": 0.002580644,
+ "artefacto": {
+  "estilo_recomendado": "por_capas",
+  "justificacion": "Recomiendo la arquitectura por capas para este sistema. Es una tienda pequeña: 4 entidades, 2 relaciones, 22 operaciones y 10 historias, con dos personas usándolo y un único canal de entrada (la aplicación web). La mayor parte del trabajo es registrar, consultar y modificar datos (categorías, productos, movimientos, usuarios) y sacar dos reportes. Las reglas de negocio, aunque hay 16, son en su mayoría restricciones y validaciones sencillas (nombres y códigos únicos, no vender más de lo que hay, no borrar una categoría con productos) que se resuelven con una consulta a la base de datos y un mensaje claro de rechazo; solo hay 2 reglas de cálculo y son sumas simples para los reportes. En un sistema así, la arquitectura hexagonal añadiría puertos, adaptadores y archivos extra sin un beneficio real: no hay señales de que vayan a cambiar la base de datos ni de que vayan a sumarse otros canales o integraciones. Lo que sí pide el negocio es que sea sencillo de usar y de mantener (RNF-02), y que las operaciones no queden a medias (RNF-03); ambas cosas se logran igual de bien con capas, con menos ceremonia. Si eligieras hexagonal ganarías poder probar las reglas aisladas de la base de datos y cambiar la persistencia en el futuro, pero a costa de más archivos e indirecciones que hoy no necesitas y que encarecen el mantenimiento para una PYME.",
+  "factores": [
+   {
+    "referencia": "RNF-02",
+    "observacion": "Pide un sistema sencillo de usar y mantener para dos personas sin formación técnica; la arquitectura por capas entrega eso con menos archivos e indirecciones que la hexagonal.",
+    "favorece": "por_capas"
+   },
+   {
+    "referencia": "RNF-03",
+    "observacion": "Exige que las operaciones no queden a medias y que el stock coincida con la suma de movimientos; se garantiza con transacciones en la capa de servicios, sin necesidad de aislar el dominio.",
+    "favorece": "por_capas"
+   },
+   {
+    "referencia": "RN-09",
+    "observacion": "El monto vendido es una suma simple de cantidades por precio guardado; es una regla de cálculo liviana que no justifica por sí sola aislar un dominio complejo.",
+    "favorece": "por_capas"
+   },
+   {
+    "referencia": "RN-07",
+    "observacion": "La regla de no vender más de lo disponible se resuelve con una validación contra el stock en la base de datos, típica de un CRUD con una restricción, no de un dominio con estados complejos.",
+    "favorece": "por_capas"
+   }
+  ],
+  "evaluaciones": [
+   {
+    "estilo": "por_capas",
+    "adecuacion": "alta",
+    "ventajas": [
+     "Con 4 entidades y 22 operaciones mayormente CRUD, el código queda corto y directo: rutas HTTP, servicios y modelos ORM, sin archivos de puertos ni adaptadores.",
+     "Las reglas de unicidad (RN-01, RN-03), de no borrar categorías con productos (RN-02) y de no vender más de lo disponible (RN-07) se resuelven con consultas y validaciones simples en la capa de servicios.",
+     "Los dos reportes (RN-09, RN-15, RN-16) son consultas agregadas sobre la base de datos, que encajan naturalmente en una capa de servicios sin necesidad de un dominio aislado."
+    ],
+    "desventajas": [
+     "La lógica de negocio queda acoplada al ORM y a la base de datos, así que probar las reglas sin base de datos o cambiar la persistencia en el futuro costaría más trabajo.",
+     "Si más adelante se añadiera otro canal (por ejemplo, una app o una integración), habría que duplicar o refactorizar la lógica que hoy vive en los servicios."
+    ]
+   },
+   {
+    "estilo": "hexagonal",
+    "adecuacion": "media",
+    "ventajas": [
+     "Permitiría probar las reglas de stock (RN-06, RN-07) y los cálculos de reportes (RN-09, RN-10) aisladas de la base de datos, útil si esas reglas crecieran en complejidad.",
+     "Facilitaría cambiar la persistencia o añadir otro canal de entrada sin tocar el dominio, algo que hoy no está previsto pero quedaría preparado."
+    ],
+    "desventajas": [
+     "Para 4 entidades y 22 operaciones mayormente CRUD, añade puertos, adaptadores y archivos extra que hoy no aportan valor y encarecen el mantenimiento de una PYME.",
+     "Las reglas actuales son en su mayoría restricciones y validaciones sencillas contra la base de datos, por lo que el aislamiento del dominio sería más ceremonia que beneficio real."
+    ]
+   }
+  ],
+  "estilo_elegido": null
+ }
+}

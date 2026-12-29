@@ -1,0 +1,2965 @@
+{
+  "estilo_arquitectonico": "por_capas",
+  "estructura_directorios": [
+    "app/main.py",
+    "app/models/product.py",
+    "app/models/purchase.py",
+    "app/models/purchase_line.py",
+    "app/models/sale.py",
+    "app/models/sale_line.py",
+    "app/models/adjustment.py",
+    "app/models/kardex_entry.py",
+    "app/models/user.py",
+    "app/models/user_role.py",
+    "app/models/inventory_report.py",
+    "app/models/sales_report.py",
+    "app/models/purchase_report.py",
+    "app/services/register_product.py",
+    "app/services/find_product_by_code.py",
+    "app/services/update_product.py",
+    "app/services/register_purchase.py",
+    "app/services/register_sale.py",
+    "app/services/consult_kardex.py",
+    "app/services/register_adjustment.py",
+    "app/services/consult_kardex_entry.py",
+    "app/services/create_user.py",
+    "app/services/login.py",
+    "app/services/generate_inventory_report.py",
+    "app/services/generate_sales_report.py",
+    "app/services/generate_purchase_report.py"
+  ],
+  "justificacion_pila": "Derivado del PIM sin modelo de lenguaje (ADR-029): una tabla por entidad con clave SERIAL, claves foraneas desde las relaciones, restricciones desde el identificador natural, las enumeraciones y las invariantes, y una ruta por operacion segun su naturaleza.",
+  "marcas": {
+    "claves": {},
+    "columnas": {}
+  },
+  "modelo_logico": {
+    "entidades": [
+      {
+        "atributos": [
+          {
+            "descripcion": "Código único con el que se identifica la llanta.",
+            "nombre": "product_code",
+            "obligatorio": true,
+            "tipo_logico": "texto",
+            "valor_inicial": null,
+            "valores_admitidos": []
+          },
+          {
+            "descripcion": "Marca de la llanta.",
+            "nombre": "brand",
+            "obligatorio": true,
+            "tipo_logico": "texto",
+            "valor_inicial": null,
+            "valores_admitidos": []
+          },
+          {
+            "descripcion": "Descripción de la llanta.",
+            "nombre": "description",
+            "obligatorio": true,
+            "tipo_logico": "texto",
+            "valor_inicial": null,
+            "valores_admitidos": []
+          },
+          {
+            "descripcion": "Medida de la llanta.",
+            "nombre": "size",
+            "obligatorio": true,
+            "tipo_logico": "texto",
+            "valor_inicial": null,
+            "valores_admitidos": []
+          },
+          {
+            "descripcion": "Modelo de la llanta.",
+            "nombre": "model",
+            "obligatorio": true,
+            "tipo_logico": "texto",
+            "valor_inicial": null,
+            "valores_admitidos": []
+          },
+          {
+            "descripcion": "Costo unitario de la última compra registrada de la llanta.",
+            "nombre": "purchase_price",
+            "obligatorio": true,
+            "tipo_logico": "decimal",
+            "valor_inicial": "0",
+            "valores_admitidos": []
+          },
+          {
+            "descripcion": "Precio único de venta de la llanta, igual al por mayor y al por menor.",
+            "nombre": "sale_price",
+            "obligatorio": true,
+            "tipo_logico": "decimal",
+            "valor_inicial": null,
+            "valores_admitidos": []
+          },
+          {
+            "descripcion": "Cantidad de unidades disponibles de la llanta; saldo en cantidad del kardex.",
+            "nombre": "stock",
+            "obligatorio": true,
+            "tipo_logico": "entero",
+            "valor_inicial": "0",
+            "valores_admitidos": []
+          },
+          {
+            "descripcion": "Costo unitario promedio ponderado vigente de la llanta.",
+            "nombre": "weighted_average_cost",
+            "obligatorio": true,
+            "tipo_logico": "decimal",
+            "valor_inicial": "0",
+            "valores_admitidos": []
+          },
+          {
+            "descripcion": "Valor del inventario de la llanta: existencia por costo promedio ponderado vigente.",
+            "nombre": "stock_value",
+            "obligatorio": true,
+            "tipo_logico": "decimal",
+            "valor_inicial": "0",
+            "valores_admitidos": []
+          }
+        ],
+        "descripcion": "Llanta que el negocio importa y distribuye, identificada por un código único y descrita por marca, descripción, medida, modelo, precios y existencia.",
+        "identificador": "product",
+        "identificador_natural": [
+          "product_code"
+        ],
+        "invariantes": [
+          {
+            "ocl": "product.allInstances()->isUnique(p | p.product_code)",
+            "origen_cim": "RN-01",
+            "texto": "El código de la llanta es único en el catálogo."
+          },
+          {
+            "ocl": "self.product_code <> '' and self.description <> ''",
+            "origen_cim": "RN-02",
+            "texto": "Toda llanta debe tener código y descripción."
+          },
+          {
+            "ocl": "self.sale_price > 0",
+            "origen_cim": "RN-03",
+            "texto": "Cada llanta tiene un solo precio de venta, igual para el por mayor y el por menor."
+          },
+          {
+            "ocl": "self.stock >= 0",
+            "origen_cim": "RN-06",
+            "texto": "La existencia de una llanta nunca puede ser negativa."
+          },
+          {
+            "ocl": "self.stock_value = self.stock * self.weighted_average_cost",
+            "origen_cim": "RN-09",
+            "texto": "El saldo en valor de la llanta es su existencia multiplicada por el costo promedio ponderado vigente."
+          }
+        ]
+      },
+      {
+        "atributos": [
+          {
+            "descripcion": "Fecha y hora en que se registró la compra.",
+            "nombre": "purchase_datetime",
+            "obligatorio": true,
+            "tipo_logico": "fecha_hora",
+            "valor_inicial": "ahora",
+            "valores_admitidos": []
+          },
+          {
+            "descripcion": "Importe total de la compra, suma de los importes de sus líneas.",
+            "nombre": "total",
+            "obligatorio": true,
+            "tipo_logico": "decimal",
+            "valor_inicial": "0",
+            "valores_admitidos": []
+          }
+        ],
+        "descripcion": "Transacción por la que ingresa mercadería al inventario, con la cantidad y el costo unitario de cada llanta comprada.",
+        "identificador": "purchase",
+        "identificador_natural": [],
+        "invariantes": [
+          {
+            "ocl": "self.purchase_line->notEmpty() and self.purchase_line->forAll(l | l.quantity > 0 and l.unit_cost > 0)",
+            "origen_cim": "RN-05",
+            "texto": "Toda compra tiene al menos una línea y cada línea tiene cantidad y costo unitario mayores que cero."
+          }
+        ]
+      },
+      {
+        "atributos": [
+          {
+            "descripcion": "Cantidad de unidades compradas de la llanta.",
+            "nombre": "quantity",
+            "obligatorio": true,
+            "tipo_logico": "entero",
+            "valor_inicial": null,
+            "valores_admitidos": []
+          },
+          {
+            "descripcion": "Costo unitario al que ingresa la llanta en esta compra.",
+            "nombre": "unit_cost",
+            "obligatorio": true,
+            "tipo_logico": "decimal",
+            "valor_inicial": null,
+            "valores_admitidos": []
+          },
+          {
+            "descripcion": "Importe del renglón: cantidad por costo unitario.",
+            "nombre": "line_amount",
+            "obligatorio": true,
+            "tipo_logico": "decimal",
+            "valor_inicial": "0",
+            "valores_admitidos": []
+          }
+        ],
+        "descripcion": "Renglón de una compra: la llanta comprada, la cantidad y el costo unitario al que ingresa.",
+        "identificador": "purchase_line",
+        "identificador_natural": [],
+        "invariantes": [
+          {
+            "ocl": "self.quantity > 0 and self.unit_cost > 0",
+            "origen_cim": "RN-05",
+            "texto": "La cantidad y el costo unitario de la línea deben ser mayores que cero."
+          },
+          {
+            "ocl": "self.line_amount = self.quantity * self.unit_cost",
+            "origen_cim": "RN-08",
+            "texto": "El importe de la línea es la cantidad por el costo unitario."
+          }
+        ]
+      },
+      {
+        "atributos": [
+          {
+            "descripcion": "Fecha y hora en que se registró la venta.",
+            "nombre": "sale_datetime",
+            "obligatorio": true,
+            "tipo_logico": "fecha_hora",
+            "valor_inicial": "ahora",
+            "valores_admitidos": []
+          },
+          {
+            "descripcion": "Importe total de la venta, suma de los importes de sus líneas.",
+            "nombre": "total",
+            "obligatorio": true,
+            "tipo_logico": "decimal",
+            "valor_inicial": "0",
+            "valores_admitidos": []
+          }
+        ],
+        "descripcion": "Transacción por la que sale mercadería del inventario hacia un cliente, con la cantidad de cada llanta vendida y el precio vigente al momento de la venta.",
+        "identificador": "sale",
+        "identificador_natural": [],
+        "invariantes": [
+          {
+            "ocl": "self.sale_line->notEmpty() and self.sale_line->forAll(l | l.quantity > 0)",
+            "origen_cim": "RN-06",
+            "texto": "Toda venta tiene al menos una línea y cada línea tiene cantidad mayor que cero."
+          }
+        ]
+      },
+      {
+        "atributos": [
+          {
+            "descripcion": "Cantidad de unidades vendidas de la llanta.",
+            "nombre": "quantity",
+            "obligatorio": true,
+            "tipo_logico": "entero",
+            "valor_inicial": null,
+            "valores_admitidos": []
+          },
+          {
+            "descripcion": "Precio de venta vigente de la llanta al momento de la venta.",
+            "nombre": "unit_price",
+            "obligatorio": true,
+            "tipo_logico": "decimal",
+            "valor_inicial": null,
+            "valores_admitidos": []
+          },
+          {
+            "descripcion": "Costo promedio ponderado vigente de la llanta antes de la venta.",
+            "nombre": "unit_cost",
+            "obligatorio": true,
+            "tipo_logico": "decimal",
+            "valor_inicial": null,
+            "valores_admitidos": []
+          },
+          {
+            "descripcion": "Importe del renglón: cantidad por precio de venta.",
+            "nombre": "line_amount",
+            "obligatorio": true,
+            "tipo_logico": "decimal",
+            "valor_inicial": "0",
+            "valores_admitidos": []
+          }
+        ],
+        "descripcion": "Renglón de una venta: la llanta vendida, la cantidad y el precio de venta con el que se hizo la venta.",
+        "identificador": "sale_line",
+        "identificador_natural": [],
+        "invariantes": [
+          {
+            "ocl": "self.unit_price > 0",
+            "origen_cim": "RN-17",
+            "texto": "La línea conserva el precio de venta con el que se registró la venta."
+          },
+          {
+            "ocl": "self.line_amount = self.quantity * self.unit_price",
+            "origen_cim": "RN-07",
+            "texto": "El importe de la línea es la cantidad por el precio de venta registrado."
+          }
+        ]
+      },
+      {
+        "atributos": [
+          {
+            "descripcion": "Sentido del ajuste: entrada o salida de mercadería.",
+            "nombre": "adjustment_type",
+            "obligatorio": true,
+            "tipo_logico": "enumeracion",
+            "valor_inicial": null,
+            "valores_admitidos": [
+              "entrada",
+              "salida"
+            ]
+          },
+          {
+            "descripcion": "Cantidad de unidades del ajuste.",
+            "nombre": "quantity",
+            "obligatorio": true,
+            "tipo_logico": "entero",
+            "valor_inicial": null,
+            "valores_admitidos": []
+          },
+          {
+            "descripcion": "Motivo que justifica el ajuste.",
+            "nombre": "reason",
+            "obligatorio": true,
+            "tipo_logico": "texto",
+            "valor_inicial": null,
+            "valores_admitidos": []
+          },
+          {
+            "descripcion": "Fecha y hora en que se registró el ajuste.",
+            "nombre": "adjustment_datetime",
+            "obligatorio": true,
+            "tipo_logico": "fecha_hora",
+            "valor_inicial": "ahora",
+            "valores_admitidos": []
+          }
+        ],
+        "descripcion": "Movimiento de entrada o de salida que el dueño registra para compensar un movimiento mal registrado, siempre con el motivo que lo justifica.",
+        "identificador": "adjustment",
+        "identificador_natural": [],
+        "invariantes": [
+          {
+            "ocl": "self.reason <> ''",
+            "origen_cim": "RN-11",
+            "texto": "Todo ajuste debe indicar su motivo."
+          },
+          {
+            "ocl": "self.quantity > 0",
+            "origen_cim": "RN-12",
+            "texto": "La cantidad del ajuste debe ser mayor que cero."
+          }
+        ]
+      },
+      {
+        "atributos": [
+          {
+            "descripcion": "Tipo de movimiento que originó el registro de kardex.",
+            "nombre": "movement_type",
+            "obligatorio": true,
+            "tipo_logico": "enumeracion",
+            "valor_inicial": null,
+            "valores_admitidos": [
+              "compra",
+              "venta",
+              "ajuste_entrada",
+              "ajuste_salida"
+            ]
+          },
+          {
+            "descripcion": "Fecha y hora del movimiento registrado.",
+            "nombre": "entry_datetime",
+            "obligatorio": true,
+            "tipo_logico": "fecha_hora",
+            "valor_inicial": "ahora",
+            "valores_admitidos": []
+          },
+          {
+            "descripcion": "Cantidad de unidades del movimiento.",
+            "nombre": "quantity",
+            "obligatorio": true,
+            "tipo_logico": "entero",
+            "valor_inicial": null,
+            "valores_admitidos": []
+          },
+          {
+            "descripcion": "Costo unitario con el que se valoró el movimiento.",
+            "nombre": "unit_cost",
+            "obligatorio": true,
+            "tipo_logico": "decimal",
+            "valor_inicial": null,
+            "valores_admitidos": []
+          },
+          {
+            "descripcion": "Saldo en cantidad de la llanta después del movimiento.",
+            "nombre": "balance_quantity",
+            "obligatorio": true,
+            "tipo_logico": "entero",
+            "valor_inicial": null,
+            "valores_admitidos": []
+          },
+          {
+            "descripcion": "Saldo en valor de la llanta después del movimiento.",
+            "nombre": "balance_value",
+            "obligatorio": true,
+            "tipo_logico": "decimal",
+            "valor_inicial": null,
+            "valores_admitidos": []
+          },
+          {
+            "descripcion": "Motivo del ajuste, cuando el movimiento es un ajuste.",
+            "nombre": "reason",
+            "obligatorio": false,
+            "tipo_logico": "texto",
+            "valor_inicial": null,
+            "valores_admitidos": []
+          }
+        ],
+        "descripcion": "Registro del historial de una llanta: una compra, una venta o un ajuste, con su cantidad, su costo y los saldos en cantidad y en valor después del movimiento.",
+        "identificador": "kardex_entry",
+        "identificador_natural": [],
+        "invariantes": [
+          {
+            "ocl": "self.balance_value = self.balance_quantity * self.unit_cost",
+            "origen_cim": "RN-09",
+            "texto": "El saldo en valor del movimiento es su saldo en cantidad por el costo promedio vigente."
+          },
+          {
+            "ocl": "self.balance_quantity >= 0",
+            "origen_cim": "RN-10",
+            "texto": "El saldo en cantidad del movimiento nunca es negativo."
+          }
+        ]
+      },
+      {
+        "atributos": [
+          {
+            "descripcion": "Nombre de usuario único con el que la persona ingresa.",
+            "nombre": "username",
+            "obligatorio": true,
+            "tipo_logico": "texto",
+            "valor_inicial": null,
+            "valores_admitidos": []
+          },
+          {
+            "descripcion": "Contraseña con la que la persona ingresa al sistema.",
+            "nombre": "password",
+            "obligatorio": true,
+            "tipo_logico": "texto",
+            "valor_inicial": null,
+            "valores_admitidos": []
+          },
+          {
+            "descripcion": "Nombre completo de la persona.",
+            "nombre": "full_name",
+            "obligatorio": true,
+            "tipo_logico": "texto",
+            "valor_inicial": null,
+            "valores_admitidos": []
+          },
+          {
+            "descripcion": "Indica si la cuenta puede ingresar al sistema.",
+            "nombre": "active",
+            "obligatorio": true,
+            "tipo_logico": "booleano",
+            "valor_inicial": "true",
+            "valores_admitidos": []
+          }
+        ],
+        "descripcion": "Persona que ingresa al sistema con su nombre de usuario y su contraseña y actúa según su tipo de usuario.",
+        "identificador": "user",
+        "identificador_natural": [
+          "username"
+        ],
+        "invariantes": [
+          {
+            "ocl": "user.allInstances()->isUnique(u | u.username)",
+            "origen_cim": "RN-15",
+            "texto": "El nombre de usuario es único."
+          }
+        ]
+      },
+      {
+        "atributos": [
+          {
+            "descripcion": "Nombre del tipo de usuario.",
+            "nombre": "role_name",
+            "obligatorio": true,
+            "tipo_logico": "enumeracion",
+            "valor_inicial": null,
+            "valores_admitidos": [
+              "owner",
+              "salesperson"
+            ]
+          },
+          {
+            "descripcion": "Descripción de los permisos que otorga el tipo de usuario.",
+            "nombre": "description",
+            "obligatorio": true,
+            "tipo_logico": "texto",
+            "valor_inicial": null,
+            "valores_admitidos": []
+          }
+        ],
+        "descripcion": "Categoría que determina qué puede hacer una persona en el sistema: dueño o vendedor.",
+        "identificador": "user_role",
+        "identificador_natural": [],
+        "invariantes": [
+          {
+            "ocl": "self.role_name = 'owner' or self.role_name = 'salesperson'",
+            "origen_cim": "RN-14",
+            "texto": "Solo existen dos tipos de usuario: dueño y vendedor."
+          }
+        ]
+      },
+      {
+        "atributos": [
+          {
+            "descripcion": "Fecha y hora en que se emitió el reporte de inventario.",
+            "nombre": "report_datetime",
+            "obligatorio": true,
+            "tipo_logico": "fecha_hora",
+            "valor_inicial": "ahora",
+            "valores_admitidos": []
+          },
+          {
+            "descripcion": "Total de unidades en existencia de todo el inventario.",
+            "nombre": "total_units",
+            "obligatorio": true,
+            "tipo_logico": "entero",
+            "valor_inicial": "0",
+            "valores_admitidos": []
+          },
+          {
+            "descripcion": "Valor total del inventario.",
+            "nombre": "total_value",
+            "obligatorio": true,
+            "tipo_logico": "decimal",
+            "valor_inicial": "0",
+            "valores_admitidos": []
+          }
+        ],
+        "descripcion": "Resumen que muestra por cada llanta su existencia y su valor, y los totales de unidades y de valor del inventario.",
+        "identificador": "inventory_report",
+        "identificador_natural": [],
+        "invariantes": []
+      },
+      {
+        "atributos": [
+          {
+            "descripcion": "Mes sobre el que se consulta el reporte de ventas.",
+            "nombre": "report_month",
+            "obligatorio": true,
+            "tipo_logico": "mes",
+            "valor_inicial": null,
+            "valores_admitidos": []
+          },
+          {
+            "descripcion": "Número de ventas registradas en el período.",
+            "nombre": "sale_count",
+            "obligatorio": true,
+            "tipo_logico": "entero",
+            "valor_inicial": "0",
+            "valores_admitidos": []
+          },
+          {
+            "descripcion": "Cantidad de unidades vendidas en el período.",
+            "nombre": "units_sold",
+            "obligatorio": true,
+            "tipo_logico": "entero",
+            "valor_inicial": "0",
+            "valores_admitidos": []
+          },
+          {
+            "descripcion": "Importe total vendido en el período.",
+            "nombre": "total_sold",
+            "obligatorio": true,
+            "tipo_logico": "decimal",
+            "valor_inicial": "0",
+            "valores_admitidos": []
+          }
+        ],
+        "descripcion": "Resumen de un período con el número de ventas, la cantidad de unidades vendidas y el total vendido.",
+        "identificador": "sales_report",
+        "identificador_natural": [],
+        "invariantes": []
+      },
+      {
+        "atributos": [
+          {
+            "descripcion": "Mes sobre el que se consulta el reporte de compras.",
+            "nombre": "report_month",
+            "obligatorio": true,
+            "tipo_logico": "mes",
+            "valor_inicial": null,
+            "valores_admitidos": []
+          },
+          {
+            "descripcion": "Número de compras registradas en el período.",
+            "nombre": "purchase_count",
+            "obligatorio": true,
+            "tipo_logico": "entero",
+            "valor_inicial": "0",
+            "valores_admitidos": []
+          },
+          {
+            "descripcion": "Cantidad de unidades compradas en el período.",
+            "nombre": "units_purchased",
+            "obligatorio": true,
+            "tipo_logico": "entero",
+            "valor_inicial": "0",
+            "valores_admitidos": []
+          },
+          {
+            "descripcion": "Importe total comprado en el período.",
+            "nombre": "total_purchased",
+            "obligatorio": true,
+            "tipo_logico": "decimal",
+            "valor_inicial": "0",
+            "valores_admitidos": []
+          }
+        ],
+        "descripcion": "Resumen de un período con el número de compras, la cantidad de unidades compradas y el total comprado.",
+        "identificador": "purchase_report",
+        "identificador_natural": [],
+        "invariantes": []
+      }
+    ],
+    "operaciones": [
+      {
+        "descripcion": "Da de alta una llanta en el catálogo con su código, marca, descripción, medida, modelo, precio de compra y precio de venta.",
+        "entidad_propietaria": "product",
+        "entradas": [
+          {
+            "coincidencia": null,
+            "descripcion": "Código único de la llanta.",
+            "nombre": "product_code",
+            "obligatorio": true,
+            "tipo_elemento": null,
+            "tipo_logico": "texto"
+          },
+          {
+            "coincidencia": null,
+            "descripcion": "Marca de la llanta.",
+            "nombre": "brand",
+            "obligatorio": true,
+            "tipo_elemento": null,
+            "tipo_logico": "texto"
+          },
+          {
+            "coincidencia": null,
+            "descripcion": "Descripción de la llanta.",
+            "nombre": "description",
+            "obligatorio": true,
+            "tipo_elemento": null,
+            "tipo_logico": "texto"
+          },
+          {
+            "coincidencia": null,
+            "descripcion": "Medida de la llanta.",
+            "nombre": "size",
+            "obligatorio": true,
+            "tipo_elemento": null,
+            "tipo_logico": "texto"
+          },
+          {
+            "coincidencia": null,
+            "descripcion": "Modelo de la llanta.",
+            "nombre": "model",
+            "obligatorio": true,
+            "tipo_elemento": null,
+            "tipo_logico": "texto"
+          },
+          {
+            "coincidencia": null,
+            "descripcion": "Precio de compra inicial de la llanta.",
+            "nombre": "purchase_price",
+            "obligatorio": true,
+            "tipo_elemento": null,
+            "tipo_logico": "decimal"
+          },
+          {
+            "coincidencia": null,
+            "descripcion": "Precio único de venta de la llanta.",
+            "nombre": "sale_price",
+            "obligatorio": true,
+            "tipo_elemento": null,
+            "tipo_logico": "decimal"
+          }
+        ],
+        "identificador": "OP-01",
+        "naturaleza": "creacion",
+        "nombre": "register_product",
+        "origen_cim": "HU-01",
+        "otras_historias": [],
+        "postcondiciones": [
+          {
+            "ocl": "self.product_code = product_code and self.brand = brand and self.description = description and self.size = size and self.model = model and self.purchase_price = purchase_price and self.sale_price = sale_price",
+            "texto": "La llanta queda registrada con el código, marca, descripción, medida, modelo y precios indicados."
+          },
+          {
+            "ocl": "self.stock = 0 and self.weighted_average_cost = 0 and self.stock_value = 0",
+            "texto": "La llanta nace con existencia cero y costo promedio ponderado cero."
+          }
+        ],
+        "precondiciones": [
+          {
+            "ocl": "product.allInstances()->forAll(p | p.product_code <> product_code)",
+            "texto": "El código de la llanta no debe existir ya en el catálogo."
+          },
+          {
+            "ocl": "product_code <> '' and description <> ''",
+            "texto": "El código y la descripción de la llanta son obligatorios."
+          },
+          {
+            "ocl": "sale_price > 0",
+            "texto": "El precio de venta debe ser mayor que cero."
+          }
+        ],
+        "resultado": [],
+        "salida": "La llanta registrada con todos sus datos y su existencia inicial en cero.",
+        "salida_es_coleccion": false
+      },
+      {
+        "descripcion": "Busca una llanta por su código y devuelve sus datos completos y su existencia actual.",
+        "entidad_propietaria": "product",
+        "entradas": [
+          {
+            "coincidencia": null,
+            "descripcion": "Código de la llanta que se busca.",
+            "nombre": "product_code",
+            "obligatorio": true,
+            "tipo_elemento": null,
+            "tipo_logico": "texto"
+          }
+        ],
+        "identificador": "OP-02",
+        "naturaleza": "consulta",
+        "nombre": "find_product_by_code",
+        "origen_cim": "HU-02",
+        "otras_historias": [],
+        "postcondiciones": [
+          {
+            "ocl": "result = product.allInstances()->any(p | p.product_code = product_code)",
+            "texto": "Se devuelve la llanta cuyo código coincide con el buscado, con su existencia actual."
+          }
+        ],
+        "precondiciones": [
+          {
+            "ocl": "product.allInstances()->exists(p | p.product_code = product_code)",
+            "texto": "Debe existir una llanta registrada con ese código."
+          }
+        ],
+        "resultado": [],
+        "salida": "La llanta con todos sus datos y su existencia actual.",
+        "salida_es_coleccion": false
+      },
+      {
+        "descripcion": "Actualiza los datos de una llanta ya registrada, incluido su precio de venta; las ventas ya registradas conservan su precio.",
+        "entidad_propietaria": "product",
+        "entradas": [
+          {
+            "coincidencia": null,
+            "descripcion": "Identificador de la llanta que se actualiza.",
+            "nombre": "product_id",
+            "obligatorio": true,
+            "tipo_elemento": null,
+            "tipo_logico": "referencia"
+          },
+          {
+            "coincidencia": null,
+            "descripcion": "Marca de la llanta.",
+            "nombre": "brand",
+            "obligatorio": true,
+            "tipo_elemento": null,
+            "tipo_logico": "texto"
+          },
+          {
+            "coincidencia": null,
+            "descripcion": "Descripción de la llanta.",
+            "nombre": "description",
+            "obligatorio": true,
+            "tipo_elemento": null,
+            "tipo_logico": "texto"
+          },
+          {
+            "coincidencia": null,
+            "descripcion": "Medida de la llanta.",
+            "nombre": "size",
+            "obligatorio": true,
+            "tipo_elemento": null,
+            "tipo_logico": "texto"
+          },
+          {
+            "coincidencia": null,
+            "descripcion": "Modelo de la llanta.",
+            "nombre": "model",
+            "obligatorio": true,
+            "tipo_elemento": null,
+            "tipo_logico": "texto"
+          },
+          {
+            "coincidencia": null,
+            "descripcion": "Nuevo precio único de venta de la llanta.",
+            "nombre": "sale_price",
+            "obligatorio": true,
+            "tipo_elemento": null,
+            "tipo_logico": "decimal"
+          }
+        ],
+        "identificador": "OP-03",
+        "naturaleza": "actualizacion",
+        "nombre": "update_product",
+        "origen_cim": "HU-02",
+        "otras_historias": [],
+        "postcondiciones": [
+          {
+            "ocl": "self.brand = brand and self.description = description and self.size = size and self.model = model and self.sale_price = sale_price",
+            "texto": "La llanta queda con la marca, descripción, medida, modelo y precio de venta indicados."
+          },
+          {
+            "ocl": "sale_line.allInstances()->forAll(l | l.unit_price = l.unit_price@pre)",
+            "texto": "Las ventas ya registradas conservan el precio con el que se hicieron."
+          }
+        ],
+        "precondiciones": [
+          {
+            "ocl": "product.allInstances()->exists(p | p = product_id)",
+            "texto": "La llanta debe existir en el catálogo."
+          },
+          {
+            "ocl": "description <> ''",
+            "texto": "La descripción de la llanta no puede quedar vacía."
+          },
+          {
+            "ocl": "sale_price > 0",
+            "texto": "El nuevo precio de venta debe ser mayor que cero."
+          }
+        ],
+        "resultado": [],
+        "salida": "La llanta actualizada.",
+        "salida_es_coleccion": false
+      },
+      {
+        "descripcion": "Registra una compra con sus renglones de llanta, cantidad y costo unitario; suma la cantidad a la existencia, actualiza el precio de compra y recalcula el costo promedio ponderado de cada llanta.",
+        "entidad_propietaria": "purchase",
+        "entradas": [
+          {
+            "coincidencia": null,
+            "descripcion": "Renglones de la compra: llanta, cantidad y costo unitario.",
+            "nombre": "lines",
+            "obligatorio": true,
+            "tipo_elemento": "purchase_line",
+            "tipo_logico": "lista"
+          }
+        ],
+        "identificador": "OP-04",
+        "naturaleza": "creacion",
+        "nombre": "register_purchase",
+        "origen_cim": "HU-03",
+        "otras_historias": [
+          "HU-07"
+        ],
+        "postcondiciones": [
+          {
+            "ocl": "self.purchase_line = lines and self.total = lines->collect(l | l.line_amount)->sum()",
+            "texto": "La compra queda registrada con sus renglones y su total es la suma de los importes de las líneas."
+          },
+          {
+            "ocl": "lines->forAll(l | product.allInstances()->any(p | p = l.product).stock = product.allInstances()->any(p | p = l.product).stock@pre + l.quantity)",
+            "texto": "La existencia de cada llanta aumenta en la cantidad comprada."
+          },
+          {
+            "ocl": "lines->forAll(l | product.allInstances()->any(p | p = l.product).purchase_price = l.unit_cost)",
+            "texto": "El precio de compra de cada llanta queda igual al costo unitario de esta última compra."
+          },
+          {
+            "ocl": "lines->forAll(l | product.allInstances()->any(p | p = l.product).weighted_average_cost = ((product.allInstances()->any(p | p = l.product).stock@pre * product.allInstances()->any(p | p = l.product).weighted_average_cost@pre) + (l.quantity * l.unit_cost)) / (product.allInstances()->any(p | p = l.product).stock@pre + l.quantity))",
+            "texto": "El costo promedio ponderado de cada llanta se recalcula incluyendo la cantidad y el costo de esta compra."
+          },
+          {
+            "ocl": "lines->forAll(l | product.allInstances()->any(p | p = l.product).stock_value = product.allInstances()->any(p | p = l.product).stock * product.allInstances()->any(p | p = l.product).weighted_average_cost)",
+            "texto": "El saldo en valor de cada llanta queda igual a su existencia por su costo promedio ponderado vigente."
+          },
+          {
+            "ocl": "lines->forAll(l | kardex_entry.allInstances()->exists(e | e.product = l.product and e.movement_type = 'compra' and e.quantity = l.quantity and e.unit_cost = l.unit_cost and e.balance_quantity = product.allInstances()->any(p | p = l.product).stock and e.balance_value = product.allInstances()->any(p | p = l.product).stock_value))",
+            "texto": "Cada renglón de la compra genera un movimiento de kardex de tipo compra con su cantidad, su costo y los saldos resultantes."
+          }
+        ],
+        "precondiciones": [
+          {
+            "ocl": "lines->notEmpty()",
+            "texto": "La compra debe tener al menos un renglón."
+          },
+          {
+            "ocl": "lines->forAll(l | l.quantity > 0 and l.unit_cost > 0)",
+            "texto": "Cada renglón debe indicar cantidad y costo unitario mayores que cero."
+          },
+          {
+            "ocl": "lines->forAll(l | product.allInstances()->exists(p | p = l.product))",
+            "texto": "Cada llanta del renglón debe existir en el catálogo."
+          }
+        ],
+        "resultado": [],
+        "salida": "La compra registrada con su total.",
+        "salida_es_coleccion": false
+      },
+      {
+        "descripcion": "Registra una venta con sus renglones de llanta y cantidad, al precio de venta vigente y al costo promedio vigente, descontando la cantidad de la existencia.",
+        "entidad_propietaria": "sale",
+        "entradas": [
+          {
+            "coincidencia": null,
+            "descripcion": "Renglones de la venta: llanta y cantidad vendida.",
+            "nombre": "lines",
+            "obligatorio": true,
+            "tipo_elemento": "sale_line",
+            "tipo_logico": "lista"
+          }
+        ],
+        "identificador": "OP-05",
+        "naturaleza": "creacion",
+        "nombre": "register_sale",
+        "origen_cim": "HU-04",
+        "otras_historias": [
+          "HU-05",
+          "HU-07"
+        ],
+        "postcondiciones": [
+          {
+            "ocl": "self.sale_line = lines and self.total = lines->collect(l | l.line_amount)->sum()",
+            "texto": "La venta queda registrada con sus renglones y su total es la suma de los importes de las líneas."
+          },
+          {
+            "ocl": "lines->forAll(l | l.unit_price = product.allInstances()->any(p | p = l.product).sale_price)",
+            "texto": "Cada renglón queda con el precio de venta vigente de la llanta al momento de la venta."
+          },
+          {
+            "ocl": "lines->forAll(l | l.unit_cost = product.allInstances()->any(p | p = l.product).weighted_average_cost@pre)",
+            "texto": "Cada renglón queda con el costo promedio ponderado vigente de la llanta antes de la venta."
+          },
+          {
+            "ocl": "lines->forAll(l | product.allInstances()->any(p | p = l.product).stock = product.allInstances()->any(p | p = l.product).stock@pre - l.quantity)",
+            "texto": "La existencia de cada llanta disminuye en la cantidad vendida."
+          },
+          {
+            "ocl": "lines->forAll(l | product.allInstances()->any(p | p = l.product).stock_value = product.allInstances()->any(p | p = l.product).stock * product.allInstances()->any(p | p = l.product).weighted_average_cost)",
+            "texto": "El saldo en valor de cada llanta queda igual a su existencia por su costo promedio ponderado vigente."
+          },
+          {
+            "ocl": "lines->forAll(l | kardex_entry.allInstances()->exists(e | e.product = l.product and e.movement_type = 'venta' and e.quantity = l.quantity and e.unit_cost = l.unit_cost and e.balance_quantity = product.allInstances()->any(p | p = l.product).stock and e.balance_value = product.allInstances()->any(p | p = l.product).stock_value))",
+            "texto": "Cada renglón de la venta genera un movimiento de kardex de tipo venta con su cantidad, su costo y los saldos resultantes."
+          }
+        ],
+        "precondiciones": [
+          {
+            "ocl": "lines->notEmpty()",
+            "texto": "La venta debe tener al menos un renglón."
+          },
+          {
+            "ocl": "lines->forAll(l | l.quantity > 0)",
+            "texto": "Cada renglón debe indicar una cantidad mayor que cero."
+          },
+          {
+            "ocl": "lines->forAll(l | product.allInstances()->exists(p | p = l.product))",
+            "texto": "Cada llanta del renglón debe existir en el catálogo."
+          },
+          {
+            "ocl": "lines->forAll(l | product.allInstances()->any(p | p = l.product).stock >= l.quantity)",
+            "texto": "No se puede vender una cantidad mayor a la existencia disponible de la llanta."
+          }
+        ],
+        "resultado": [],
+        "salida": "La venta registrada con su total.",
+        "salida_es_coleccion": false
+      },
+      {
+        "descripcion": "Consulta el kardex de una llanta: sus movimientos en orden con la cantidad, el costo y el saldo en cantidad y en valor después de cada uno.",
+        "entidad_propietaria": "kardex_entry",
+        "entradas": [
+          {
+            "coincidencia": null,
+            "descripcion": "Identificador de la llanta cuyo kardex se consulta.",
+            "nombre": "product_id",
+            "obligatorio": true,
+            "tipo_elemento": null,
+            "tipo_logico": "referencia"
+          }
+        ],
+        "identificador": "OP-06",
+        "naturaleza": "listado",
+        "nombre": "consult_kardex",
+        "origen_cim": "HU-06",
+        "otras_historias": [],
+        "postcondiciones": [
+          {
+            "ocl": "result->forAll(e | e.product = product_id)",
+            "texto": "Se devuelven los movimientos de kardex de esa llanta."
+          },
+          {
+            "ocl": "result->forAll(e | e.balance_quantity <= product.allInstances()->any(p | p = product_id).stock)",
+            "texto": "El saldo en cantidad del último movimiento coincide con la existencia actual de la llanta."
+          }
+        ],
+        "precondiciones": [
+          {
+            "ocl": "product.allInstances()->exists(p | p = product_id)",
+            "texto": "La llanta debe existir en el catálogo."
+          }
+        ],
+        "resultado": [
+          {
+            "descripcion": "Tipo de movimiento: compra, venta o ajuste.",
+            "nombre": "movement_type",
+            "tipo_logico": "enumeracion"
+          },
+          {
+            "descripcion": "Fecha y hora del movimiento.",
+            "nombre": "entry_datetime",
+            "tipo_logico": "fecha_hora"
+          },
+          {
+            "descripcion": "Cantidad de unidades del movimiento.",
+            "nombre": "quantity",
+            "tipo_logico": "entero"
+          },
+          {
+            "descripcion": "Costo unitario con el que se valoró el movimiento.",
+            "nombre": "unit_cost",
+            "tipo_logico": "decimal"
+          },
+          {
+            "descripcion": "Saldo en cantidad después del movimiento.",
+            "nombre": "balance_quantity",
+            "tipo_logico": "entero"
+          },
+          {
+            "descripcion": "Saldo en valor después del movimiento.",
+            "nombre": "balance_value",
+            "tipo_logico": "decimal"
+          },
+          {
+            "descripcion": "Motivo del ajuste, cuando el movimiento es un ajuste.",
+            "nombre": "reason",
+            "tipo_logico": "texto"
+          }
+        ],
+        "salida": "Los movimientos de kardex de la llanta, en orden, con su cantidad, costo y saldos.",
+        "salida_es_coleccion": true
+      },
+      {
+        "descripcion": "Registra un ajuste de entrada o de salida con su motivo para corregir un movimiento mal registrado, actualizando la existencia y el kardex de la llanta.",
+        "entidad_propietaria": "adjustment",
+        "entradas": [
+          {
+            "coincidencia": null,
+            "descripcion": "Identificador de la llanta que se ajusta.",
+            "nombre": "product_id",
+            "obligatorio": true,
+            "tipo_elemento": null,
+            "tipo_logico": "referencia"
+          },
+          {
+            "coincidencia": null,
+            "descripcion": "Sentido del ajuste: entrada o salida.",
+            "nombre": "adjustment_type",
+            "obligatorio": true,
+            "tipo_elemento": null,
+            "tipo_logico": "enumeracion"
+          },
+          {
+            "coincidencia": null,
+            "descripcion": "Cantidad de unidades del ajuste.",
+            "nombre": "quantity",
+            "obligatorio": true,
+            "tipo_elemento": null,
+            "tipo_logico": "entero"
+          },
+          {
+            "coincidencia": null,
+            "descripcion": "Motivo que justifica el ajuste.",
+            "nombre": "reason",
+            "obligatorio": true,
+            "tipo_elemento": null,
+            "tipo_logico": "texto"
+          }
+        ],
+        "identificador": "OP-07",
+        "naturaleza": "creacion",
+        "nombre": "register_adjustment",
+        "origen_cim": "HU-08",
+        "otras_historias": [
+          "HU-11"
+        ],
+        "postcondiciones": [
+          {
+            "ocl": "self.product = product_id and self.adjustment_type = adjustment_type and self.quantity = quantity and self.reason = reason",
+            "texto": "El ajuste queda registrado sobre la llanta con su tipo, cantidad y motivo."
+          },
+          {
+            "ocl": "adjustment_type = 'entrada' implies product.allInstances()->any(p | p = product_id).stock = product.allInstances()->any(p | p = product_id).stock@pre + quantity",
+            "texto": "Un ajuste de entrada aumenta la existencia de la llanta en la cantidad ajustada."
+          },
+          {
+            "ocl": "adjustment_type = 'salida' implies product.allInstances()->any(p | p = product_id).stock = product.allInstances()->any(p | p = product_id).stock@pre - quantity",
+            "texto": "Un ajuste de salida disminuye la existencia de la llanta en la cantidad ajustada."
+          },
+          {
+            "ocl": "product.allInstances()->any(p | p = product_id).stock_value = product.allInstances()->any(p | p = product_id).stock * product.allInstances()->any(p | p = product_id).weighted_average_cost",
+            "texto": "El saldo en valor de la llanta queda igual a su existencia por su costo promedio ponderado vigente."
+          },
+          {
+            "ocl": "kardex_entry.allInstances()->exists(e | e.product = product_id and e.quantity = quantity and e.reason = reason and e.balance_quantity = product.allInstances()->any(p | p = product_id).stock and e.balance_value = product.allInstances()->any(p | p = product_id).stock_value)",
+            "texto": "El ajuste genera un movimiento de kardex con su cantidad, su costo, su motivo y los saldos resultantes."
+          }
+        ],
+        "precondiciones": [
+          {
+            "ocl": "product.allInstances()->exists(p | p = product_id)",
+            "texto": "La llanta debe existir en el catálogo."
+          },
+          {
+            "ocl": "reason <> ''",
+            "texto": "El ajuste debe indicar su motivo."
+          },
+          {
+            "ocl": "quantity > 0",
+            "texto": "La cantidad del ajuste debe ser mayor que cero."
+          },
+          {
+            "ocl": "adjustment_type = 'salida' implies product.allInstances()->any(p | p = product_id).stock >= quantity",
+            "texto": "Un ajuste de salida no puede dejar la existencia de la llanta en negativo."
+          }
+        ],
+        "resultado": [],
+        "salida": "El ajuste registrado con su motivo.",
+        "salida_es_coleccion": false
+      },
+      {
+        "descripcion": "Consulta un movimiento de kardex ya registrado en modo de solo lectura: el sistema no ofrece modificarlo ni eliminarlo y toda corrección se hace con un ajuste.",
+        "entidad_propietaria": "kardex_entry",
+        "entradas": [
+          {
+            "coincidencia": null,
+            "descripcion": "Identificador del movimiento de kardex que se consulta.",
+            "nombre": "kardex_entry_id",
+            "obligatorio": true,
+            "tipo_elemento": null,
+            "tipo_logico": "referencia"
+          }
+        ],
+        "identificador": "OP-08",
+        "naturaleza": "consulta",
+        "nombre": "consult_kardex_entry",
+        "origen_cim": "HU-09",
+        "otras_historias": [],
+        "postcondiciones": [
+          {
+            "ocl": "result = kardex_entry.allInstances()->any(e | e = kardex_entry_id)",
+            "texto": "Se devuelve el movimiento de kardex sin alterar sus datos."
+          },
+          {
+            "ocl": "self.quantity = self.quantity@pre and self.unit_cost = self.unit_cost@pre and self.balance_quantity = self.balance_quantity@pre and self.balance_value = self.balance_value@pre",
+            "texto": "El movimiento conserva su cantidad, su costo y sus saldos tal como quedaron registrados."
+          }
+        ],
+        "precondiciones": [
+          {
+            "ocl": "kardex_entry.allInstances()->exists(e | e = kardex_entry_id)",
+            "texto": "El movimiento de kardex debe existir."
+          }
+        ],
+        "resultado": [],
+        "salida": "El movimiento de kardex con su cantidad, costo, saldos y motivo.",
+        "salida_es_coleccion": false
+      },
+      {
+        "descripcion": "Crea la cuenta de un usuario vendedor con su nombre de usuario, contraseña y tipo de usuario, para que ingrese con su propia cuenta.",
+        "entidad_propietaria": "user",
+        "entradas": [
+          {
+            "coincidencia": null,
+            "descripcion": "Nombre de usuario único de la persona.",
+            "nombre": "username",
+            "obligatorio": true,
+            "tipo_elemento": null,
+            "tipo_logico": "texto"
+          },
+          {
+            "coincidencia": null,
+            "descripcion": "Contraseña de la cuenta.",
+            "nombre": "password",
+            "obligatorio": true,
+            "tipo_elemento": null,
+            "tipo_logico": "texto"
+          },
+          {
+            "coincidencia": null,
+            "descripcion": "Nombre completo de la persona.",
+            "nombre": "full_name",
+            "obligatorio": true,
+            "tipo_elemento": null,
+            "tipo_logico": "texto"
+          },
+          {
+            "coincidencia": null,
+            "descripcion": "Tipo de usuario que se asigna a la cuenta.",
+            "nombre": "user_role_id",
+            "obligatorio": true,
+            "tipo_elemento": null,
+            "tipo_logico": "referencia"
+          }
+        ],
+        "identificador": "OP-09",
+        "naturaleza": "creacion",
+        "nombre": "create_user",
+        "origen_cim": "HU-10",
+        "otras_historias": [
+          "HU-11"
+        ],
+        "postcondiciones": [
+          {
+            "ocl": "self.username = username and self.password = password and self.full_name = full_name and self.user_role = user_role_id",
+            "texto": "El usuario queda registrado con su nombre de usuario, contraseña, nombre completo y tipo de usuario."
+          },
+          {
+            "ocl": "self.active = true",
+            "texto": "El usuario nace activo y puede ingresar al sistema."
+          }
+        ],
+        "precondiciones": [
+          {
+            "ocl": "user.allInstances()->forAll(u | u.username <> username)",
+            "texto": "El nombre de usuario no debe existir ya en el sistema."
+          },
+          {
+            "ocl": "username <> '' and password <> ''",
+            "texto": "El nombre de usuario y la contraseña son obligatorios."
+          },
+          {
+            "ocl": "user_role.allInstances()->exists(r | r = user_role_id)",
+            "texto": "El tipo de usuario indicado debe existir."
+          }
+        ],
+        "resultado": [],
+        "salida": "El usuario creado con su tipo de usuario.",
+        "salida_es_coleccion": false
+      },
+      {
+        "descripcion": "Valida el nombre de usuario y la contraseña de una persona y le permite ingresar al sistema con los permisos de su tipo de usuario.",
+        "entidad_propietaria": "user",
+        "entradas": [
+          {
+            "coincidencia": null,
+            "descripcion": "Nombre de usuario con el que se ingresa.",
+            "nombre": "username",
+            "obligatorio": true,
+            "tipo_elemento": null,
+            "tipo_logico": "texto"
+          },
+          {
+            "coincidencia": null,
+            "descripcion": "Contraseña con la que se ingresa.",
+            "nombre": "password",
+            "obligatorio": true,
+            "tipo_elemento": null,
+            "tipo_logico": "texto"
+          }
+        ],
+        "identificador": "OP-10",
+        "naturaleza": "accion",
+        "nombre": "login",
+        "origen_cim": "HU-12",
+        "otras_historias": [],
+        "postcondiciones": [
+          {
+            "ocl": "result.username = username and result.full_name = user.allInstances()->any(u | u.username = username and u.password = password).full_name and result.role_name = user.allInstances()->any(u | u.username = username and u.password = password).user_role.role_name",
+            "texto": "Se devuelve el usuario autenticado con su nombre completo y su tipo de usuario."
+          }
+        ],
+        "precondiciones": [
+          {
+            "ocl": "user.allInstances()->exists(u | u.username = username and u.password = password)",
+            "texto": "Debe existir un usuario con ese nombre de usuario y esa contraseña."
+          },
+          {
+            "ocl": "user.allInstances()->any(u | u.username = username and u.password = password).active = true",
+            "texto": "La cuenta del usuario debe estar activa."
+          }
+        ],
+        "resultado": [
+          {
+            "descripcion": "Nombre de usuario autenticado.",
+            "nombre": "username",
+            "tipo_logico": "texto"
+          },
+          {
+            "descripcion": "Nombre completo de la persona que ingresa.",
+            "nombre": "full_name",
+            "tipo_logico": "texto"
+          },
+          {
+            "descripcion": "Tipo de usuario con el que actúa: owner o salesperson.",
+            "nombre": "role_name",
+            "tipo_logico": "enumeracion"
+          }
+        ],
+        "salida": "El usuario autenticado con su tipo de usuario y sus permisos.",
+        "salida_es_coleccion": false
+      },
+      {
+        "descripcion": "Emite el reporte de inventario con la existencia y el valor de cada llanta y los totales de unidades y de valor del inventario.",
+        "entidad_propietaria": "inventory_report",
+        "entradas": [],
+        "identificador": "OP-11",
+        "naturaleza": "creacion",
+        "nombre": "generate_inventory_report",
+        "origen_cim": "HU-13",
+        "otras_historias": [],
+        "postcondiciones": [
+          {
+            "ocl": "self.total_units = product.allInstances()->collect(p | p.stock)->sum()",
+            "texto": "El total de unidades del reporte es la suma de las existencias de todas las llantas."
+          },
+          {
+            "ocl": "self.total_value = product.allInstances()->collect(p | p.stock_value)->sum()",
+            "texto": "El valor total del reporte es la suma de los valores de inventario de todas las llantas."
+          },
+          {
+            "ocl": "product.allInstances()->forAll(p | p.stock_value = p.stock * p.weighted_average_cost)",
+            "texto": "El reporte muestra por cada llanta su existencia y su valor."
+          }
+        ],
+        "precondiciones": [
+          {
+            "ocl": "product.allInstances()->notEmpty()",
+            "texto": "Debe existir al menos una llanta en el catálogo para emitir el reporte."
+          }
+        ],
+        "resultado": [
+          {
+            "descripcion": "Suma de las existencias de todas las llantas.",
+            "nombre": "total_units",
+            "tipo_logico": "entero"
+          },
+          {
+            "descripcion": "Suma de los valores de inventario de todas las llantas.",
+            "nombre": "total_value",
+            "tipo_logico": "decimal"
+          }
+        ],
+        "salida": "El reporte de inventario con el total de unidades y el valor total, y el detalle por llanta.",
+        "salida_es_coleccion": false
+      },
+      {
+        "descripcion": "Emite el reporte de ventas de un mes con el número de ventas, la cantidad de unidades vendidas y el total vendido.",
+        "entidad_propietaria": "sales_report",
+        "entradas": [
+          {
+            "coincidencia": null,
+            "descripcion": "Mes sobre el que se consulta el reporte de ventas.",
+            "nombre": "report_month",
+            "obligatorio": true,
+            "tipo_elemento": null,
+            "tipo_logico": "mes"
+          }
+        ],
+        "identificador": "OP-12",
+        "naturaleza": "creacion",
+        "nombre": "generate_sales_report",
+        "origen_cim": "HU-13",
+        "otras_historias": [],
+        "postcondiciones": [
+          {
+            "ocl": "self.report_month = report_month",
+            "texto": "El reporte queda asociado al mes consultado."
+          },
+          {
+            "ocl": "self.sale_count = sale.allInstances()->select(s | s.sale_datetime = report_month)->size()",
+            "texto": "El número de ventas es la cantidad de ventas registradas en ese mes."
+          },
+          {
+            "ocl": "self.units_sold = sale.allInstances()->select(s | s.sale_datetime = report_month)->collect(s | s.sale_line.quantity)->sum()",
+            "texto": "Las unidades vendidas son la suma de las cantidades de las líneas de las ventas de ese mes."
+          },
+          {
+            "ocl": "self.total_sold = sale.allInstances()->select(s | s.sale_datetime = report_month)->collect(s | s.total)->sum()",
+            "texto": "El total vendido es la suma de los totales de las ventas de ese mes."
+          }
+        ],
+        "precondiciones": [
+          {
+            "ocl": "report_month <> null",
+            "texto": "El mes del reporte es obligatorio."
+          }
+        ],
+        "resultado": [
+          {
+            "descripcion": "Número de ventas registradas en el mes.",
+            "nombre": "sale_count",
+            "tipo_logico": "entero"
+          },
+          {
+            "descripcion": "Cantidad de unidades vendidas en el mes.",
+            "nombre": "units_sold",
+            "tipo_logico": "entero"
+          },
+          {
+            "descripcion": "Importe total vendido en el mes.",
+            "nombre": "total_sold",
+            "tipo_logico": "decimal"
+          }
+        ],
+        "salida": "El reporte de ventas del mes con sus conteos y sumas.",
+        "salida_es_coleccion": false
+      },
+      {
+        "descripcion": "Emite el reporte de compras de un mes con el número de compras, la cantidad de unidades compradas y el total comprado.",
+        "entidad_propietaria": "purchase_report",
+        "entradas": [
+          {
+            "coincidencia": null,
+            "descripcion": "Mes sobre el que se consulta el reporte de compras.",
+            "nombre": "report_month",
+            "obligatorio": true,
+            "tipo_elemento": null,
+            "tipo_logico": "mes"
+          }
+        ],
+        "identificador": "OP-13",
+        "naturaleza": "creacion",
+        "nombre": "generate_purchase_report",
+        "origen_cim": "HU-13",
+        "otras_historias": [],
+        "postcondiciones": [
+          {
+            "ocl": "self.report_month = report_month",
+            "texto": "El reporte queda asociado al mes consultado."
+          },
+          {
+            "ocl": "self.purchase_count = purchase.allInstances()->select(p | p.purchase_datetime = report_month)->size()",
+            "texto": "El número de compras es la cantidad de compras registradas en ese mes."
+          },
+          {
+            "ocl": "self.units_purchased = purchase.allInstances()->select(p | p.purchase_datetime = report_month)->collect(p | p.purchase_line.quantity)->sum()",
+            "texto": "Las unidades compradas son la suma de las cantidades de las líneas de las compras de ese mes."
+          },
+          {
+            "ocl": "self.total_purchased = purchase.allInstances()->select(p | p.purchase_datetime = report_month)->collect(p | p.total)->sum()",
+            "texto": "El total comprado es la suma de los totales de las compras de ese mes."
+          }
+        ],
+        "precondiciones": [
+          {
+            "ocl": "report_month <> null",
+            "texto": "El mes del reporte es obligatorio."
+          }
+        ],
+        "resultado": [
+          {
+            "descripcion": "Número de compras registradas en el mes.",
+            "nombre": "purchase_count",
+            "tipo_logico": "entero"
+          },
+          {
+            "descripcion": "Cantidad de unidades compradas en el mes.",
+            "nombre": "units_purchased",
+            "tipo_logico": "entero"
+          },
+          {
+            "descripcion": "Importe total comprado en el mes.",
+            "nombre": "total_purchased",
+            "tipo_logico": "decimal"
+          }
+        ],
+        "salida": "El reporte de compras del mes con sus conteos y sumas.",
+        "salida_es_coleccion": false
+      }
+    ],
+    "relaciones": [
+      {
+        "cardinalidad": "uno_a_muchos",
+        "descripcion": "Una compra se compone de uno o varios renglones de compra.",
+        "destino": "purchase_line",
+        "identificador": "REL-01",
+        "obligatoria": true,
+        "origen": "purchase"
+      },
+      {
+        "cardinalidad": "muchos_a_uno",
+        "descripcion": "Cada renglón de compra corresponde a una llanta del catálogo.",
+        "destino": "product",
+        "identificador": "REL-02",
+        "obligatoria": true,
+        "origen": "purchase_line"
+      },
+      {
+        "cardinalidad": "uno_a_muchos",
+        "descripcion": "Una venta se compone de uno o varios renglones de venta.",
+        "destino": "sale_line",
+        "identificador": "REL-03",
+        "obligatoria": true,
+        "origen": "sale"
+      },
+      {
+        "cardinalidad": "muchos_a_uno",
+        "descripcion": "Cada renglón de venta corresponde a una llanta del catálogo.",
+        "destino": "product",
+        "identificador": "REL-04",
+        "obligatoria": true,
+        "origen": "sale_line"
+      },
+      {
+        "cardinalidad": "muchos_a_uno",
+        "descripcion": "Cada ajuste afecta la existencia de una llanta.",
+        "destino": "product",
+        "identificador": "REL-05",
+        "obligatoria": true,
+        "origen": "adjustment"
+      },
+      {
+        "cardinalidad": "muchos_a_uno",
+        "descripcion": "Cada movimiento de kardex pertenece al historial de una llanta.",
+        "destino": "product",
+        "identificador": "REL-06",
+        "obligatoria": true,
+        "origen": "kardex_entry"
+      },
+      {
+        "cardinalidad": "muchos_a_uno",
+        "descripcion": "Un movimiento de kardex puede originarse en un renglón de compra.",
+        "destino": "purchase_line",
+        "identificador": "REL-07",
+        "obligatoria": false,
+        "origen": "kardex_entry"
+      },
+      {
+        "cardinalidad": "muchos_a_uno",
+        "descripcion": "Un movimiento de kardex puede originarse en un renglón de venta.",
+        "destino": "sale_line",
+        "identificador": "REL-08",
+        "obligatoria": false,
+        "origen": "kardex_entry"
+      },
+      {
+        "cardinalidad": "muchos_a_uno",
+        "descripcion": "Un movimiento de kardex puede originarse en un ajuste.",
+        "destino": "adjustment",
+        "identificador": "REL-09",
+        "obligatoria": false,
+        "origen": "kardex_entry"
+      },
+      {
+        "cardinalidad": "muchos_a_uno",
+        "descripcion": "Cada usuario tiene asignado un tipo de usuario que determina sus permisos.",
+        "destino": "user_role",
+        "identificador": "REL-10",
+        "obligatoria": true,
+        "origen": "user"
+      }
+    ],
+    "resumen": "Modelo lógico del kardex de inventario de una distribuidora de llantas. El catálogo se compone de llantas (product) identificadas por un código único, con marca, descripción, medida, modelo, precio de compra (costo de la última compra), precio de venta único y existencia valorada por costo promedio ponderado. Las compras (purchase) y las ventas (sale) se registran con sus líneas de detalle (purchase_line, sale_line), que fijan cantidad, costo o precio del momento y actualizan la existencia y el costo promedio de la llanta. Los ajustes (adjustment) corrigen movimientos ya registrados con un motivo, sin editarlos ni borrarlos. Cada movimiento genera un registro de kardex (kardex_entry) con cantidad, costo, saldo en cantidad y saldo en valor, que constituye el historial (kardex) de la llanta. Los usuarios (user) ingresan con nombre de usuario y contraseña y actúan según su tipo de usuario (user_role). El sistema emite reportes de inventario, de ventas y de compras por período."
+  },
+  "pila": "fastapi_postgresql",
+  "politicas": [],
+  "presentacion": {
+    "dominio": "kardex de inventario para distribuidora de llantas",
+    "etiquetas": {
+      "adjustment": "Ajuste",
+      "inventory_report": "Reporte de inventario",
+      "kardex_entry": "Movimiento de kardex",
+      "product": "Llanta",
+      "purchase": "Compra",
+      "purchase_line": "Línea de compra",
+      "purchase_report": "Reporte de compras",
+      "sale": "Venta",
+      "sale_line": "Línea de venta",
+      "sales_report": "Reporte de ventas",
+      "user": "Usuario",
+      "user_role": "Tipo de usuario"
+    },
+    "resumen": "El negocio importa llantas y las distribuye al por mayor y al por menor. Necesita dejar el Excel y llevar un kardex de inventario: un catálogo de llantas identificadas por código, con marca, descripción, medida, modelo, precio de compra y un único precio de venta; el registro de las compras (que aumentan la existencia al costo unitario digitado) y de las ventas (que la disminuyen al precio de venta vigente y nunca por encima de lo disponible); y un kardex por llanta que muestra cada movimiento con su cantidad, su costo y el saldo en cantidad y en valor, valorando el inventario por costo promedio ponderado. Los movimientos ya registrados no se editan ni se borran: se corrigen con ajustes de entrada o de salida con motivo, que solo el dueño puede registrar, igual que la creación de usuarios vendedores. Cada persona ingresa con su usuario y contraseña y solo puede hacer lo que su tipo de usuario permite. El sistema además emite reportes de inventario, de ventas y de compras por período."
+  },
+  "rutas": [
+    {
+      "campos_derivados": [],
+      "codigo_exito": 201,
+      "descripcion": "Da de alta una llanta en el catálogo con su código, marca, descripción, medida, modelo, precio de compra y precio de venta.",
+      "esquema_entrada": [
+        "product_code",
+        "brand",
+        "description",
+        "size",
+        "model",
+        "purchase_price",
+        "sale_price"
+      ],
+      "esquema_salida": [
+        "id",
+        "product_code",
+        "brand",
+        "description",
+        "size",
+        "model",
+        "purchase_price",
+        "sale_price",
+        "stock",
+        "weighted_average_cost",
+        "stock_value"
+      ],
+      "metodo": "POST",
+      "origen_pim": "OP-01",
+      "ruta": "/products"
+    },
+    {
+      "campos_derivados": [],
+      "codigo_exito": 200,
+      "descripcion": "Busca una llanta por su código y devuelve sus datos completos y su existencia actual.",
+      "esquema_entrada": [
+        "product_code"
+      ],
+      "esquema_salida": [
+        "id",
+        "product_code",
+        "brand",
+        "description",
+        "size",
+        "model",
+        "purchase_price",
+        "sale_price",
+        "stock",
+        "weighted_average_cost",
+        "stock_value"
+      ],
+      "metodo": "GET",
+      "origen_pim": "OP-02",
+      "ruta": "/products/{product_code}"
+    },
+    {
+      "campos_derivados": [],
+      "codigo_exito": 200,
+      "descripcion": "Actualiza los datos de una llanta ya registrada, incluido su precio de venta; las ventas ya registradas conservan su precio.",
+      "esquema_entrada": [
+        "product_id",
+        "brand",
+        "description",
+        "size",
+        "model",
+        "sale_price"
+      ],
+      "esquema_salida": [
+        "id",
+        "product_code",
+        "brand",
+        "description",
+        "size",
+        "model",
+        "purchase_price",
+        "sale_price",
+        "stock",
+        "weighted_average_cost",
+        "stock_value"
+      ],
+      "metodo": "PUT",
+      "origen_pim": "OP-03",
+      "ruta": "/products/{product_id}"
+    },
+    {
+      "campos_derivados": [],
+      "codigo_exito": 201,
+      "descripcion": "Registra una compra con sus renglones de llanta, cantidad y costo unitario; suma la cantidad a la existencia, actualiza el precio de compra y recalcula el costo promedio ponderado de cada llanta.",
+      "esquema_entrada": [
+        "lines"
+      ],
+      "esquema_salida": [
+        "id",
+        "purchase_datetime",
+        "total"
+      ],
+      "metodo": "POST",
+      "origen_pim": "OP-04",
+      "ruta": "/purchases"
+    },
+    {
+      "campos_derivados": [],
+      "codigo_exito": 201,
+      "descripcion": "Registra una venta con sus renglones de llanta y cantidad, al precio de venta vigente y al costo promedio vigente, descontando la cantidad de la existencia.",
+      "esquema_entrada": [
+        "lines"
+      ],
+      "esquema_salida": [
+        "id",
+        "sale_datetime",
+        "total"
+      ],
+      "metodo": "POST",
+      "origen_pim": "OP-05",
+      "ruta": "/sales"
+    },
+    {
+      "campos_derivados": [],
+      "codigo_exito": 200,
+      "descripcion": "Consulta el kardex de una llanta: sus movimientos en orden con la cantidad, el costo y el saldo en cantidad y en valor después de cada uno.",
+      "esquema_entrada": [
+        "product_id"
+      ],
+      "esquema_salida": [
+        "movement_type",
+        "entry_datetime",
+        "quantity",
+        "unit_cost",
+        "balance_quantity",
+        "balance_value",
+        "reason"
+      ],
+      "metodo": "GET",
+      "origen_pim": "OP-06",
+      "ruta": "/kardex-entries"
+    },
+    {
+      "campos_derivados": [],
+      "codigo_exito": 201,
+      "descripcion": "Registra un ajuste de entrada o de salida con su motivo para corregir un movimiento mal registrado, actualizando la existencia y el kardex de la llanta.",
+      "esquema_entrada": [
+        "product_id",
+        "adjustment_type",
+        "quantity",
+        "reason"
+      ],
+      "esquema_salida": [
+        "id",
+        "adjustment_type",
+        "quantity",
+        "reason",
+        "adjustment_datetime",
+        "product_id"
+      ],
+      "metodo": "POST",
+      "origen_pim": "OP-07",
+      "ruta": "/adjustments"
+    },
+    {
+      "campos_derivados": [],
+      "codigo_exito": 200,
+      "descripcion": "Consulta un movimiento de kardex ya registrado en modo de solo lectura: el sistema no ofrece modificarlo ni eliminarlo y toda corrección se hace con un ajuste.",
+      "esquema_entrada": [
+        "kardex_entry_id"
+      ],
+      "esquema_salida": [
+        "id",
+        "movement_type",
+        "entry_datetime",
+        "quantity",
+        "unit_cost",
+        "balance_quantity",
+        "balance_value",
+        "reason",
+        "product_id",
+        "purchase_line_id",
+        "sale_line_id",
+        "adjustment_id"
+      ],
+      "metodo": "GET",
+      "origen_pim": "OP-08",
+      "ruta": "/kardex-entries/{kardex_entry_id}"
+    },
+    {
+      "campos_derivados": [],
+      "codigo_exito": 201,
+      "descripcion": "Crea la cuenta de un usuario vendedor con su nombre de usuario, contraseña y tipo de usuario, para que ingrese con su propia cuenta.",
+      "esquema_entrada": [
+        "username",
+        "password",
+        "full_name",
+        "user_role_id"
+      ],
+      "esquema_salida": [
+        "id",
+        "username",
+        "password",
+        "full_name",
+        "active",
+        "user_role_id"
+      ],
+      "metodo": "POST",
+      "origen_pim": "OP-09",
+      "ruta": "/users"
+    },
+    {
+      "campos_derivados": [
+        {
+          "descripcion": "Tipo de usuario con el que actúa: owner o salesperson.",
+          "nombre": "role_name",
+          "tipo_logico": "enumeracion"
+        }
+      ],
+      "codigo_exito": 200,
+      "descripcion": "Valida el nombre de usuario y la contraseña de una persona y le permite ingresar al sistema con los permisos de su tipo de usuario.",
+      "esquema_entrada": [
+        "username",
+        "password"
+      ],
+      "esquema_salida": [
+        "username",
+        "full_name",
+        "role_name"
+      ],
+      "metodo": "POST",
+      "origen_pim": "OP-10",
+      "ruta": "/users/{username}/login"
+    },
+    {
+      "campos_derivados": [],
+      "codigo_exito": 201,
+      "descripcion": "Emite el reporte de inventario con la existencia y el valor de cada llanta y los totales de unidades y de valor del inventario.",
+      "esquema_entrada": [],
+      "esquema_salida": [
+        "id",
+        "total_units",
+        "total_value"
+      ],
+      "metodo": "POST",
+      "origen_pim": "OP-11",
+      "ruta": "/inventory-reports"
+    },
+    {
+      "campos_derivados": [],
+      "codigo_exito": 201,
+      "descripcion": "Emite el reporte de ventas de un mes con el número de ventas, la cantidad de unidades vendidas y el total vendido.",
+      "esquema_entrada": [
+        "report_month"
+      ],
+      "esquema_salida": [
+        "id",
+        "sale_count",
+        "units_sold",
+        "total_sold"
+      ],
+      "metodo": "POST",
+      "origen_pim": "OP-12",
+      "ruta": "/sales-reports"
+    },
+    {
+      "campos_derivados": [],
+      "codigo_exito": 201,
+      "descripcion": "Emite el reporte de compras de un mes con el número de compras, la cantidad de unidades compradas y el total comprado.",
+      "esquema_entrada": [
+        "report_month"
+      ],
+      "esquema_salida": [
+        "id",
+        "purchase_count",
+        "units_purchased",
+        "total_purchased"
+      ],
+      "metodo": "POST",
+      "origen_pim": "OP-13",
+      "ruta": "/purchase-reports"
+    }
+  ],
+  "seguridad": {
+    "mecanismo": "token_hmac",
+    "permisos": {
+      "OP-01": [
+        "owner",
+        "salesperson"
+      ],
+      "OP-02": [
+        "owner",
+        "salesperson"
+      ],
+      "OP-03": [
+        "owner",
+        "salesperson"
+      ],
+      "OP-04": [
+        "owner",
+        "salesperson"
+      ],
+      "OP-05": [
+        "owner",
+        "salesperson"
+      ],
+      "OP-06": [
+        "owner",
+        "salesperson"
+      ],
+      "OP-07": [
+        "owner",
+        "salesperson"
+      ],
+      "OP-08": [
+        "owner",
+        "salesperson"
+      ],
+      "OP-09": [
+        "owner",
+        "salesperson"
+      ],
+      "OP-10": [
+        "owner",
+        "salesperson"
+      ],
+      "OP-11": [
+        "owner",
+        "salesperson"
+      ],
+      "OP-12": [
+        "owner",
+        "salesperson"
+      ],
+      "OP-13": [
+        "owner",
+        "salesperson"
+      ]
+    },
+    "roles": [
+      {
+        "identificador": "owner",
+        "nombre": "Dueño"
+      },
+      {
+        "identificador": "salesperson",
+        "nombre": "Vendedor"
+      }
+    ]
+  },
+  "tablas": [
+    {
+      "claves_foraneas": [],
+      "columnas": [
+        {
+          "clave_primaria": true,
+          "descripcion": "Identificador interno de product.",
+          "longitud": null,
+          "nombre": "id",
+          "nulable": false,
+          "precision": null,
+          "tipo_sql": "SERIAL",
+          "valor_por_defecto": null
+        },
+        {
+          "clave_primaria": false,
+          "descripcion": "Código único con el que se identifica la llanta.",
+          "longitud": 255,
+          "nombre": "product_code",
+          "nulable": false,
+          "precision": null,
+          "tipo_sql": "VARCHAR",
+          "valor_por_defecto": null
+        },
+        {
+          "clave_primaria": false,
+          "descripcion": "Marca de la llanta.",
+          "longitud": 255,
+          "nombre": "brand",
+          "nulable": false,
+          "precision": null,
+          "tipo_sql": "VARCHAR",
+          "valor_por_defecto": null
+        },
+        {
+          "clave_primaria": false,
+          "descripcion": "Descripción de la llanta.",
+          "longitud": 255,
+          "nombre": "description",
+          "nulable": false,
+          "precision": null,
+          "tipo_sql": "VARCHAR",
+          "valor_por_defecto": null
+        },
+        {
+          "clave_primaria": false,
+          "descripcion": "Medida de la llanta.",
+          "longitud": 255,
+          "nombre": "size",
+          "nulable": false,
+          "precision": null,
+          "tipo_sql": "VARCHAR",
+          "valor_por_defecto": null
+        },
+        {
+          "clave_primaria": false,
+          "descripcion": "Modelo de la llanta.",
+          "longitud": 255,
+          "nombre": "model",
+          "nulable": false,
+          "precision": null,
+          "tipo_sql": "VARCHAR",
+          "valor_por_defecto": null
+        },
+        {
+          "clave_primaria": false,
+          "descripcion": "Costo unitario de la última compra registrada de la llanta.",
+          "longitud": null,
+          "nombre": "purchase_price",
+          "nulable": false,
+          "precision": "12,2",
+          "tipo_sql": "NUMERIC",
+          "valor_por_defecto": {
+            "clase": "literal",
+            "valor": "0"
+          }
+        },
+        {
+          "clave_primaria": false,
+          "descripcion": "Precio único de venta de la llanta, igual al por mayor y al por menor.",
+          "longitud": null,
+          "nombre": "sale_price",
+          "nulable": false,
+          "precision": "12,2",
+          "tipo_sql": "NUMERIC",
+          "valor_por_defecto": null
+        },
+        {
+          "clave_primaria": false,
+          "descripcion": "Cantidad de unidades disponibles de la llanta; saldo en cantidad del kardex.",
+          "longitud": null,
+          "nombre": "stock",
+          "nulable": false,
+          "precision": null,
+          "tipo_sql": "INTEGER",
+          "valor_por_defecto": {
+            "clase": "literal",
+            "valor": "0"
+          }
+        },
+        {
+          "clave_primaria": false,
+          "descripcion": "Costo unitario promedio ponderado vigente de la llanta.",
+          "longitud": null,
+          "nombre": "weighted_average_cost",
+          "nulable": false,
+          "precision": "12,2",
+          "tipo_sql": "NUMERIC",
+          "valor_por_defecto": {
+            "clase": "literal",
+            "valor": "0"
+          }
+        },
+        {
+          "clave_primaria": false,
+          "descripcion": "Valor del inventario de la llanta: existencia por costo promedio ponderado vigente.",
+          "longitud": null,
+          "nombre": "stock_value",
+          "nulable": false,
+          "precision": "12,2",
+          "tipo_sql": "NUMERIC",
+          "valor_por_defecto": {
+            "clase": "literal",
+            "valor": "0"
+          }
+        }
+      ],
+      "nombre": "products",
+      "origen_pim": "product",
+      "restricciones": [
+        {
+          "expresion": "product_code",
+          "nombre": "uq_products_product_code",
+          "origen_cim": null,
+          "tipo": "unica"
+        },
+        {
+          "expresion": "(product_code <> '' AND description <> '')",
+          "nombre": "ck_products_rn_02",
+          "origen_cim": "RN-02",
+          "tipo": "verificacion"
+        },
+        {
+          "expresion": "sale_price > 0",
+          "nombre": "ck_products_rn_03",
+          "origen_cim": "RN-03",
+          "tipo": "verificacion"
+        },
+        {
+          "expresion": "stock >= 0",
+          "nombre": "ck_products_rn_06",
+          "origen_cim": "RN-06",
+          "tipo": "verificacion"
+        }
+      ]
+    },
+    {
+      "claves_foraneas": [],
+      "columnas": [
+        {
+          "clave_primaria": true,
+          "descripcion": "Identificador interno de purchase.",
+          "longitud": null,
+          "nombre": "id",
+          "nulable": false,
+          "precision": null,
+          "tipo_sql": "SERIAL",
+          "valor_por_defecto": null
+        },
+        {
+          "clave_primaria": false,
+          "descripcion": "Fecha y hora en que se registró la compra.",
+          "longitud": null,
+          "nombre": "purchase_datetime",
+          "nulable": false,
+          "precision": null,
+          "tipo_sql": "TIMESTAMP",
+          "valor_por_defecto": {
+            "clase": "funcion",
+            "valor": "CURRENT_TIMESTAMP"
+          }
+        },
+        {
+          "clave_primaria": false,
+          "descripcion": "Importe total de la compra, suma de los importes de sus líneas.",
+          "longitud": null,
+          "nombre": "total",
+          "nulable": false,
+          "precision": "12,2",
+          "tipo_sql": "NUMERIC",
+          "valor_por_defecto": {
+            "clase": "literal",
+            "valor": "0"
+          }
+        }
+      ],
+      "nombre": "purchases",
+      "origen_pim": "purchase",
+      "restricciones": []
+    },
+    {
+      "claves_foraneas": [
+        {
+          "al_borrar": "CASCADE",
+          "columna": "purchase_id",
+          "columna_referenciada": "id",
+          "tabla_referenciada": "purchases"
+        },
+        {
+          "al_borrar": "RESTRICT",
+          "columna": "product_id",
+          "columna_referenciada": "id",
+          "tabla_referenciada": "products"
+        }
+      ],
+      "columnas": [
+        {
+          "clave_primaria": true,
+          "descripcion": "Identificador interno de purchase_line.",
+          "longitud": null,
+          "nombre": "id",
+          "nulable": false,
+          "precision": null,
+          "tipo_sql": "SERIAL",
+          "valor_por_defecto": null
+        },
+        {
+          "clave_primaria": false,
+          "descripcion": "Cantidad de unidades compradas de la llanta.",
+          "longitud": null,
+          "nombre": "quantity",
+          "nulable": false,
+          "precision": null,
+          "tipo_sql": "INTEGER",
+          "valor_por_defecto": null
+        },
+        {
+          "clave_primaria": false,
+          "descripcion": "Costo unitario al que ingresa la llanta en esta compra.",
+          "longitud": null,
+          "nombre": "unit_cost",
+          "nulable": false,
+          "precision": "12,2",
+          "tipo_sql": "NUMERIC",
+          "valor_por_defecto": null
+        },
+        {
+          "clave_primaria": false,
+          "descripcion": "Importe del renglón: cantidad por costo unitario.",
+          "longitud": null,
+          "nombre": "line_amount",
+          "nulable": false,
+          "precision": "12,2",
+          "tipo_sql": "NUMERIC",
+          "valor_por_defecto": {
+            "clase": "literal",
+            "valor": "0"
+          }
+        },
+        {
+          "clave_primaria": false,
+          "descripcion": "Una compra se compone de uno o varios renglones de compra.",
+          "longitud": null,
+          "nombre": "purchase_id",
+          "nulable": false,
+          "precision": null,
+          "tipo_sql": "INTEGER",
+          "valor_por_defecto": null
+        },
+        {
+          "clave_primaria": false,
+          "descripcion": "Cada renglón de compra corresponde a una llanta del catálogo.",
+          "longitud": null,
+          "nombre": "product_id",
+          "nulable": false,
+          "precision": null,
+          "tipo_sql": "INTEGER",
+          "valor_por_defecto": null
+        }
+      ],
+      "nombre": "purchase_lines",
+      "origen_pim": "purchase_line",
+      "restricciones": [
+        {
+          "expresion": "(quantity > 0 AND unit_cost > 0)",
+          "nombre": "ck_purchase_lines_rn_05",
+          "origen_cim": "RN-05",
+          "tipo": "verificacion"
+        }
+      ]
+    },
+    {
+      "claves_foraneas": [],
+      "columnas": [
+        {
+          "clave_primaria": true,
+          "descripcion": "Identificador interno de sale.",
+          "longitud": null,
+          "nombre": "id",
+          "nulable": false,
+          "precision": null,
+          "tipo_sql": "SERIAL",
+          "valor_por_defecto": null
+        },
+        {
+          "clave_primaria": false,
+          "descripcion": "Fecha y hora en que se registró la venta.",
+          "longitud": null,
+          "nombre": "sale_datetime",
+          "nulable": false,
+          "precision": null,
+          "tipo_sql": "TIMESTAMP",
+          "valor_por_defecto": {
+            "clase": "funcion",
+            "valor": "CURRENT_TIMESTAMP"
+          }
+        },
+        {
+          "clave_primaria": false,
+          "descripcion": "Importe total de la venta, suma de los importes de sus líneas.",
+          "longitud": null,
+          "nombre": "total",
+          "nulable": false,
+          "precision": "12,2",
+          "tipo_sql": "NUMERIC",
+          "valor_por_defecto": {
+            "clase": "literal",
+            "valor": "0"
+          }
+        }
+      ],
+      "nombre": "sales",
+      "origen_pim": "sale",
+      "restricciones": []
+    },
+    {
+      "claves_foraneas": [
+        {
+          "al_borrar": "CASCADE",
+          "columna": "sale_id",
+          "columna_referenciada": "id",
+          "tabla_referenciada": "sales"
+        },
+        {
+          "al_borrar": "RESTRICT",
+          "columna": "product_id",
+          "columna_referenciada": "id",
+          "tabla_referenciada": "products"
+        }
+      ],
+      "columnas": [
+        {
+          "clave_primaria": true,
+          "descripcion": "Identificador interno de sale_line.",
+          "longitud": null,
+          "nombre": "id",
+          "nulable": false,
+          "precision": null,
+          "tipo_sql": "SERIAL",
+          "valor_por_defecto": null
+        },
+        {
+          "clave_primaria": false,
+          "descripcion": "Cantidad de unidades vendidas de la llanta.",
+          "longitud": null,
+          "nombre": "quantity",
+          "nulable": false,
+          "precision": null,
+          "tipo_sql": "INTEGER",
+          "valor_por_defecto": null
+        },
+        {
+          "clave_primaria": false,
+          "descripcion": "Precio de venta vigente de la llanta al momento de la venta.",
+          "longitud": null,
+          "nombre": "unit_price",
+          "nulable": false,
+          "precision": "12,2",
+          "tipo_sql": "NUMERIC",
+          "valor_por_defecto": null
+        },
+        {
+          "clave_primaria": false,
+          "descripcion": "Costo promedio ponderado vigente de la llanta antes de la venta.",
+          "longitud": null,
+          "nombre": "unit_cost",
+          "nulable": false,
+          "precision": "12,2",
+          "tipo_sql": "NUMERIC",
+          "valor_por_defecto": null
+        },
+        {
+          "clave_primaria": false,
+          "descripcion": "Importe del renglón: cantidad por precio de venta.",
+          "longitud": null,
+          "nombre": "line_amount",
+          "nulable": false,
+          "precision": "12,2",
+          "tipo_sql": "NUMERIC",
+          "valor_por_defecto": {
+            "clase": "literal",
+            "valor": "0"
+          }
+        },
+        {
+          "clave_primaria": false,
+          "descripcion": "Una venta se compone de uno o varios renglones de venta.",
+          "longitud": null,
+          "nombre": "sale_id",
+          "nulable": false,
+          "precision": null,
+          "tipo_sql": "INTEGER",
+          "valor_por_defecto": null
+        },
+        {
+          "clave_primaria": false,
+          "descripcion": "Cada renglón de venta corresponde a una llanta del catálogo.",
+          "longitud": null,
+          "nombre": "product_id",
+          "nulable": false,
+          "precision": null,
+          "tipo_sql": "INTEGER",
+          "valor_por_defecto": null
+        }
+      ],
+      "nombre": "sale_lines",
+      "origen_pim": "sale_line",
+      "restricciones": [
+        {
+          "expresion": "unit_price > 0",
+          "nombre": "ck_sale_lines_rn_17",
+          "origen_cim": "RN-17",
+          "tipo": "verificacion"
+        }
+      ]
+    },
+    {
+      "claves_foraneas": [
+        {
+          "al_borrar": "RESTRICT",
+          "columna": "product_id",
+          "columna_referenciada": "id",
+          "tabla_referenciada": "products"
+        }
+      ],
+      "columnas": [
+        {
+          "clave_primaria": true,
+          "descripcion": "Identificador interno de adjustment.",
+          "longitud": null,
+          "nombre": "id",
+          "nulable": false,
+          "precision": null,
+          "tipo_sql": "SERIAL",
+          "valor_por_defecto": null
+        },
+        {
+          "clave_primaria": false,
+          "descripcion": "Sentido del ajuste: entrada o salida de mercadería.",
+          "longitud": 30,
+          "nombre": "adjustment_type",
+          "nulable": false,
+          "precision": null,
+          "tipo_sql": "VARCHAR",
+          "valor_por_defecto": null
+        },
+        {
+          "clave_primaria": false,
+          "descripcion": "Cantidad de unidades del ajuste.",
+          "longitud": null,
+          "nombre": "quantity",
+          "nulable": false,
+          "precision": null,
+          "tipo_sql": "INTEGER",
+          "valor_por_defecto": null
+        },
+        {
+          "clave_primaria": false,
+          "descripcion": "Motivo que justifica el ajuste.",
+          "longitud": 255,
+          "nombre": "reason",
+          "nulable": false,
+          "precision": null,
+          "tipo_sql": "VARCHAR",
+          "valor_por_defecto": null
+        },
+        {
+          "clave_primaria": false,
+          "descripcion": "Fecha y hora en que se registró el ajuste.",
+          "longitud": null,
+          "nombre": "adjustment_datetime",
+          "nulable": false,
+          "precision": null,
+          "tipo_sql": "TIMESTAMP",
+          "valor_por_defecto": {
+            "clase": "funcion",
+            "valor": "CURRENT_TIMESTAMP"
+          }
+        },
+        {
+          "clave_primaria": false,
+          "descripcion": "Cada ajuste afecta la existencia de una llanta.",
+          "longitud": null,
+          "nombre": "product_id",
+          "nulable": false,
+          "precision": null,
+          "tipo_sql": "INTEGER",
+          "valor_por_defecto": null
+        }
+      ],
+      "nombre": "adjustments",
+      "origen_pim": "adjustment",
+      "restricciones": [
+        {
+          "expresion": "adjustment_type IN ('entrada', 'salida')",
+          "nombre": "ck_adjustments_adjustment_type_valores",
+          "origen_cim": null,
+          "tipo": "verificacion"
+        },
+        {
+          "expresion": "reason <> ''",
+          "nombre": "ck_adjustments_rn_11",
+          "origen_cim": "RN-11",
+          "tipo": "verificacion"
+        },
+        {
+          "expresion": "quantity > 0",
+          "nombre": "ck_adjustments_rn_12",
+          "origen_cim": "RN-12",
+          "tipo": "verificacion"
+        }
+      ]
+    },
+    {
+      "claves_foraneas": [
+        {
+          "al_borrar": "RESTRICT",
+          "columna": "product_id",
+          "columna_referenciada": "id",
+          "tabla_referenciada": "products"
+        },
+        {
+          "al_borrar": "SET NULL",
+          "columna": "purchase_line_id",
+          "columna_referenciada": "id",
+          "tabla_referenciada": "purchase_lines"
+        },
+        {
+          "al_borrar": "SET NULL",
+          "columna": "sale_line_id",
+          "columna_referenciada": "id",
+          "tabla_referenciada": "sale_lines"
+        },
+        {
+          "al_borrar": "SET NULL",
+          "columna": "adjustment_id",
+          "columna_referenciada": "id",
+          "tabla_referenciada": "adjustments"
+        }
+      ],
+      "columnas": [
+        {
+          "clave_primaria": true,
+          "descripcion": "Identificador interno de kardex_entry.",
+          "longitud": null,
+          "nombre": "id",
+          "nulable": false,
+          "precision": null,
+          "tipo_sql": "SERIAL",
+          "valor_por_defecto": null
+        },
+        {
+          "clave_primaria": false,
+          "descripcion": "Tipo de movimiento que originó el registro de kardex.",
+          "longitud": 30,
+          "nombre": "movement_type",
+          "nulable": false,
+          "precision": null,
+          "tipo_sql": "VARCHAR",
+          "valor_por_defecto": null
+        },
+        {
+          "clave_primaria": false,
+          "descripcion": "Fecha y hora del movimiento registrado.",
+          "longitud": null,
+          "nombre": "entry_datetime",
+          "nulable": false,
+          "precision": null,
+          "tipo_sql": "TIMESTAMP",
+          "valor_por_defecto": {
+            "clase": "funcion",
+            "valor": "CURRENT_TIMESTAMP"
+          }
+        },
+        {
+          "clave_primaria": false,
+          "descripcion": "Cantidad de unidades del movimiento.",
+          "longitud": null,
+          "nombre": "quantity",
+          "nulable": false,
+          "precision": null,
+          "tipo_sql": "INTEGER",
+          "valor_por_defecto": null
+        },
+        {
+          "clave_primaria": false,
+          "descripcion": "Costo unitario con el que se valoró el movimiento.",
+          "longitud": null,
+          "nombre": "unit_cost",
+          "nulable": false,
+          "precision": "12,2",
+          "tipo_sql": "NUMERIC",
+          "valor_por_defecto": null
+        },
+        {
+          "clave_primaria": false,
+          "descripcion": "Saldo en cantidad de la llanta después del movimiento.",
+          "longitud": null,
+          "nombre": "balance_quantity",
+          "nulable": false,
+          "precision": null,
+          "tipo_sql": "INTEGER",
+          "valor_por_defecto": null
+        },
+        {
+          "clave_primaria": false,
+          "descripcion": "Saldo en valor de la llanta después del movimiento.",
+          "longitud": null,
+          "nombre": "balance_value",
+          "nulable": false,
+          "precision": "12,2",
+          "tipo_sql": "NUMERIC",
+          "valor_por_defecto": null
+        },
+        {
+          "clave_primaria": false,
+          "descripcion": "Motivo del ajuste, cuando el movimiento es un ajuste.",
+          "longitud": 255,
+          "nombre": "reason",
+          "nulable": true,
+          "precision": null,
+          "tipo_sql": "VARCHAR",
+          "valor_por_defecto": null
+        },
+        {
+          "clave_primaria": false,
+          "descripcion": "Cada movimiento de kardex pertenece al historial de una llanta.",
+          "longitud": null,
+          "nombre": "product_id",
+          "nulable": false,
+          "precision": null,
+          "tipo_sql": "INTEGER",
+          "valor_por_defecto": null
+        },
+        {
+          "clave_primaria": false,
+          "descripcion": "Un movimiento de kardex puede originarse en un renglón de compra.",
+          "longitud": null,
+          "nombre": "purchase_line_id",
+          "nulable": true,
+          "precision": null,
+          "tipo_sql": "INTEGER",
+          "valor_por_defecto": null
+        },
+        {
+          "clave_primaria": false,
+          "descripcion": "Un movimiento de kardex puede originarse en un renglón de venta.",
+          "longitud": null,
+          "nombre": "sale_line_id",
+          "nulable": true,
+          "precision": null,
+          "tipo_sql": "INTEGER",
+          "valor_por_defecto": null
+        },
+        {
+          "clave_primaria": false,
+          "descripcion": "Un movimiento de kardex puede originarse en un ajuste.",
+          "longitud": null,
+          "nombre": "adjustment_id",
+          "nulable": true,
+          "precision": null,
+          "tipo_sql": "INTEGER",
+          "valor_por_defecto": null
+        }
+      ],
+      "nombre": "kardex_entries",
+      "origen_pim": "kardex_entry",
+      "restricciones": [
+        {
+          "expresion": "movement_type IN ('compra', 'venta', 'ajuste_entrada', 'ajuste_salida')",
+          "nombre": "ck_kardex_entries_movement_type_valores",
+          "origen_cim": null,
+          "tipo": "verificacion"
+        },
+        {
+          "expresion": "balance_quantity >= 0",
+          "nombre": "ck_kardex_entries_rn_10",
+          "origen_cim": "RN-10",
+          "tipo": "verificacion"
+        }
+      ]
+    },
+    {
+      "claves_foraneas": [
+        {
+          "al_borrar": "RESTRICT",
+          "columna": "user_role_id",
+          "columna_referenciada": "id",
+          "tabla_referenciada": "user_roles"
+        }
+      ],
+      "columnas": [
+        {
+          "clave_primaria": true,
+          "descripcion": "Identificador interno de user.",
+          "longitud": null,
+          "nombre": "id",
+          "nulable": false,
+          "precision": null,
+          "tipo_sql": "SERIAL",
+          "valor_por_defecto": null
+        },
+        {
+          "clave_primaria": false,
+          "descripcion": "Nombre de usuario único con el que la persona ingresa.",
+          "longitud": 255,
+          "nombre": "username",
+          "nulable": false,
+          "precision": null,
+          "tipo_sql": "VARCHAR",
+          "valor_por_defecto": null
+        },
+        {
+          "clave_primaria": false,
+          "descripcion": "Contraseña con la que la persona ingresa al sistema.",
+          "longitud": 255,
+          "nombre": "password",
+          "nulable": false,
+          "precision": null,
+          "tipo_sql": "VARCHAR",
+          "valor_por_defecto": null
+        },
+        {
+          "clave_primaria": false,
+          "descripcion": "Nombre completo de la persona.",
+          "longitud": 255,
+          "nombre": "full_name",
+          "nulable": false,
+          "precision": null,
+          "tipo_sql": "VARCHAR",
+          "valor_por_defecto": null
+        },
+        {
+          "clave_primaria": false,
+          "descripcion": "Indica si la cuenta puede ingresar al sistema.",
+          "longitud": null,
+          "nombre": "active",
+          "nulable": false,
+          "precision": null,
+          "tipo_sql": "BOOLEAN",
+          "valor_por_defecto": {
+            "clase": "literal",
+            "valor": "true"
+          }
+        },
+        {
+          "clave_primaria": false,
+          "descripcion": "Cada usuario tiene asignado un tipo de usuario que determina sus permisos.",
+          "longitud": null,
+          "nombre": "user_role_id",
+          "nulable": false,
+          "precision": null,
+          "tipo_sql": "INTEGER",
+          "valor_por_defecto": null
+        }
+      ],
+      "nombre": "users",
+      "origen_pim": "user",
+      "restricciones": [
+        {
+          "expresion": "username",
+          "nombre": "uq_users_username",
+          "origen_cim": null,
+          "tipo": "unica"
+        }
+      ]
+    },
+    {
+      "claves_foraneas": [],
+      "columnas": [
+        {
+          "clave_primaria": true,
+          "descripcion": "Identificador interno de user_role.",
+          "longitud": null,
+          "nombre": "id",
+          "nulable": false,
+          "precision": null,
+          "tipo_sql": "SERIAL",
+          "valor_por_defecto": null
+        },
+        {
+          "clave_primaria": false,
+          "descripcion": "Nombre del tipo de usuario.",
+          "longitud": 30,
+          "nombre": "role_name",
+          "nulable": false,
+          "precision": null,
+          "tipo_sql": "VARCHAR",
+          "valor_por_defecto": null
+        },
+        {
+          "clave_primaria": false,
+          "descripcion": "Descripción de los permisos que otorga el tipo de usuario.",
+          "longitud": 255,
+          "nombre": "description",
+          "nulable": false,
+          "precision": null,
+          "tipo_sql": "VARCHAR",
+          "valor_por_defecto": null
+        }
+      ],
+      "nombre": "user_roles",
+      "origen_pim": "user_role",
+      "restricciones": [
+        {
+          "expresion": "role_name IN ('owner', 'salesperson')",
+          "nombre": "ck_user_roles_role_name_valores",
+          "origen_cim": null,
+          "tipo": "verificacion"
+        },
+        {
+          "expresion": "(role_name = 'owner' OR role_name = 'salesperson')",
+          "nombre": "ck_user_roles_rn_14",
+          "origen_cim": "RN-14",
+          "tipo": "verificacion"
+        }
+      ]
+    },
+    {
+      "claves_foraneas": [],
+      "columnas": [
+        {
+          "clave_primaria": true,
+          "descripcion": "Identificador interno de inventory_report.",
+          "longitud": null,
+          "nombre": "id",
+          "nulable": false,
+          "precision": null,
+          "tipo_sql": "SERIAL",
+          "valor_por_defecto": null
+        },
+        {
+          "clave_primaria": false,
+          "descripcion": "Fecha y hora en que se emitió el reporte de inventario.",
+          "longitud": null,
+          "nombre": "report_datetime",
+          "nulable": false,
+          "precision": null,
+          "tipo_sql": "TIMESTAMP",
+          "valor_por_defecto": {
+            "clase": "funcion",
+            "valor": "CURRENT_TIMESTAMP"
+          }
+        },
+        {
+          "clave_primaria": false,
+          "descripcion": "Total de unidades en existencia de todo el inventario.",
+          "longitud": null,
+          "nombre": "total_units",
+          "nulable": false,
+          "precision": null,
+          "tipo_sql": "INTEGER",
+          "valor_por_defecto": {
+            "clase": "literal",
+            "valor": "0"
+          }
+        },
+        {
+          "clave_primaria": false,
+          "descripcion": "Valor total del inventario.",
+          "longitud": null,
+          "nombre": "total_value",
+          "nulable": false,
+          "precision": "12,2",
+          "tipo_sql": "NUMERIC",
+          "valor_por_defecto": {
+            "clase": "literal",
+            "valor": "0"
+          }
+        }
+      ],
+      "nombre": "inventory_reports",
+      "origen_pim": "inventory_report",
+      "restricciones": []
+    },
+    {
+      "claves_foraneas": [],
+      "columnas": [
+        {
+          "clave_primaria": true,
+          "descripcion": "Identificador interno de sales_report.",
+          "longitud": null,
+          "nombre": "id",
+          "nulable": false,
+          "precision": null,
+          "tipo_sql": "SERIAL",
+          "valor_por_defecto": null
+        },
+        {
+          "clave_primaria": false,
+          "descripcion": "Mes sobre el que se consulta el reporte de ventas.",
+          "longitud": null,
+          "nombre": "report_month",
+          "nulable": false,
+          "precision": null,
+          "tipo_sql": "DATE",
+          "valor_por_defecto": null
+        },
+        {
+          "clave_primaria": false,
+          "descripcion": "Número de ventas registradas en el período.",
+          "longitud": null,
+          "nombre": "sale_count",
+          "nulable": false,
+          "precision": null,
+          "tipo_sql": "INTEGER",
+          "valor_por_defecto": {
+            "clase": "literal",
+            "valor": "0"
+          }
+        },
+        {
+          "clave_primaria": false,
+          "descripcion": "Cantidad de unidades vendidas en el período.",
+          "longitud": null,
+          "nombre": "units_sold",
+          "nulable": false,
+          "precision": null,
+          "tipo_sql": "INTEGER",
+          "valor_por_defecto": {
+            "clase": "literal",
+            "valor": "0"
+          }
+        },
+        {
+          "clave_primaria": false,
+          "descripcion": "Importe total vendido en el período.",
+          "longitud": null,
+          "nombre": "total_sold",
+          "nulable": false,
+          "precision": "12,2",
+          "tipo_sql": "NUMERIC",
+          "valor_por_defecto": {
+            "clase": "literal",
+            "valor": "0"
+          }
+        }
+      ],
+      "nombre": "sales_reports",
+      "origen_pim": "sales_report",
+      "restricciones": []
+    },
+    {
+      "claves_foraneas": [],
+      "columnas": [
+        {
+          "clave_primaria": true,
+          "descripcion": "Identificador interno de purchase_report.",
+          "longitud": null,
+          "nombre": "id",
+          "nulable": false,
+          "precision": null,
+          "tipo_sql": "SERIAL",
+          "valor_por_defecto": null
+        },
+        {
+          "clave_primaria": false,
+          "descripcion": "Mes sobre el que se consulta el reporte de compras.",
+          "longitud": null,
+          "nombre": "report_month",
+          "nulable": false,
+          "precision": null,
+          "tipo_sql": "DATE",
+          "valor_por_defecto": null
+        },
+        {
+          "clave_primaria": false,
+          "descripcion": "Número de compras registradas en el período.",
+          "longitud": null,
+          "nombre": "purchase_count",
+          "nulable": false,
+          "precision": null,
+          "tipo_sql": "INTEGER",
+          "valor_por_defecto": {
+            "clase": "literal",
+            "valor": "0"
+          }
+        },
+        {
+          "clave_primaria": false,
+          "descripcion": "Cantidad de unidades compradas en el período.",
+          "longitud": null,
+          "nombre": "units_purchased",
+          "nulable": false,
+          "precision": null,
+          "tipo_sql": "INTEGER",
+          "valor_por_defecto": {
+            "clase": "literal",
+            "valor": "0"
+          }
+        },
+        {
+          "clave_primaria": false,
+          "descripcion": "Importe total comprado en el período.",
+          "longitud": null,
+          "nombre": "total_purchased",
+          "nulable": false,
+          "precision": "12,2",
+          "tipo_sql": "NUMERIC",
+          "valor_por_defecto": {
+            "clase": "literal",
+            "valor": "0"
+          }
+        }
+      ],
+      "nombre": "purchase_reports",
+      "origen_pim": "purchase_report",
+      "restricciones": []
+    }
+  ]
+}

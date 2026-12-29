@@ -1,0 +1,86 @@
+classDiagram
+  direction LR
+  class product {
+    <<entity>>
+    +name: texto [1]
+    +sale_price: decimal [1]
+    +available_quantity: entero [1]
+    +minimum_quantity: entero [1]
+    +active: booleano [1] = true
+    +register_product(name: texto, sale_price: decimal, available_quantity: entero, minimum_quantity: entero) product
+    +list_products(name: texto) lista~product~
+    +update_product_price(product_id: referencia, sale_price: decimal) product
+    +deactivate_product(product_id: referencia) product
+    +list_low_stock_products() lista~product~
+    +list_best_selling_products(summary_date: fecha) lista~resultado~
+    +get_product(product_id: referencia) product
+  }
+  class sale {
+    <<entity>>
+    +sale_datetime: fecha_hora [1] = ahora
+    +discount_percentage: decimal [1] = 0
+    +subtotal: decimal [1]
+    +vat_amount: decimal [1]
+    +total: decimal [1]
+    +register_sale(discount_percentage: decimal, lines: lista~sale_line~) resultado
+    +list_sales() lista~sale~
+  }
+  class sale_line {
+    <<entity>>
+    +quantity: entero [1]
+    +unit_price: decimal [1]
+    +line_amount: decimal [1]
+  }
+  class invoice {
+    <<entity>>
+    +invoice_number: texto [1]
+    +issue_datetime: fecha_hora [1] = ahora
+    +customer_name: texto [1] = Consumidor final
+    +customer_tax_id: texto [0..1]
+    +customer_phone: texto [0..1]
+    +customer_address: texto [0..1]
+    +subtotal: decimal [1]
+    +vat_amount: decimal [1]
+    +total: decimal [1]
+    +status: enumeracion [1] = emitida
+    +voided_datetime: fecha_hora [0..1]
+    +issue_invoice(sale_id: referencia, invoice_number: texto, customer_name: texto, customer_tax_id: texto, customer_phone: texto, customer_address: texto) invoice
+    +get_invoice(invoice_id: referencia) invoice
+    +void_invoice(invoice_id: referencia) invoice
+    +get_daily_summary(summary_date: fecha) resultado
+    +list_invoices() lista~invoice~
+  }
+  class customer {
+    <<entity>>
+    +name: texto [1]
+    +tax_id: texto [1]
+    +phone: texto [0..1]
+    +address: texto [0..1]
+    +active: booleano [1] = true
+    +register_customer(name: texto, tax_id: texto, phone: texto, address: texto) customer
+    +list_customers(name: texto) lista~customer~
+    +update_customer(customer_id: referencia, name: texto, tax_id: texto, phone: texto, address: texto) customer
+    +deactivate_customer(customer_id: referencia) customer
+    +get_customer(customer_id: referencia) customer
+  }
+  class system_user {
+    <<entity>>
+    +full_name: texto [1]
+    +username: texto [1]
+    +user_role: enumeracion [1]
+    +active: booleano [1] = true
+    +register_system_user(full_name: texto, username: texto, user_role: enumeracion) system_user
+    +list_system_users(user_role: enumeracion) lista~system_user~
+    +update_system_user(system_user_id: referencia, full_name: texto, user_role: enumeracion) system_user
+    +deactivate_system_user(system_user_id: referencia) system_user
+  }
+  sale "1" *-- "1..*" sale_line : REL-01
+  sale_line "*" --> "1" product : REL-02
+  invoice "*" --> "1" sale : REL-03
+  invoice "*" --> "0..1" customer : REL-04
+  note for product "inv RN-06: self.available_quantity >= 0\ninv RN-09: self.minimum_quantity >= 0\ninv RN-13: self.sale_price > 0"
+  note for sale "inv RN-03: self.discount_percentage >= 0 and self.discount_percentage <= 10\ninv RN-04: self.subtotal = self.sale_line->collect(l | l.line_amount)->sum() * (100 - self.discount_percentage) / 100\ninv RN-01: self.vat_amount = self.subtotal * 15 / 100\ninv RN-02: self.total = self.subtotal + self.vat_amount"
+  note for sale_line "inv RN-05: self.quantity > 0\ninv RN-06: self.line_amount = self.quantity * self.unit_price"
+  note for invoice "inv RN-10: invoice.allInstances()->isUnique(i | i.invoice_number)\ninv RN-01: self.vat_amount = self.subtotal * 15 / 100\ninv RN-02: self.total = self.subtotal + self.vat_amount\ninv RN-14: self.status = 'anulada' implies self.voided_datetime <> null"
+  note for customer "inv RN-15: customer.allInstances()->isUnique(c | c.tax_id)"
+  note for system_user "inv RN-16: self.user_role = 'owner' or self.user_role = 'cashier' or self.user_role = 'warehouse_clerk'"

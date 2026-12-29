@@ -1,0 +1,109 @@
+{
+ "experimento": "oe3-aux",
+ "agente": "ARQ",
+ "modelo": "deepseek-v4-pro",
+ "caso": "tienda_mascotas",
+ "repeticion": 1,
+ "ensayo_id": "ens-bda89b2de0da",
+ "version_entrada": "v5",
+ "hash_entrada": "d1d9a97d54650d0c38a893976fc615cc62e3799d2fd0416dc0fa2cb6bb4ba449",
+ "max_intentos": 3,
+ "prompt": {
+  "version": 1,
+  "estado": "publicada",
+  "hash": "8565671c99c160f51858b24c4c400acdfa9ec793bfea916cf4b73e353f719182"
+ },
+ "creado": "2026-11-10T22:27:14.240157+00:00",
+ "version_modelos": 5,
+ "version_precios": 2,
+ "instrumento_aceptacion": "deepseek-flash",
+ "fase": "oe3-aux",
+ "exploratorio": false,
+ "estado": "valido",
+ "intentos": 1,
+ "detalle_intentos": [
+  {
+   "intento": 1,
+   "desenlace": "valido",
+   "tokens": {
+    "input": 6322,
+    "output": 1349,
+    "total": 7671,
+    "cache_read": 2048
+   },
+   "segundos": 11.244,
+   "retroalimentacion": "",
+   "costo_usd": 0.005536916
+  }
+ ],
+ "tokens": {
+  "input": 6322,
+  "output": 1349,
+  "total": 7671,
+  "cache_read": 2048
+ },
+ "segundos": 11.249,
+ "costo_usd": 0.005536916,
+ "artefacto": {
+  "estilo_recomendado": "por_capas",
+  "justificacion": "Para su tienda de mascotas, recomiendo la arquitectura por capas. Su sistema es pequeño: 4 entidades, 22 operaciones y 10 historias, con un único canal de entrada (la aplicación web) y dos personas que la usan. La mayor parte del trabajo es registrar, consultar y modificar datos (categorías, productos, movimientos, usuarios), y las reglas, aunque hay 16, son en su mayoría validaciones y restricciones sencillas que se resuelven con una comprobación antes de guardar: que el nombre no se repita, que no se venda más de lo que hay, que el producto esté activo. Solo hay 2 reglas de cálculo (el monto vendido y las devoluciones aparte), que se resuelven con una consulta a la base de datos. En un sistema así, la arquitectura hexagonal le añadiría archivos, interfaces y capas intermedias sin un beneficio real: más código que mantener para las mismas funciones. Lo que sí le importa a usted, y que la arquitectura debe garantizar, es la fiabilidad (que el stock nunca quede negativo y que no se pierdan movimientos) y la seguridad (que solo el dueño administre usuarios); ambas se logran igual de bien con capas, con menos complejidad. Si eligiera hexagonal, ganaría poder probar las reglas aisladas de la base de datos y cambiar la persistencia en el futuro, pero hoy eso es un costo que no necesita pagar: su dominio no concentra cálculos complejos ni prevé cambiar de base de datos ni añadir otros canales.",
+  "factores": [
+   {
+    "referencia": "RNF-03",
+    "observacion": "La fiabilidad exige que el stock coincida siempre con la suma de movimientos y que ninguna operación quede a medias; esto se garantiza con transacciones en la capa de servicio, sin necesidad de aislar el dominio.",
+    "favorece": "por_capas"
+   },
+   {
+    "referencia": "RNF-02",
+    "observacion": "La sencillez de uso para dos personas sin formación técnica se logra con mensajes claros de rechazo, algo que ambas arquitecturas permiten, pero que por capas se consigue con menos código y menos puntos de fallo.",
+    "favorece": "por_capas"
+   },
+   {
+    "referencia": "RN-09",
+    "observacion": "El monto vendido es una suma de cantidades por precio guardado, un cálculo simple que se resuelve con una consulta agregada a la base de datos, sin justificar un dominio aislado.",
+    "favorece": "por_capas"
+   },
+   {
+    "referencia": "RN-07",
+    "observacion": "La regla de no vender más de lo disponible es una validación puntual antes de registrar la salida, fácil de probar y de mantener dentro de la capa de servicio.",
+    "favorece": "por_capas"
+   },
+   {
+    "referencia": "RNF-01",
+    "observacion": "La seguridad de que solo el dueño administre usuarios se implementa como una comprobación de permisos en la capa de servicio, sin requerir puertos ni adaptadores.",
+    "favorece": "por_capas"
+   }
+  ],
+  "evaluaciones": [
+   {
+    "estilo": "por_capas",
+    "adecuacion": "alta",
+    "ventajas": [
+     "Con 4 entidades y 22 operaciones, el código queda compacto y directo: rutas, servicios y modelos ORM, sin capas intermedias que mantener.",
+     "Las reglas de validación (nombre único, stock no negativo, producto activo) se resuelven con una comprobación en el servicio antes de guardar, cerca del acceso a datos.",
+     "La fiabilidad del stock (RNF-03) se garantiza con transacciones simples en la capa de servicio, sin indirecciones.",
+     "Los reportes de inventario y ventas se implementan como consultas directas al ORM, aprovechando la base de datos para los cálculos de RN-09 y RN-10."
+    ],
+    "desventajas": [
+     "Las reglas de negocio quedan mezcladas con el acceso a datos, por lo que probarlas aisladas de la base de datos es más difícil si en el futuro crecen.",
+     "Si mañana se quisiera cambiar la base de datos o añadir otro canal (por ejemplo, una app móvil), habría que reescribir la lógica que hoy vive en los servicios."
+    ]
+   },
+   {
+    "estilo": "hexagonal",
+    "adecuacion": "media",
+    "ventajas": [
+     "Permitiría probar las reglas de stock (RN-06, RN-07) y de reportes (RN-09, RN-10) aisladas de la base de datos, con pruebas rápidas y sin datos de prueba.",
+     "Facilitaría cambiar la persistencia o añadir un segundo canal en el futuro sin tocar la lógica de negocio.",
+     "El dominio de movimientos de mercadería quedaría explícito y separado del framework web, lo que ayuda a razonar sobre las reglas."
+    ],
+    "desventajas": [
+     "Para 4 entidades y 22 operaciones, añade muchos archivos, puertos y adaptadores que hoy no aportan valor: más código que mantener para las mismas funciones.",
+     "Las reglas son en su mayoría validaciones sencillas, no cálculos complejos, por lo que el aislamiento del dominio es un costo que no se recupera.",
+     "Dos personas sin formación técnica no perciben ninguna diferencia de uso, pero el equipo de desarrollo sí paga el costo de la complejidad adicional."
+    ]
+   }
+  ],
+  "estilo_elegido": null
+ }
+}

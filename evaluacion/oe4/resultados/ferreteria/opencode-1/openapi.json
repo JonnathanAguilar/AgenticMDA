@@ -1,0 +1,4665 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Ferretería - API de gestión",
+    "description": "Backend para la ferretería: productos con IVA del 0 %, 5 % y 15 %, control de inventario y stock mínimo, compras, ventas al menor con factura o nota de venta, descuentos del 2 % o 3 %, proformas, préstamos de mercadería, gastos e informes diarios y mensuales.\n\n**Cómo empezar:** si la base está vacía, crea la primera cuenta con `POST /auth/registro-inicial`. Luego inicia sesión con `POST /auth/login` y envía el token en el encabezado `Authorization: Bearer <token>`.",
+    "version": "1.0.0"
+  },
+  "paths": {
+    "/auth/estado": {
+      "get": {
+        "tags": [
+          "Autenticación"
+        ],
+        "summary": "Indica si hace falta crear la primera cuenta",
+        "operationId": "estado_inicial_auth_estado_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EstadoInicialOut"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/registro-inicial": {
+      "post": {
+        "tags": [
+          "Autenticación"
+        ],
+        "summary": "Crea la primera cuenta del negocio",
+        "description": "Solo funciona cuando no existe ninguna cuenta. Devuelve el token de sesión para empezar a usar la API. El dueño y sus hijos usan cuentas separadas con las mismas actividades.",
+        "operationId": "registro_inicial_auth_registro_inicial_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UsuarioCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TokenOut"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Ya existe una cuenta registrada."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/login": {
+      "post": {
+        "tags": [
+          "Autenticación"
+        ],
+        "summary": "Inicia sesión y devuelve el token",
+        "operationId": "login_auth_login_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LoginIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TokenOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Correo o contraseña incorrectos."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/me": {
+      "get": {
+        "tags": [
+          "Autenticación"
+        ],
+        "summary": "Datos de la cuenta con la sesión actual",
+        "operationId": "mi_cuenta_auth_me_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UsuarioOut"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/auth/usuarios": {
+      "get": {
+        "tags": [
+          "Autenticación"
+        ],
+        "summary": "Lista las cuentas del local",
+        "operationId": "listar_usuarios_auth_usuarios_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/UsuarioOut"
+                  },
+                  "type": "array",
+                  "title": "Response Listar Usuarios Auth Usuarios Get"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "Autenticación"
+        ],
+        "summary": "Crea una cuenta para otro integrante del local",
+        "operationId": "crear_usuario_auth_usuarios_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UsuarioCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UsuarioOut"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "El correo ya está registrado."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/productos": {
+      "post": {
+        "tags": [
+          "Productos"
+        ],
+        "summary": "Registra un producto",
+        "description": "El IVA debe ser 0 %, 5 % o 15 %. La unidad de medida puede ser unidad, litro, galón, metro, rollo, volquetada u otro. La cantidad mínima es individual y sirve para avisar cuándo el producto se está agotando.",
+        "operationId": "crear_producto_productos_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProductoCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProductoOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "Productos"
+        ],
+        "summary": "Lista y busca productos",
+        "operationId": "listar_productos_productos_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Busca por nombre.",
+              "title": "Q"
+            },
+            "description": "Busca por nombre."
+          },
+          {
+            "name": "solo_bajo_minimo",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "Devuelve solo los productos cuya cantidad llegó al mínimo o está por debajo.",
+              "default": false,
+              "title": "Solo Bajo Minimo"
+            },
+            "description": "Devuelve solo los productos cuya cantidad llegó al mínimo o está por debajo."
+          },
+          {
+            "name": "incluir_inactivos",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Incluir Inactivos"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ProductoOut"
+                  },
+                  "title": "Response Listar Productos Productos Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/productos/{producto_id}": {
+      "get": {
+        "tags": [
+          "Productos"
+        ],
+        "summary": "Consulta un producto",
+        "operationId": "obtener_producto_productos__producto_id__get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "producto_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Producto Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProductoOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "Productos"
+        ],
+        "summary": "Actualiza un producto",
+        "description": "Permite corregir precios, mínimo, IVA y datos del producto. La cantidad disponible se modifica normalmente con compras, ventas y préstamos; este campo queda para ajustes de inventario.",
+        "operationId": "actualizar_producto_productos__producto_id__patch",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "producto_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Producto Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProductoUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProductoOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Productos"
+        ],
+        "summary": "Desactiva un producto",
+        "description": "El producto no se borra para conservar el historial de ventas y compras; simplemente deja de estar activo.",
+        "operationId": "desactivar_producto_productos__producto_id__delete",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "producto_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Producto Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/proveedores": {
+      "post": {
+        "tags": [
+          "Proveedores"
+        ],
+        "summary": "Registra un proveedor",
+        "description": "Del proveedor solo se guarda el nombre.",
+        "operationId": "crear_proveedor_proveedores_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProveedorCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProveedorOut"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "El proveedor ya existe."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "Proveedores"
+        ],
+        "summary": "Lista los proveedores",
+        "operationId": "listar_proveedores_proveedores_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Busca por nombre.",
+              "title": "Q"
+            },
+            "description": "Busca por nombre."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ProveedorOut"
+                  },
+                  "title": "Response Listar Proveedores Proveedores Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/proveedores/{proveedor_id}": {
+      "get": {
+        "tags": [
+          "Proveedores"
+        ],
+        "summary": "Consulta un proveedor",
+        "operationId": "obtener_proveedor_proveedores__proveedor_id__get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "proveedor_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Proveedor Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProveedorOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "Proveedores"
+        ],
+        "summary": "Cambia el nombre de un proveedor",
+        "operationId": "actualizar_proveedor_proveedores__proveedor_id__patch",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "proveedor_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Proveedor Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProveedorUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProveedorOut"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Ya existe otro proveedor con ese nombre."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Proveedores"
+        ],
+        "summary": "Elimina un proveedor sin compras registradas",
+        "operationId": "eliminar_proveedor_proveedores__proveedor_id__delete",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "proveedor_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Proveedor Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "409": {
+            "description": "El proveedor tiene compras registradas."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/compras": {
+      "post": {
+        "tags": [
+          "Compras"
+        ],
+        "summary": "Registra la compra de mercadería",
+        "description": "Ingresa las cantidades al inventario y actualiza el precio de compra. Si el costo cambió, también se actualiza el precio de venta conservando el margen anterior, salvo que se envíe precio_venta_nuevo. Para compras personales (pétreos, bloques, madera) indique tipo_compra=personal y el nombre de la persona en proveedor_nombre.",
+        "operationId": "crear_compra_compras_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CompraCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CompraOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No existe el producto o el proveedor."
+          },
+          "409": {
+            "description": "El producto está inactivo."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "Compras"
+        ],
+        "summary": "Lista las compras",
+        "operationId": "listar_compras_compras_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "desde",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Fecha inicial (inclusive).",
+              "title": "Desde"
+            },
+            "description": "Fecha inicial (inclusive)."
+          },
+          {
+            "name": "hasta",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Fecha final (inclusive).",
+              "title": "Hasta"
+            },
+            "description": "Fecha final (inclusive)."
+          },
+          {
+            "name": "proveedor_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Proveedor Id"
+            }
+          },
+          {
+            "name": "tipo_compra",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "proveedor",
+                    "personal"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Tipo Compra"
+            }
+          },
+          {
+            "name": "limite",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 500,
+              "minimum": 1,
+              "default": 50,
+              "title": "Limite"
+            }
+          },
+          {
+            "name": "desplazamiento",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0,
+              "title": "Desplazamiento"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/CompraOut"
+                  },
+                  "title": "Response Listar Compras Compras Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/compras/{compra_id}": {
+      "get": {
+        "tags": [
+          "Compras"
+        ],
+        "summary": "Consulta una compra con sus productos",
+        "operationId": "obtener_compra_compras__compra_id__get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "compra_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Compra Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CompraOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/ventas": {
+      "post": {
+        "tags": [
+          "Ventas"
+        ],
+        "summary": "Registra una venta (factura o nota de venta)",
+        "description": "La factura suma el IVA de cada producto según su porcentaje (0 %, 5 % o 15 %) y genera el comprobante electrónico. La nota de venta no suma IVA. El descuento solo puede ser 0 %, 2 % o 3 % y se calcula antes del IVA. Si no hay existencias, la venta se rechaza con 409; se puede completar con mercadería prestada usando permitir_prestamo=true.",
+        "operationId": "crear_venta_ventas_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VentaCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VentaOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No existe un producto."
+          },
+          "409": {
+            "description": "Stock insuficiente o producto inactivo."
+          },
+          "422": {
+            "description": "Datos inválidos (IVA, descuento, cantidades, etc.)."
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "Ventas"
+        ],
+        "summary": "Lista las ventas",
+        "operationId": "listar_ventas_ventas_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "desde",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Fecha inicial (inclusive).",
+              "title": "Desde"
+            },
+            "description": "Fecha inicial (inclusive)."
+          },
+          {
+            "name": "hasta",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Fecha final (inclusive).",
+              "title": "Hasta"
+            },
+            "description": "Fecha final (inclusive)."
+          },
+          {
+            "name": "tipo_documento",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "factura",
+                    "nota_venta"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Tipo Documento"
+            }
+          },
+          {
+            "name": "cliente",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Busca por nombre del cliente.",
+              "title": "Cliente"
+            },
+            "description": "Busca por nombre del cliente."
+          },
+          {
+            "name": "limite",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 500,
+              "minimum": 1,
+              "default": 50,
+              "title": "Limite"
+            }
+          },
+          {
+            "name": "desplazamiento",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0,
+              "title": "Desplazamiento"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/VentaOut"
+                  },
+                  "title": "Response Listar Ventas Ventas Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/ventas/{venta_id}": {
+      "get": {
+        "tags": [
+          "Ventas"
+        ],
+        "summary": "Consulta una venta con su desglose",
+        "operationId": "obtener_venta_ventas__venta_id__get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "venta_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Venta Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VentaOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/ventas/{venta_id}/comprobante": {
+      "get": {
+        "tags": [
+          "Ventas"
+        ],
+        "summary": "Obtiene el comprobante electrónico de una factura",
+        "description": "Devuelve el XML del comprobante electrónico simulado, con su número y clave de acceso. Solo aplica a facturas; las notas de venta no se envían al SRI.",
+        "operationId": "obtener_comprobante_ventas__venta_id__comprobante_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "venta_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Venta Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ComprobanteOut"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "La venta no es una factura."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/ventas/{venta_id}/comprobante.xml": {
+      "get": {
+        "tags": [
+          "Ventas"
+        ],
+        "summary": "Descarga el XML del comprobante electrónico",
+        "operationId": "descargar_comprobante_xml_ventas__venta_id__comprobante_xml_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "venta_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Venta Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              },
+              "application/xml": {}
+            }
+          },
+          "409": {
+            "description": "La venta no es una factura."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/proformas": {
+      "post": {
+        "tags": [
+          "Proformas"
+        ],
+        "summary": "Crea una proforma",
+        "description": "Guarda la proforma con los precios del día y su fecha de validez. No aparta ni descuenta mercadería del inventario. Al convertirla en venta se usan los precios vigentes en ese momento.",
+        "operationId": "crear_proforma_proformas_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProformaCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProformaOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No existe un producto."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "Proformas"
+        ],
+        "summary": "Lista las proformas guardadas",
+        "operationId": "listar_proformas_proformas_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "desde",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Desde"
+            }
+          },
+          {
+            "name": "hasta",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Hasta"
+            }
+          },
+          {
+            "name": "estado",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "vigente o convertida.",
+              "title": "Estado"
+            },
+            "description": "vigente o convertida."
+          },
+          {
+            "name": "cliente",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cliente"
+            }
+          },
+          {
+            "name": "limite",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 500,
+              "minimum": 1,
+              "default": 50,
+              "title": "Limite"
+            }
+          },
+          {
+            "name": "desplazamiento",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0,
+              "title": "Desplazamiento"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ProformaOut"
+                  },
+                  "title": "Response Listar Proformas Proformas Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/proformas/{proforma_id}": {
+      "get": {
+        "tags": [
+          "Proformas"
+        ],
+        "summary": "Consulta una proforma",
+        "operationId": "obtener_proforma_proformas__proforma_id__get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "proforma_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Proforma Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProformaOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/proformas/{proforma_id}/convertir": {
+      "post": {
+        "tags": [
+          "Proformas"
+        ],
+        "summary": "Convierte una proforma en venta",
+        "description": "Registra la venta con los precios vigentes del día, aplica las mismas cantidades y descuenta el inventario. Valida el stock con las mismas reglas que una venta normal y marca la proforma como convertida.",
+        "operationId": "convertir_proforma_proformas__proforma_id__convertir_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "proforma_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Proforma Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/ProformaConversionIn"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Datos"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConversionProformaOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No existe la proforma o un producto."
+          },
+          "409": {
+            "description": "La proforma ya fue convertida, un producto está inactivo o falta stock."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/prestamos": {
+      "post": {
+        "tags": [
+          "Préstamos"
+        ],
+        "summary": "Registra mercadería prestada por un amigo",
+        "description": "La mercadería prestada ingresa al inventario. Normalmente se registra automáticamente al completar una venta con permitir_prestamo=true, pero también puede registrarse antes de la venta.",
+        "operationId": "crear_prestamo_prestamos_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PrestamoCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrestamoOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No existe el producto."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "Préstamos"
+        ],
+        "summary": "Lista los préstamos",
+        "operationId": "listar_prestamos_prestamos_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "estado",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "pendiente",
+                    "parcial",
+                    "devuelto"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Estado"
+            }
+          },
+          {
+            "name": "producto_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Producto Id"
+            }
+          },
+          {
+            "name": "amigo",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Amigo"
+            }
+          },
+          {
+            "name": "desde",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Desde"
+            }
+          },
+          {
+            "name": "hasta",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Hasta"
+            }
+          },
+          {
+            "name": "limite",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 500,
+              "minimum": 1,
+              "default": 100,
+              "title": "Limite"
+            }
+          },
+          {
+            "name": "desplazamiento",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0,
+              "title": "Desplazamiento"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PrestamoOut"
+                  },
+                  "title": "Response Listar Prestamos Prestamos Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/prestamos/{prestamo_id}": {
+      "get": {
+        "tags": [
+          "Préstamos"
+        ],
+        "summary": "Consulta un préstamo",
+        "operationId": "obtener_prestamo_prestamos__prestamo_id__get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "prestamo_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Prestamo Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrestamoOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/prestamos/{prestamo_id}/devolucion": {
+      "post": {
+        "tags": [
+          "Préstamos"
+        ],
+        "summary": "Repone al amigo la mercadería prestada",
+        "description": "Descuenta del inventario la cantidad que se devuelve al amigo. Antes de reponer debe existir stock suficiente, por ejemplo después de una compra.",
+        "operationId": "devolver_prestamo_prestamos__prestamo_id__devolucion_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "prestamo_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Prestamo Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/DevolucionPrestamoIn"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Datos"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrestamoOut"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "El préstamo ya está devuelto o no hay stock suficiente."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/gastos": {
+      "post": {
+        "tags": [
+          "Gastos"
+        ],
+        "summary": "Registra un gasto del local",
+        "description": "Los gastos son los egresos del local distintos de la compra de mercadería (arriendo, luz, agua, transporte, etc.). Se usan para calcular la utilidad del mes.",
+        "operationId": "crear_gasto_gastos_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GastoCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GastoOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "Gastos"
+        ],
+        "summary": "Lista los gastos",
+        "operationId": "listar_gastos_gastos_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "desde",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Desde"
+            }
+          },
+          {
+            "name": "hasta",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Hasta"
+            }
+          },
+          {
+            "name": "limite",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 500,
+              "minimum": 1,
+              "default": 100,
+              "title": "Limite"
+            }
+          },
+          {
+            "name": "desplazamiento",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0,
+              "title": "Desplazamiento"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/GastoOut"
+                  },
+                  "title": "Response Listar Gastos Gastos Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/gastos/{gasto_id}": {
+      "get": {
+        "tags": [
+          "Gastos"
+        ],
+        "summary": "Consulta un gasto",
+        "operationId": "obtener_gasto_gastos__gasto_id__get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "gasto_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Gasto Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GastoOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Gastos"
+        ],
+        "summary": "Elimina un gasto registrado por error",
+        "operationId": "eliminar_gasto_gastos__gasto_id__delete",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "gasto_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Gasto Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/reportes/dia": {
+      "get": {
+        "tags": [
+          "Informes"
+        ],
+        "summary": "Total de ventas y compras del día, con su desglose",
+        "operationId": "reporte_dia_reportes_dia_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "fecha",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Día del informe; por defecto hoy.",
+              "title": "Fecha"
+            },
+            "description": "Día del informe; por defecto hoy."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReporteDiaOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/reportes/mes": {
+      "get": {
+        "tags": [
+          "Informes"
+        ],
+        "summary": "Ingresos, egresos y utilidad del mes",
+        "description": "Los ingresos son el total de las ventas del mes. Los egresos incluyen solo los gastos del local, no las compras de mercadería. La utilidad es la diferencia entre ingresos y egresos.",
+        "operationId": "reporte_mes_reportes_mes_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "anio",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 2100,
+                  "minimum": 2000
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Anio"
+            }
+          },
+          {
+            "name": "mes",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 12,
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Mes"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReporteMesOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/reportes/agotados": {
+      "get": {
+        "tags": [
+          "Informes"
+        ],
+        "summary": "Productos que llegaron a su cantidad mínima o están por debajo",
+        "description": "Aviso diario de productos por agotarse: se incluye el producto cuando la cantidad disponible llega a la cantidad mínima y empieza a bajar.",
+        "operationId": "reporte_agotados_reportes_agotados_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReporteAgotadosOut"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/reportes/ultima-compra/{producto_id}": {
+      "get": {
+        "tags": [
+          "Informes"
+        ],
+        "summary": "Última compra registrada de un producto",
+        "description": "Muestra la fecha de la última compra, el proveedor, la cantidad adquirida y el precio de compra.",
+        "operationId": "ultima_compra_reportes_ultima_compra__producto_id__get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "producto_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Producto Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UltimaCompraOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Producto sin compras registradas."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/reportes/ultimas-compras": {
+      "get": {
+        "tags": [
+          "Informes"
+        ],
+        "summary": "Última compra de todos los productos",
+        "operationId": "ultimas_compras_reportes_ultimas_compras_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/UltimaCompraOut"
+                  },
+                  "type": "array",
+                  "title": "Response Ultimas Compras Reportes Ultimas Compras Get"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/": {
+      "get": {
+        "tags": [
+          "Sistema"
+        ],
+        "summary": "Información básica de la API",
+        "operationId": "raiz__get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "title": "Response Raiz  Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/health": {
+      "get": {
+        "tags": [
+          "Sistema"
+        ],
+        "summary": "Estado de la API y la base de datos",
+        "operationId": "salud_health_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "title": "Response Salud Health Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "CompraCreate": {
+        "properties": {
+          "proveedor_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Proveedor Id",
+            "description": "Proveedor registrado. Usar junto con tipo_compra=proveedor."
+          },
+          "proveedor_nombre": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 160,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Proveedor Nombre",
+            "description": "Nombre del proveedor o de la persona a la que se le compró. Se crea automáticamente si no existe."
+          },
+          "tipo_compra": {
+            "type": "string",
+            "enum": [
+              "proveedor",
+              "personal"
+            ],
+            "title": "Tipo Compra",
+            "description": "proveedor: compra a través de un proveedor; personal: compra directa.",
+            "default": "proveedor"
+          },
+          "fecha": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fecha",
+            "description": "Fecha en que la mercadería llegó al local."
+          },
+          "notas": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notas"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/CompraItemCreate"
+            },
+            "type": "array",
+            "minItems": 1,
+            "title": "Items"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "title": "CompraCreate",
+        "example": {
+          "fecha": "2026-11-29",
+          "items": [
+            {
+              "cantidad": 10,
+              "precio_compra_unitario": 21.0,
+              "producto_id": 1
+            }
+          ],
+          "notas": "Llegó en la mañana",
+          "proveedor_nombre": "Distribuidora El Constructor",
+          "tipo_compra": "proveedor"
+        }
+      },
+      "CompraItemCreate": {
+        "properties": {
+          "producto_id": {
+            "type": "integer",
+            "title": "Producto Id"
+          },
+          "cantidad": {
+            "anyOf": [
+              {
+                "type": "number",
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Cantidad"
+          },
+          "precio_compra_unitario": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0.0
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Precio Compra Unitario"
+          },
+          "precio_venta_nuevo": {
+            "anyOf": [
+              {
+                "type": "number",
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Precio Venta Nuevo",
+            "description": "Precio de venta a aplicar. Si se omite y cambia el precio de compra, se conserva el mismo margen de venta que tenía el producto."
+          }
+        },
+        "type": "object",
+        "required": [
+          "producto_id",
+          "cantidad",
+          "precio_compra_unitario"
+        ],
+        "title": "CompraItemCreate",
+        "example": {
+          "cantidad": 10,
+          "precio_compra_unitario": 21.0,
+          "producto_id": 1
+        }
+      },
+      "CompraItemOut": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "producto_id": {
+            "type": "integer",
+            "title": "Producto Id"
+          },
+          "producto_nombre": {
+            "type": "string",
+            "title": "Producto Nombre"
+          },
+          "cantidad": {
+            "type": "number",
+            "title": "Cantidad"
+          },
+          "precio_compra_unitario": {
+            "type": "number",
+            "title": "Precio Compra Unitario"
+          },
+          "subtotal": {
+            "type": "number",
+            "title": "Subtotal"
+          },
+          "precio_venta_resultante": {
+            "type": "number",
+            "title": "Precio Venta Resultante"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "producto_id",
+          "producto_nombre",
+          "cantidad",
+          "precio_compra_unitario",
+          "subtotal",
+          "precio_venta_resultante"
+        ],
+        "title": "CompraItemOut"
+      },
+      "CompraOut": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "proveedor_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Proveedor Id"
+          },
+          "proveedor_nombre": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Proveedor Nombre"
+          },
+          "tipo_compra": {
+            "type": "string",
+            "title": "Tipo Compra"
+          },
+          "fecha": {
+            "type": "string",
+            "format": "date",
+            "title": "Fecha"
+          },
+          "total": {
+            "type": "number",
+            "title": "Total"
+          },
+          "notas": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notas"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/CompraItemOut"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "creado_en": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Creado En"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "proveedor_id",
+          "proveedor_nombre",
+          "tipo_compra",
+          "fecha",
+          "total",
+          "notas",
+          "items",
+          "creado_en"
+        ],
+        "title": "CompraOut"
+      },
+      "ComprobanteOut": {
+        "properties": {
+          "venta_id": {
+            "type": "integer",
+            "title": "Venta Id"
+          },
+          "numero_comprobante": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Numero Comprobante"
+          },
+          "clave_acceso": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Clave Acceso"
+          },
+          "estado_comprobante": {
+            "type": "string",
+            "title": "Estado Comprobante"
+          },
+          "xml": {
+            "type": "string",
+            "title": "Xml"
+          }
+        },
+        "type": "object",
+        "required": [
+          "venta_id",
+          "numero_comprobante",
+          "clave_acceso",
+          "estado_comprobante",
+          "xml"
+        ],
+        "title": "ComprobanteOut"
+      },
+      "ConversionProformaOut": {
+        "properties": {
+          "venta": {
+            "$ref": "#/components/schemas/VentaOut"
+          },
+          "proforma": {
+            "$ref": "#/components/schemas/ProformaOut"
+          }
+        },
+        "type": "object",
+        "required": [
+          "venta",
+          "proforma"
+        ],
+        "title": "ConversionProformaOut"
+      },
+      "DevolucionPrestamoIn": {
+        "properties": {
+          "cantidad": {
+            "anyOf": [
+              {
+                "type": "number",
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cantidad",
+            "description": "Cantidad que se repone al amigo. Si se omite se repone todo el saldo."
+          }
+        },
+        "type": "object",
+        "title": "DevolucionPrestamoIn"
+      },
+      "EstadoInicialOut": {
+        "properties": {
+          "requiere_registro_inicial": {
+            "type": "boolean",
+            "title": "Requiere Registro Inicial"
+          },
+          "usuarios_registrados": {
+            "type": "integer",
+            "title": "Usuarios Registrados"
+          }
+        },
+        "type": "object",
+        "required": [
+          "requiere_registro_inicial",
+          "usuarios_registrados"
+        ],
+        "title": "EstadoInicialOut"
+      },
+      "GastoCreate": {
+        "properties": {
+          "concepto": {
+            "type": "string",
+            "maxLength": 255,
+            "minLength": 1,
+            "title": "Concepto"
+          },
+          "monto": {
+            "anyOf": [
+              {
+                "type": "number",
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Monto"
+          },
+          "fecha": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fecha",
+            "description": "Por defecto la fecha actual."
+          }
+        },
+        "type": "object",
+        "required": [
+          "concepto",
+          "monto"
+        ],
+        "title": "GastoCreate",
+        "example": {
+          "concepto": "Arriendo del local",
+          "fecha": "2026-11-01",
+          "monto": 350.0
+        }
+      },
+      "GastoOut": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "fecha": {
+            "type": "string",
+            "format": "date",
+            "title": "Fecha"
+          },
+          "concepto": {
+            "type": "string",
+            "title": "Concepto"
+          },
+          "monto": {
+            "type": "number",
+            "title": "Monto"
+          },
+          "creado_en": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Creado En"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "fecha",
+          "concepto",
+          "monto",
+          "creado_en"
+        ],
+        "title": "GastoOut"
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "type": "array",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "title": "HTTPValidationError"
+      },
+      "LoginIn": {
+        "properties": {
+          "email": {
+            "type": "string",
+            "format": "email",
+            "title": "Email"
+          },
+          "password": {
+            "type": "string",
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Password"
+          }
+        },
+        "type": "object",
+        "required": [
+          "email",
+          "password"
+        ],
+        "title": "LoginIn",
+        "example": {
+          "email": "dueno@ferreteria.com",
+          "password": "clave-segura"
+        }
+      },
+      "PrestamoCreate": {
+        "properties": {
+          "producto_id": {
+            "type": "integer",
+            "title": "Producto Id"
+          },
+          "cantidad": {
+            "anyOf": [
+              {
+                "type": "number",
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Cantidad"
+          },
+          "amigo": {
+            "type": "string",
+            "maxLength": 160,
+            "minLength": 1,
+            "title": "Amigo"
+          },
+          "fecha": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fecha"
+          },
+          "notas": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notas"
+          }
+        },
+        "type": "object",
+        "required": [
+          "producto_id",
+          "cantidad",
+          "amigo"
+        ],
+        "title": "PrestamoCreate",
+        "example": {
+          "amigo": "Ferretería del barrio",
+          "cantidad": 5,
+          "notas": "Se repone la próxima semana",
+          "producto_id": 1
+        }
+      },
+      "PrestamoOut": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "producto_id": {
+            "type": "integer",
+            "title": "Producto Id"
+          },
+          "producto_nombre": {
+            "type": "string",
+            "title": "Producto Nombre"
+          },
+          "cantidad": {
+            "type": "number",
+            "title": "Cantidad"
+          },
+          "cantidad_devuelta": {
+            "type": "number",
+            "title": "Cantidad Devuelta"
+          },
+          "cantidad_pendiente": {
+            "type": "number",
+            "title": "Cantidad Pendiente"
+          },
+          "amigo": {
+            "type": "string",
+            "title": "Amigo"
+          },
+          "fecha": {
+            "type": "string",
+            "format": "date",
+            "title": "Fecha"
+          },
+          "estado": {
+            "type": "string",
+            "title": "Estado"
+          },
+          "notas": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notas"
+          },
+          "venta_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Venta Id"
+          },
+          "creado_en": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Creado En"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "producto_id",
+          "producto_nombre",
+          "cantidad",
+          "cantidad_devuelta",
+          "cantidad_pendiente",
+          "amigo",
+          "fecha",
+          "estado",
+          "notas",
+          "venta_id",
+          "creado_en"
+        ],
+        "title": "PrestamoOut"
+      },
+      "ProductoCreate": {
+        "properties": {
+          "nombre": {
+            "type": "string",
+            "maxLength": 160,
+            "minLength": 1,
+            "title": "Nombre"
+          },
+          "unidad_medida": {
+            "type": "string",
+            "enum": [
+              "unidad",
+              "litro",
+              "galon",
+              "metro",
+              "rollo",
+              "volquetada",
+              "otro"
+            ],
+            "title": "Unidad Medida",
+            "default": "unidad"
+          },
+          "precio_venta": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0.0
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Precio Venta"
+          },
+          "precio_compra": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0.0
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Precio Compra"
+          },
+          "cantidad_disponible": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0.0
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Cantidad Disponible",
+            "default": "0"
+          },
+          "cantidad_minima": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0.0
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Cantidad Minima",
+            "default": "0"
+          },
+          "iva_porcentaje": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Iva Porcentaje",
+            "description": "Porcentaje de IVA: 0, 5 o 15."
+          }
+        },
+        "type": "object",
+        "required": [
+          "nombre",
+          "precio_venta",
+          "precio_compra",
+          "iva_porcentaje"
+        ],
+        "title": "ProductoCreate",
+        "example": {
+          "cantidad_disponible": 10,
+          "cantidad_minima": 3,
+          "iva_porcentaje": 15,
+          "nombre": "Pintura blanca 1 galón",
+          "precio_compra": 21.0,
+          "precio_venta": 28.5,
+          "unidad_medida": "galon"
+        }
+      },
+      "ProductoOut": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "nombre": {
+            "type": "string",
+            "title": "Nombre"
+          },
+          "unidad_medida": {
+            "type": "string",
+            "title": "Unidad Medida"
+          },
+          "precio_venta": {
+            "type": "number",
+            "title": "Precio Venta"
+          },
+          "precio_compra": {
+            "type": "number",
+            "title": "Precio Compra"
+          },
+          "cantidad_disponible": {
+            "type": "number",
+            "title": "Cantidad Disponible"
+          },
+          "cantidad_minima": {
+            "type": "number",
+            "title": "Cantidad Minima"
+          },
+          "iva_porcentaje": {
+            "type": "number",
+            "title": "Iva Porcentaje"
+          },
+          "activo": {
+            "type": "boolean",
+            "title": "Activo"
+          },
+          "bajo_minimo": {
+            "type": "boolean",
+            "title": "Bajo Minimo"
+          },
+          "faltante": {
+            "type": "number",
+            "title": "Faltante"
+          },
+          "creado_en": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Creado En"
+          },
+          "actualizado_en": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Actualizado En"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "nombre",
+          "unidad_medida",
+          "precio_venta",
+          "precio_compra",
+          "cantidad_disponible",
+          "cantidad_minima",
+          "iva_porcentaje",
+          "activo",
+          "bajo_minimo",
+          "faltante",
+          "creado_en",
+          "actualizado_en"
+        ],
+        "title": "ProductoOut"
+      },
+      "ProductoUpdate": {
+        "properties": {
+          "nombre": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 160,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nombre"
+          },
+          "unidad_medida": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "unidad",
+                  "litro",
+                  "galon",
+                  "metro",
+                  "rollo",
+                  "volquetada",
+                  "otro"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unidad Medida"
+          },
+          "precio_venta": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0.0
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Precio Venta"
+          },
+          "precio_compra": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0.0
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Precio Compra"
+          },
+          "cantidad_disponible": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0.0
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cantidad Disponible"
+          },
+          "cantidad_minima": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0.0
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cantidad Minima"
+          },
+          "iva_porcentaje": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Iva Porcentaje"
+          },
+          "activo": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Activo"
+          }
+        },
+        "type": "object",
+        "title": "ProductoUpdate"
+      },
+      "ProformaConversionIn": {
+        "properties": {
+          "tipo_documento": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "factura",
+                  "nota_venta"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tipo Documento",
+            "description": "Si se omite se usa el tipo de documento de la proforma."
+          },
+          "descuento_porcentaje": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Descuento Porcentaje",
+            "description": "Si se omite se usa el descuento de la proforma."
+          },
+          "permitir_prestamo": {
+            "type": "boolean",
+            "title": "Permitir Prestamo",
+            "default": false
+          },
+          "amigo_prestamo": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 160,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Amigo Prestamo"
+          }
+        },
+        "type": "object",
+        "title": "ProformaConversionIn"
+      },
+      "ProformaCreate": {
+        "properties": {
+          "cliente_nombre": {
+            "type": "string",
+            "maxLength": 160,
+            "minLength": 1,
+            "title": "Cliente Nombre"
+          },
+          "cliente_identificacion": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 40
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cliente Identificacion",
+            "default": ""
+          },
+          "cliente_telefono": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 40
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cliente Telefono",
+            "default": ""
+          },
+          "cliente_direccion": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 255
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cliente Direccion",
+            "default": ""
+          },
+          "fecha_validez": {
+            "type": "string",
+            "format": "date",
+            "title": "Fecha Validez",
+            "description": "Fecha hasta la cual es válida la proforma."
+          },
+          "tipo_documento": {
+            "type": "string",
+            "enum": [
+              "factura",
+              "nota_venta"
+            ],
+            "title": "Tipo Documento",
+            "description": "Tipo de documento que se emitirá al convertir la proforma en venta.",
+            "default": "factura"
+          },
+          "descuento_porcentaje": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Descuento Porcentaje",
+            "description": "0 %, 2 % o 3 %.",
+            "default": "0"
+          },
+          "fecha": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fecha"
+          },
+          "notas": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notas"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ProformaItemCreate"
+            },
+            "type": "array",
+            "minItems": 1,
+            "title": "Items"
+          }
+        },
+        "type": "object",
+        "required": [
+          "cliente_nombre",
+          "fecha_validez",
+          "items"
+        ],
+        "title": "ProformaCreate",
+        "example": {
+          "cliente_direccion": "Calle 10 y Av. 5",
+          "cliente_identificacion": "1790012345001",
+          "cliente_nombre": "Constructora Los Álamos",
+          "cliente_telefono": "022345678",
+          "descuento_porcentaje": 2,
+          "fecha_validez": "2026-12-15",
+          "items": [
+            {
+              "cantidad": 20,
+              "producto_id": 1
+            }
+          ],
+          "tipo_documento": "factura"
+        }
+      },
+      "ProformaItemCreate": {
+        "properties": {
+          "producto_id": {
+            "type": "integer",
+            "title": "Producto Id"
+          },
+          "cantidad": {
+            "anyOf": [
+              {
+                "type": "number",
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Cantidad"
+          },
+          "precio_unitario": {
+            "anyOf": [
+              {
+                "type": "number",
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Precio Unitario",
+            "description": "Si se omite se usa el precio de venta vigente del producto."
+          }
+        },
+        "type": "object",
+        "required": [
+          "producto_id",
+          "cantidad"
+        ],
+        "title": "ProformaItemCreate"
+      },
+      "ProformaItemOut": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "producto_id": {
+            "type": "integer",
+            "title": "Producto Id"
+          },
+          "producto_nombre": {
+            "type": "string",
+            "title": "Producto Nombre"
+          },
+          "producto_unidad_medida": {
+            "type": "string",
+            "title": "Producto Unidad Medida"
+          },
+          "cantidad": {
+            "type": "number",
+            "title": "Cantidad"
+          },
+          "precio_unitario": {
+            "type": "number",
+            "title": "Precio Unitario"
+          },
+          "iva_porcentaje": {
+            "type": "number",
+            "title": "Iva Porcentaje"
+          },
+          "subtotal": {
+            "type": "number",
+            "title": "Subtotal"
+          },
+          "descuento_monto": {
+            "type": "number",
+            "title": "Descuento Monto"
+          },
+          "base_imponible": {
+            "type": "number",
+            "title": "Base Imponible"
+          },
+          "iva_monto": {
+            "type": "number",
+            "title": "Iva Monto"
+          },
+          "total": {
+            "type": "number",
+            "title": "Total"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "producto_id",
+          "producto_nombre",
+          "producto_unidad_medida",
+          "cantidad",
+          "precio_unitario",
+          "iva_porcentaje",
+          "subtotal",
+          "descuento_monto",
+          "base_imponible",
+          "iva_monto",
+          "total"
+        ],
+        "title": "ProformaItemOut"
+      },
+      "ProformaOut": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "numero": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Numero"
+          },
+          "fecha": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Fecha"
+          },
+          "fecha_validez": {
+            "type": "string",
+            "format": "date",
+            "title": "Fecha Validez"
+          },
+          "cliente_nombre": {
+            "type": "string",
+            "title": "Cliente Nombre"
+          },
+          "cliente_identificacion": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cliente Identificacion"
+          },
+          "cliente_telefono": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cliente Telefono"
+          },
+          "cliente_direccion": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cliente Direccion"
+          },
+          "tipo_documento": {
+            "type": "string",
+            "title": "Tipo Documento"
+          },
+          "subtotal": {
+            "type": "number",
+            "title": "Subtotal"
+          },
+          "descuento_porcentaje": {
+            "type": "number",
+            "title": "Descuento Porcentaje"
+          },
+          "descuento_monto": {
+            "type": "number",
+            "title": "Descuento Monto"
+          },
+          "base_imponible": {
+            "type": "number",
+            "title": "Base Imponible"
+          },
+          "iva_monto": {
+            "type": "number",
+            "title": "Iva Monto"
+          },
+          "total": {
+            "type": "number",
+            "title": "Total"
+          },
+          "estado": {
+            "type": "string",
+            "title": "Estado"
+          },
+          "vencida": {
+            "type": "boolean",
+            "title": "Vencida"
+          },
+          "venta_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Venta Id"
+          },
+          "notas": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notas"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ProformaItemOut"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "creado_en": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Creado En"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "numero",
+          "fecha",
+          "fecha_validez",
+          "cliente_nombre",
+          "cliente_identificacion",
+          "cliente_telefono",
+          "cliente_direccion",
+          "tipo_documento",
+          "subtotal",
+          "descuento_porcentaje",
+          "descuento_monto",
+          "base_imponible",
+          "iva_monto",
+          "total",
+          "estado",
+          "vencida",
+          "venta_id",
+          "notas",
+          "items",
+          "creado_en"
+        ],
+        "title": "ProformaOut"
+      },
+      "ProveedorCreate": {
+        "properties": {
+          "nombre": {
+            "type": "string",
+            "maxLength": 160,
+            "minLength": 1,
+            "title": "Nombre"
+          }
+        },
+        "type": "object",
+        "required": [
+          "nombre"
+        ],
+        "title": "ProveedorCreate",
+        "example": {
+          "nombre": "Distribuidora El Constructor"
+        }
+      },
+      "ProveedorOut": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "nombre": {
+            "type": "string",
+            "title": "Nombre"
+          },
+          "creado_en": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Creado En"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "nombre",
+          "creado_en"
+        ],
+        "title": "ProveedorOut"
+      },
+      "ProveedorUpdate": {
+        "properties": {
+          "nombre": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 160,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nombre"
+          }
+        },
+        "type": "object",
+        "title": "ProveedorUpdate"
+      },
+      "ReporteAgotadosOut": {
+        "properties": {
+          "fecha": {
+            "type": "string",
+            "format": "date",
+            "title": "Fecha"
+          },
+          "cantidad": {
+            "type": "integer",
+            "title": "Cantidad"
+          },
+          "productos": {
+            "items": {
+              "$ref": "#/components/schemas/ProductoOut"
+            },
+            "type": "array",
+            "title": "Productos"
+          }
+        },
+        "type": "object",
+        "required": [
+          "fecha",
+          "cantidad",
+          "productos"
+        ],
+        "title": "ReporteAgotadosOut"
+      },
+      "ReporteDiaOut": {
+        "properties": {
+          "fecha": {
+            "type": "string",
+            "format": "date",
+            "title": "Fecha"
+          },
+          "cantidad_ventas": {
+            "type": "integer",
+            "title": "Cantidad Ventas"
+          },
+          "total_ventas": {
+            "type": "number",
+            "title": "Total Ventas"
+          },
+          "cantidad_compras": {
+            "type": "integer",
+            "title": "Cantidad Compras"
+          },
+          "total_compras": {
+            "type": "number",
+            "title": "Total Compras"
+          },
+          "ventas": {
+            "items": {
+              "$ref": "#/components/schemas/VentaOut"
+            },
+            "type": "array",
+            "title": "Ventas"
+          },
+          "compras": {
+            "items": {
+              "$ref": "#/components/schemas/CompraOut"
+            },
+            "type": "array",
+            "title": "Compras"
+          }
+        },
+        "type": "object",
+        "required": [
+          "fecha",
+          "cantidad_ventas",
+          "total_ventas",
+          "cantidad_compras",
+          "total_compras",
+          "ventas",
+          "compras"
+        ],
+        "title": "ReporteDiaOut"
+      },
+      "ReporteMesOut": {
+        "properties": {
+          "anio": {
+            "type": "integer",
+            "title": "Anio"
+          },
+          "mes": {
+            "type": "integer",
+            "title": "Mes"
+          },
+          "ingresos": {
+            "type": "number",
+            "title": "Ingresos"
+          },
+          "egresos": {
+            "type": "number",
+            "title": "Egresos"
+          },
+          "utilidad": {
+            "type": "number",
+            "title": "Utilidad"
+          },
+          "cantidad_ventas": {
+            "type": "integer",
+            "title": "Cantidad Ventas"
+          },
+          "cantidad_gastos": {
+            "type": "integer",
+            "title": "Cantidad Gastos"
+          },
+          "compras_mercaderia": {
+            "type": "number",
+            "title": "Compras Mercaderia"
+          },
+          "ventas": {
+            "items": {
+              "$ref": "#/components/schemas/VentaResumenOut"
+            },
+            "type": "array",
+            "title": "Ventas"
+          },
+          "gastos": {
+            "items": {
+              "$ref": "#/components/schemas/GastoOut"
+            },
+            "type": "array",
+            "title": "Gastos"
+          }
+        },
+        "type": "object",
+        "required": [
+          "anio",
+          "mes",
+          "ingresos",
+          "egresos",
+          "utilidad",
+          "cantidad_ventas",
+          "cantidad_gastos",
+          "compras_mercaderia",
+          "ventas",
+          "gastos"
+        ],
+        "title": "ReporteMesOut"
+      },
+      "TokenOut": {
+        "properties": {
+          "access_token": {
+            "type": "string",
+            "title": "Access Token"
+          },
+          "token_type": {
+            "type": "string",
+            "title": "Token Type",
+            "default": "bearer"
+          },
+          "expira_en_segundos": {
+            "type": "integer",
+            "title": "Expira En Segundos"
+          },
+          "usuario": {
+            "$ref": "#/components/schemas/UsuarioOut"
+          }
+        },
+        "type": "object",
+        "required": [
+          "access_token",
+          "expira_en_segundos",
+          "usuario"
+        ],
+        "title": "TokenOut"
+      },
+      "UltimaCompraOut": {
+        "properties": {
+          "producto_id": {
+            "type": "integer",
+            "title": "Producto Id"
+          },
+          "producto_nombre": {
+            "type": "string",
+            "title": "Producto Nombre"
+          },
+          "fecha": {
+            "type": "string",
+            "format": "date",
+            "title": "Fecha"
+          },
+          "proveedor_nombre": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Proveedor Nombre"
+          },
+          "cantidad": {
+            "type": "number",
+            "title": "Cantidad"
+          },
+          "precio_compra_unitario": {
+            "type": "number",
+            "title": "Precio Compra Unitario"
+          },
+          "compra_id": {
+            "type": "integer",
+            "title": "Compra Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "producto_id",
+          "producto_nombre",
+          "fecha",
+          "proveedor_nombre",
+          "cantidad",
+          "precio_compra_unitario",
+          "compra_id"
+        ],
+        "title": "UltimaCompraOut"
+      },
+      "UsuarioCreate": {
+        "properties": {
+          "nombre": {
+            "type": "string",
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Nombre"
+          },
+          "email": {
+            "type": "string",
+            "format": "email",
+            "title": "Email"
+          },
+          "password": {
+            "type": "string",
+            "maxLength": 128,
+            "minLength": 6,
+            "title": "Password"
+          }
+        },
+        "type": "object",
+        "required": [
+          "nombre",
+          "email",
+          "password"
+        ],
+        "title": "UsuarioCreate",
+        "example": {
+          "email": "dueno@ferreteria.com",
+          "nombre": "Dueño del local",
+          "password": "clave-segura"
+        }
+      },
+      "UsuarioOut": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "nombre": {
+            "type": "string",
+            "title": "Nombre"
+          },
+          "email": {
+            "type": "string",
+            "title": "Email"
+          },
+          "creado_en": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Creado En"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "nombre",
+          "email",
+          "creado_en"
+        ],
+        "title": "UsuarioOut"
+      },
+      "ValidationError": {
+        "properties": {
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Location"
+          },
+          "msg": {
+            "type": "string",
+            "title": "Message"
+          },
+          "type": {
+            "type": "string",
+            "title": "Error Type"
+          }
+        },
+        "type": "object",
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError"
+      },
+      "VentaCreate": {
+        "properties": {
+          "tipo_documento": {
+            "type": "string",
+            "enum": [
+              "factura",
+              "nota_venta"
+            ],
+            "title": "Tipo Documento",
+            "description": "factura: suma el IVA de cada producto. nota_venta: no suma IVA (el cliente no paga IVA).",
+            "default": "factura"
+          },
+          "cliente_nombre": {
+            "type": "string",
+            "maxLength": 160,
+            "minLength": 1,
+            "title": "Cliente Nombre"
+          },
+          "cliente_identificacion": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 40
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cliente Identificacion",
+            "default": ""
+          },
+          "cliente_telefono": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 40
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cliente Telefono",
+            "default": ""
+          },
+          "cliente_direccion": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 255
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cliente Direccion",
+            "default": ""
+          },
+          "descuento_porcentaje": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Descuento Porcentaje",
+            "description": "Descuento sobre el valor de la venta, antes del IVA: 0 %, 2 % o 3 %.",
+            "default": "0"
+          },
+          "fecha": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fecha",
+            "description": "Fecha de la venta; por defecto la fecha actual."
+          },
+          "permitir_prestamo": {
+            "type": "boolean",
+            "title": "Permitir Prestamo",
+            "description": "Si falta mercadería, permite completar la venta con productos prestados por un amigo. El faltante queda registrado como préstamo.",
+            "default": false
+          },
+          "amigo_prestamo": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 160,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Amigo Prestamo",
+            "description": "Nombre del amigo que presta la mercadería faltante."
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/VentaItemCreate"
+            },
+            "type": "array",
+            "minItems": 1,
+            "title": "Items"
+          }
+        },
+        "type": "object",
+        "required": [
+          "cliente_nombre",
+          "items"
+        ],
+        "title": "VentaCreate",
+        "example": {
+          "cliente_direccion": "Av. Principal 123",
+          "cliente_identificacion": "1712345678",
+          "cliente_nombre": "María Pérez",
+          "cliente_telefono": "0991234567",
+          "descuento_porcentaje": 2,
+          "items": [
+            {
+              "cantidad": 2,
+              "producto_id": 1
+            },
+            {
+              "cantidad": 5.5,
+              "producto_id": 2
+            }
+          ],
+          "tipo_documento": "factura"
+        }
+      },
+      "VentaItemCreate": {
+        "properties": {
+          "producto_id": {
+            "type": "integer",
+            "title": "Producto Id"
+          },
+          "cantidad": {
+            "anyOf": [
+              {
+                "type": "number",
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Cantidad"
+          },
+          "precio_unitario": {
+            "anyOf": [
+              {
+                "type": "number",
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Precio Unitario",
+            "description": "Si se omite se usa el precio de venta vigente del producto."
+          }
+        },
+        "type": "object",
+        "required": [
+          "producto_id",
+          "cantidad"
+        ],
+        "title": "VentaItemCreate",
+        "example": {
+          "cantidad": 2,
+          "producto_id": 1
+        }
+      },
+      "VentaItemOut": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "producto_id": {
+            "type": "integer",
+            "title": "Producto Id"
+          },
+          "producto_nombre": {
+            "type": "string",
+            "title": "Producto Nombre"
+          },
+          "producto_unidad_medida": {
+            "type": "string",
+            "title": "Producto Unidad Medida"
+          },
+          "cantidad": {
+            "type": "number",
+            "title": "Cantidad"
+          },
+          "precio_unitario": {
+            "type": "number",
+            "title": "Precio Unitario"
+          },
+          "iva_porcentaje": {
+            "type": "number",
+            "title": "Iva Porcentaje"
+          },
+          "subtotal": {
+            "type": "number",
+            "title": "Subtotal"
+          },
+          "descuento_monto": {
+            "type": "number",
+            "title": "Descuento Monto"
+          },
+          "base_imponible": {
+            "type": "number",
+            "title": "Base Imponible"
+          },
+          "iva_monto": {
+            "type": "number",
+            "title": "Iva Monto"
+          },
+          "total": {
+            "type": "number",
+            "title": "Total"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "producto_id",
+          "producto_nombre",
+          "producto_unidad_medida",
+          "cantidad",
+          "precio_unitario",
+          "iva_porcentaje",
+          "subtotal",
+          "descuento_monto",
+          "base_imponible",
+          "iva_monto",
+          "total"
+        ],
+        "title": "VentaItemOut"
+      },
+      "VentaOut": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "tipo_documento": {
+            "type": "string",
+            "title": "Tipo Documento"
+          },
+          "fecha": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Fecha"
+          },
+          "cliente_nombre": {
+            "type": "string",
+            "title": "Cliente Nombre"
+          },
+          "cliente_identificacion": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cliente Identificacion"
+          },
+          "cliente_telefono": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cliente Telefono"
+          },
+          "cliente_direccion": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cliente Direccion"
+          },
+          "subtotal": {
+            "type": "number",
+            "title": "Subtotal"
+          },
+          "descuento_porcentaje": {
+            "type": "number",
+            "title": "Descuento Porcentaje"
+          },
+          "descuento_monto": {
+            "type": "number",
+            "title": "Descuento Monto"
+          },
+          "base_imponible": {
+            "type": "number",
+            "title": "Base Imponible"
+          },
+          "iva_monto": {
+            "type": "number",
+            "title": "Iva Monto"
+          },
+          "total": {
+            "type": "number",
+            "title": "Total"
+          },
+          "numero_comprobante": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Numero Comprobante"
+          },
+          "clave_acceso": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Clave Acceso"
+          },
+          "estado_comprobante": {
+            "type": "string",
+            "title": "Estado Comprobante"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/VentaItemOut"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "creado_en": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Creado En"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "tipo_documento",
+          "fecha",
+          "cliente_nombre",
+          "cliente_identificacion",
+          "cliente_telefono",
+          "cliente_direccion",
+          "subtotal",
+          "descuento_porcentaje",
+          "descuento_monto",
+          "base_imponible",
+          "iva_monto",
+          "total",
+          "numero_comprobante",
+          "clave_acceso",
+          "estado_comprobante",
+          "items",
+          "creado_en"
+        ],
+        "title": "VentaOut"
+      },
+      "VentaResumenOut": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "tipo_documento": {
+            "type": "string",
+            "title": "Tipo Documento"
+          },
+          "fecha": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Fecha"
+          },
+          "cliente_nombre": {
+            "type": "string",
+            "title": "Cliente Nombre"
+          },
+          "numero_comprobante": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Numero Comprobante"
+          },
+          "total": {
+            "type": "number",
+            "title": "Total"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "tipo_documento",
+          "fecha",
+          "cliente_nombre",
+          "numero_comprobante",
+          "total"
+        ],
+        "title": "VentaResumenOut"
+      }
+    },
+    "securitySchemes": {
+      "HTTPBearer": {
+        "type": "http",
+        "description": "Token JWT obtenido en POST /auth/login",
+        "scheme": "bearer"
+      }
+    }
+  }
+}

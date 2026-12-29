@@ -1,0 +1,120 @@
+{
+ "experimento": "oe3-aux",
+ "agente": "ARQ",
+ "modelo": "deepseek-flash",
+ "caso": "tienda_mascotas",
+ "repeticion": 1,
+ "ensayo_id": "ens-f888265f83c3",
+ "version_entrada": "v5",
+ "hash_entrada": "d1d9a97d54650d0c38a893976fc615cc62e3799d2fd0416dc0fa2cb6bb4ba449",
+ "max_intentos": 3,
+ "prompt": {
+  "version": 1,
+  "estado": "publicada",
+  "hash": "8565671c99c160f51858b24c4c400acdfa9ec793bfea916cf4b73e353f719182"
+ },
+ "creado": "2026-11-10T22:27:03.942068+00:00",
+ "version_modelos": 5,
+ "version_precios": 2,
+ "instrumento_aceptacion": "deepseek-flash",
+ "fase": "oe3-aux",
+ "exploratorio": false,
+ "estado": "valido",
+ "intentos": 1,
+ "detalle_intentos": [
+  {
+   "intento": 1,
+   "desenlace": "valido",
+   "tokens": {
+    "input": 6311,
+    "output": 1501,
+    "total": 7812,
+    "cache_read": 1920
+   },
+   "segundos": 9.201,
+   "retroalimentacion": "",
+   "costo_usd": 0.00156501
+  }
+ ],
+ "tokens": {
+  "input": 6311,
+  "output": 1501,
+  "total": 7812,
+  "cache_read": 1920
+ },
+ "segundos": 9.205,
+ "costo_usd": 0.00156501,
+ "artefacto": {
+  "estilo_recomendado": "por_capas",
+  "justificacion": "Su sistema es pequeño y muy concreto: 4 entidades (categoría, producto, movimiento de mercadería y usuario), 22 operaciones y un único canal de entrada, la aplicación web que usan el dueño y la persona que atiende la tienda. La mayor parte del trabajo es registrar, consultar y modificar datos, y las reglas que de verdad importan —que el stock nunca quede negativo, que cada venta guarde el precio del momento, que un ajuste exija motivo y que un producto inactivo no admita movimientos— se resuelven bien en una capa de servicios colocada entre las pantallas y la base de datos. Por eso recomiendo la arquitectura por capas: le da todo lo que necesita con la menor cantidad de piezas posible, algo que pesa cuando quien va a mantener el sistema es un equipo pequeño. La arquitectura hexagonal sería la elección si el negocio fuera a crecer en complejidad —por ejemplo, si mañana necesitara una aplicación móvil, una caja conectada o una integración con un proveedor, o si las reglas de cálculo de ventas y devoluciones fueran a multiplicarse—, porque aislaría esas reglas y permitiría probarlas sin la base de datos. Hoy eso significaría más archivos, más indirecciones y más costo de mantenimiento sin un beneficio que se note en el día a día de la tienda. Si elige hexagonal, no se equivoca: gana preparación para el futuro, pero paga desde el primer día una complejidad que su operación actual no exige.",
+  "factores": [
+   {
+    "referencia": "RNF-03",
+    "observacion": "La fiabilidad exigida (stock siempre igual a la suma de movimientos, sin operaciones a medias) se garantiza con transacciones en la capa de servicios, sin necesidad de aislar el dominio en puertos y adaptadores.",
+    "favorece": "por_capas"
+   },
+   {
+    "referencia": "RNF-01",
+    "observacion": "La seguridad se concentra en autenticación y en restringir la administración de usuarios al dueño; es una preocupación transversal que se resuelve en la capa web y de servicios, no en un dominio rico.",
+    "favorece": "por_capas"
+   },
+   {
+    "referencia": "RN-07",
+    "observacion": "Impedir salidas por más unidades de las disponibles es una validación puntual sobre el stock del producto, fácil de ubicar en el servicio de movimientos sin capas adicionales.",
+    "favorece": "por_capas"
+   },
+   {
+    "referencia": "RN-08",
+    "observacion": "Guardar el precio vigente en cada salida es una regla de derivación simple que se resuelve al crear el movimiento; no justifica por sí sola una arquitectura hexagonal.",
+    "favorece": "por_capas"
+   },
+   {
+    "referencia": "stock_movement",
+    "observacion": "Toda la lógica de inventario gira en torno a una única entidad de movimientos con cuatro tipos; concentrarla en un servicio sobre el ORM es directo y suficiente.",
+    "favorece": "por_capas"
+   },
+   {
+    "referencia": "RN-09",
+    "observacion": "El cálculo del monto vendido por período y la separación de devoluciones son las reglas con más peso propio; aislarlas en el dominio facilitaría probarlas y cambiarlas, lo que es el principal argumento a favor de hexagonal.",
+    "favorece": "hexagonal"
+   },
+   {
+    "referencia": "RNF-04",
+    "observacion": "La rapidez en reportes con muchos movimientos acumulados se atiende mejor con consultas e índices sobre la base de datos que con una capa de dominio adicional.",
+    "favorece": "por_capas"
+   }
+  ],
+  "evaluaciones": [
+   {
+    "estilo": "por_capas",
+    "adecuacion": "alta",
+    "ventajas": [
+     "Con 4 entidades y 22 operaciones, el sistema se arma con rutas, servicios y modelos, sin archivos de intermediación que mantener.",
+     "Las validaciones de stock (RN-07), el precio guardado en la venta (RN-08) y el motivo obligatorio del ajuste (RN-11) quedan en un único servicio de movimientos, fácil de leer y corregir.",
+     "Los reportes de inventario y ventas (OP-15, OP-16) se resuelven con consultas directas sobre la base de datos, lo que ayuda a cumplir RNF-04.",
+     "Un equipo pequeño puede mantenerlo sin conocer patrones avanzados, algo relevante para una tienda con dos usuarios."
+    ],
+    "desventajas": [
+     "Las reglas de cálculo de ventas y devoluciones (RN-09, RN-10) quedan mezcladas con el acceso a datos, así que probarlas exige montar la base de datos.",
+     "Si mañana se añade otro canal (una app móvil o una caja integrada), habría que reutilizar los servicios con cuidado para no duplicar lógica.",
+     "Cambiar de base de datos o de framework web tocaría varias capas a la vez."
+    ]
+   },
+   {
+    "estilo": "hexagonal",
+    "adecuacion": "media",
+    "ventajas": [
+     "Permitiría probar aisladas las reglas de cálculo del reporte de ventas (RN-09, RN-10) y las validaciones de stock (RN-07) sin depender de la base de datos.",
+     "Dejaría preparado el sistema para añadir canales futuros, como una aplicación móvil o una integración con proveedores, sin tocar el dominio.",
+     "El historial de movimientos y la lógica de activación/inactivación de productos (RN-12) quedarían encapsulados en un dominio con transiciones claras."
+    ],
+    "desventajas": [
+     "Para 4 entidades y 22 operaciones, añade puertos, adaptadores y mapeos que multiplican los archivos sin un beneficio visible hoy.",
+     "Encarece el mantenimiento de un sistema que opera una sola tienda con dos usuarios y un único canal web (RNF-05).",
+     "La mayor parte de las operaciones son altas, consultas y modificaciones simples, donde el aislamiento del dominio aporta poco."
+    ]
+   }
+  ],
+  "estilo_elegido": null
+ }
+}

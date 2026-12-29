@@ -1,0 +1,115 @@
+{
+ "experimento": "oe3-aux",
+ "agente": "ARQ",
+ "modelo": "gpt-6.1-sol",
+ "caso": "farmacia",
+ "repeticion": 1,
+ "ensayo_id": "ens-91925cb29817",
+ "version_entrada": "v5",
+ "hash_entrada": "d84137818ea35723521d25b5f945896491a5f60a7f8dfc82f2f40a002afd8e57",
+ "max_intentos": 3,
+ "prompt": {
+  "version": 1,
+  "estado": "publicada",
+  "hash": "8565671c99c160f51858b24c4c400acdfa9ec793bfea916cf4b73e353f719182"
+ },
+ "creado": "2026-11-10T22:30:51.774511+00:00",
+ "version_modelos": 5,
+ "version_precios": 2,
+ "instrumento_aceptacion": "deepseek-flash",
+ "fase": "oe3-aux",
+ "exploratorio": false,
+ "estado": "valido",
+ "intentos": 1,
+ "detalle_intentos": [
+  {
+   "intento": 1,
+   "desenlace": "valido",
+   "tokens": {
+    "input": 6892,
+    "output": 932,
+    "total": 7824,
+    "cache_read": 1525,
+    "cache_creation": 5364
+   },
+   "segundos": 17.666,
+   "retroalimentacion": "",
+   "costo_usd": 0.0202065
+  }
+ ],
+ "tokens": {
+  "input": 6892,
+  "output": 932,
+  "total": 7824,
+  "cache_read": 1525,
+  "cache_creation": 5364
+ },
+ "segundos": 17.67,
+ "costo_usd": 0.0202065,
+ "artefacto": {
+  "estilo_recomendado": "hexagonal",
+  "justificacion": "Recomiendo la arquitectura hexagonal porque esta farmacia no solo necesita registrar datos: debe decidir qué lotes pueden venderse, repartir una venta entre lotes según su caducidad y mantener coherentes ventas, facturas y existencias. Con 10 entidades, 32 operaciones y 22 reglas, conviene separar esas decisiones para probarlas sin depender de la base de datos. La opción por capas permitiría construir más directamente los registros de medicamentos, proveedores y clientes, y encaja con el único canal web previsto; sin embargo, dejaría las reglas más delicadas cerca del acceso a datos. La separación hexagonal compensa en el núcleo de ventas e inventario, aunque añade archivos e interfaces. No hace falta convertirla en servicios separados ni prever integraciones inexistentes. En cualquiera de las dos opciones, evitar registros a medias exige transacciones y control de concurrencia: el estilo por sí solo no lo garantiza.",
+  "factores": [
+   {
+    "referencia": "RN-16",
+    "observacion": "Repartir una venta entre varios lotes por orden de caducidad merece pruebas aisladas con distintas existencias y fechas.",
+    "favorece": "hexagonal"
+   },
+   {
+    "referencia": "RN-15",
+    "observacion": "La disponibilidad y la caducidad deben validarse conjuntamente antes de descontar existencias.",
+    "favorece": "hexagonal"
+   },
+   {
+    "referencia": "RNF-04",
+    "observacion": "Separar la coordinación de ventas y compras del almacenamiento permite explicitar y probar el límite transaccional; el adaptador debe garantizar su ejecución atómica.",
+    "favorece": "hexagonal"
+   },
+   {
+    "referencia": "RN-02",
+    "observacion": "Conservar el precio aplicado a cada venta requiere una regla explícita que pueda probarse frente a cambios posteriores del medicamento.",
+    "favorece": "hexagonal"
+   },
+   {
+    "referencia": "RF-01",
+    "observacion": "Las altas, consultas, modificaciones y bajas de medicamentos se resuelven directamente por capas, con menos interfaces.",
+    "favorece": "por_capas"
+   },
+   {
+    "referencia": "RNF-05",
+    "observacion": "El canal requerido es el navegador web; no hay otros canales declarados que justifiquen adaptadores de entrada adicionales.",
+    "favorece": "por_capas"
+   }
+  ],
+  "evaluaciones": [
+   {
+    "estilo": "por_capas",
+    "adecuacion": "media",
+    "ventajas": [
+     "Reduce el trabajo inicial de los registros de medicamentos, proveedores, clientes y usuarios.",
+     "Permite implementar ventas y compras con transacciones directas sobre el ORM, sin interfaces intermedias.",
+     "Encaja con una aplicación web de mostrador sin otros canales declarados."
+    ],
+    "desventajas": [
+     "Al quedar las reglas cerca del ORM, probar caducidades y reparto entre lotes puede requerir preparar más datos en la base.",
+     "Los cambios en la selección de lotes pueden quedar entremezclados con consultas y actualizaciones de existencias."
+    ]
+   },
+   {
+    "estilo": "hexagonal",
+    "adecuacion": "alta",
+    "ventajas": [
+     "Permite probar sin base de datos el rechazo de ventas y el reparto de cantidades entre lotes por caducidad.",
+     "Separa los cálculos de totales y la conservación del precio vendido de los modelos de almacenamiento.",
+     "Hace explícita la coordinación de venta, descuento de existencias y generación de factura, facilitando comprobar sus resultados y fallos."
+    ],
+    "desventajas": [
+     "Añade interfaces, adaptadores y conversiones para registros sencillos como proveedores y clientes.",
+     "Requiere pruebas de integración adicionales para verificar transacciones y ventas simultáneas sobre los mismos lotes.",
+     "La posibilidad de incorporar otros canales o cambiar la persistencia no aporta un beneficio inmediato declarado."
+    ]
+   }
+  ],
+  "estilo_elegido": null
+ }
+}

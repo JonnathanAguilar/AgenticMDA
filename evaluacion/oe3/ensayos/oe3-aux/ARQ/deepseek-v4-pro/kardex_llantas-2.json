@@ -1,0 +1,100 @@
+{
+ "experimento": "oe3-aux",
+ "agente": "ARQ",
+ "modelo": "deepseek-v4-pro",
+ "caso": "kardex_llantas",
+ "repeticion": 2,
+ "ensayo_id": "ens-a55494035aa2",
+ "version_entrada": "v5",
+ "hash_entrada": "72955f3ae7a34d025202066a385ee9487dabf9281a368a7c1a5e0cd3215f161f",
+ "max_intentos": 3,
+ "prompt": {
+  "version": 1,
+  "estado": "publicada",
+  "hash": "8565671c99c160f51858b24c4c400acdfa9ec793bfea916cf4b73e353f719182"
+ },
+ "creado": "2026-11-10T22:34:27.227868+00:00",
+ "version_modelos": 5,
+ "version_precios": 2,
+ "instrumento_aceptacion": "deepseek-flash",
+ "fase": "oe3-aux",
+ "exploratorio": false,
+ "estado": "valido",
+ "intentos": 1,
+ "detalle_intentos": [
+  {
+   "intento": 1,
+   "desenlace": "valido",
+   "tokens": {
+    "input": 7247,
+    "output": 1021,
+    "total": 8268,
+    "cache_read": 7168
+   },
+   "segundos": 8.518,
+   "retroalimentacion": "",
+   "costo_usd": 0.002231416
+  }
+ ],
+ "tokens": {
+  "input": 7247,
+  "output": 1021,
+  "total": 8268,
+  "cache_read": 7168
+ },
+ "segundos": 8.526,
+ "costo_usd": 0.002231416,
+ "artefacto": {
+  "estilo_recomendado": "hexagonal",
+  "justificacion": "Este sistema no es un simple registro de datos: su corazón es el kardex y la valoración por costo promedio ponderado. Cada compra recalcula el costo promedio de la llanta, cada venta sale a ese costo vigente, y cada movimiento debe dejar un saldo en cantidad y en valor correcto (RN-07, RN-08). Además, los movimientos no se editan ni se borran, solo se compensan con ajustes (RN-09), y hay validaciones cruzadas como no vender más de lo que hay en existencia (RN-04) o que un ajuste de salida no deje existencia negativa (RN-11). Esas reglas tienen peso propio y conviene tenerlas aisladas de la base de datos para poder probarlas sin montar toda la aplicación, y para que un error de cálculo no se mezcle con el código de guardar datos. Por eso recomiendo la arquitectura hexagonal: el dominio del inventario queda protegido y fácil de probar. El costo es más archivos y algo más de trabajo inicial, pero en un negocio donde un cálculo mal hecho significa inventario mal valorado, ese costo se justifica. Si eligieras por capas, ganarías simplicidad y menos código, pero cederías la facilidad de probar las reglas de costo y de cambiar la persistencia o añadir canales sin tocar el dominio.",
+  "factores": [
+   {
+    "referencia": "RN-07",
+    "observacion": "El costo promedio ponderado es una regla de cálculo central que conviene aislar y probar sin depender de la base de datos, lo que favorece la arquitectura hexagonal.",
+    "favorece": "hexagonal"
+   },
+   {
+    "referencia": "RN-09",
+    "observacion": "Los movimientos no se editan ni se borran y se compensan con ajustes: una lógica de negocio con peso propio que merece estar aislada del acceso a datos.",
+    "favorece": "hexagonal"
+   },
+   {
+    "referencia": "RNF-03",
+    "observacion": "La fiabilidad exige no perder ni alterar movimientos y no dejar ventas o compras a medias; aislar el dominio facilita garantizar y probar esa integridad.",
+    "favorece": "hexagonal"
+   },
+   {
+    "referencia": "RNF-01",
+    "observacion": "Con solo 2-3 usuarios y 200 productos, el desempeño no exige una arquitectura compleja; la simplicidad de capas bastaría para responder con agilidad.",
+    "favorece": "por_capas"
+   }
+  ],
+  "evaluaciones": [
+   {
+    "estilo": "por_capas",
+    "adecuacion": "media",
+    "ventajas": [
+     "Menos archivos y menos indirecciones: con 12 entidades y 36 operaciones mayormente CRUD, se construye y se entiende más rápido.",
+     "El volumen real (2-3 usuarios, 200 productos) no exige una estructura más compleja para responder con agilidad (RNF-01)."
+    ],
+    "desventajas": [
+     "Las reglas de costo promedio (RN-07, RN-08) y de no-edición de movimientos (RN-09) quedarían mezcladas con el acceso a datos, más difíciles de probar aisladas.",
+     "Si mañana se quiere cambiar la persistencia o añadir otro canal, habría que tocar la lógica de negocio."
+    ]
+   },
+   {
+    "estilo": "hexagonal",
+    "adecuacion": "alta",
+    "ventajas": [
+     "Aísla el cálculo del costo promedio ponderado y las validaciones de existencia (RN-04, RN-07, RN-08, RN-11) para probarlas sin la base de datos.",
+     "Protege la regla de movimientos inmutables compensados por ajustes (RN-09) y la trazabilidad por usuario (RN-13), centrales para la fiabilidad (RNF-03)."
+    ],
+    "desventajas": [
+     "Más archivos e indirecciones que por capas, lo que encarece el arranque para un sistema de tamaño moderado.",
+     "Para operaciones puramente CRUD (clientes, proveedores, roles) la separación en puertos y adaptadores añade ceremonia sin beneficio directo."
+    ]
+   }
+  ],
+  "estilo_elegido": null
+ }
+}

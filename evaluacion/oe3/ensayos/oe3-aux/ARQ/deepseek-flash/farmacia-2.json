@@ -1,0 +1,115 @@
+{
+ "experimento": "oe3-aux",
+ "agente": "ARQ",
+ "modelo": "deepseek-flash",
+ "caso": "farmacia",
+ "repeticion": 2,
+ "ensayo_id": "ens-727fceadb9ce",
+ "version_entrada": "v5",
+ "hash_entrada": "d84137818ea35723521d25b5f945896491a5f60a7f8dfc82f2f40a002afd8e57",
+ "max_intentos": 3,
+ "prompt": {
+  "version": 1,
+  "estado": "publicada",
+  "hash": "8565671c99c160f51858b24c4c400acdfa9ec793bfea916cf4b73e353f719182"
+ },
+ "creado": "2026-11-10T22:36:05.027046+00:00",
+ "version_modelos": 5,
+ "version_precios": 2,
+ "instrumento_aceptacion": "deepseek-flash",
+ "fase": "oe3-aux",
+ "exploratorio": false,
+ "estado": "valido",
+ "intentos": 1,
+ "detalle_intentos": [
+  {
+   "intento": 1,
+   "desenlace": "valido",
+   "tokens": {
+    "input": 7735,
+    "output": 1420,
+    "total": 9155,
+    "cache_read": 7552
+   },
+   "segundos": 8.544,
+   "retroalimentacion": "",
+   "costo_usd": 0.000902106
+  }
+ ],
+ "tokens": {
+  "input": 7735,
+  "output": 1420,
+  "total": 9155,
+  "cache_read": 7552
+ },
+ "segundos": 8.55,
+ "costo_usd": 0.000902106,
+ "artefacto": {
+  "estilo_recomendado": "hexagonal",
+  "justificacion": "Le recomiendo la arquitectura hexagonal (puertos y adaptadores) para su farmacia, aunque es cierto que cuesta más archivos que la arquitectura por capas. La razón es que su sistema no es un simple registro de datos: el corazón del negocio está en las reglas de venta e inventario. Al vender hay que comprobar existencia total, rechazar lotes caducados, calcular el total y descontar primero del lote que caduca antes, repartiendo el resto entre lotes posteriores (RN-15, RN-16, RN-14). Ese conjunto de cálculos y validaciones cruzadas, con 22 reglas de negocio y 5 de cálculo, es exactamente lo que conviene tener aislado y probado por separado, sin depender de la base de datos ni de la pantalla web. Con la arquitectura por capas esas reglas quedarían mezcladas con el acceso a datos y con las rutas HTTP, y cada cambio de precio, de lote o de facturación obligaría a tocar código sensible en varios sitios, con riesgo de que una venta quede mal descontada. Además, su requisito de fiabilidad (RNF-04: que ventas, compras y movimientos de existencia no queden a medias) se controla mejor cuando el caso de uso de venta es una unidad clara y probada. Lo que cedería si eligiera por capas es esa protección: ganaría simplicidad inicial y menos archivos, pero pagaría con pruebas más difíciles y con más riesgo al cambiar reglas. No le propongo hexagonal por moda: con 10 entidades y 32 operaciones el tamaño es contenido, y el aislamiento se concentra en las operaciones de venta, compra y facturación, no en todo el CRUD.",
+  "factores": [
+   {
+    "referencia": "RN-16",
+    "observacion": "El descuento por lote que caduca antes, con reparto al siguiente lote, es un cálculo con estados y transiciones que conviene probar aislado de la base de datos.",
+    "favorece": "hexagonal"
+   },
+   {
+    "referencia": "RN-15",
+    "observacion": "Las tres condiciones de rechazo de venta (sin existencia, cantidad excesiva, lote caducado) son validaciones cruzadas entre producto, lote y línea de venta que pesan en el dominio.",
+    "favorece": "hexagonal"
+   },
+   {
+    "referencia": "RNF-04",
+    "observacion": "Que ventas, compras y movimientos de existencia no queden a medias exige que el caso de uso de venta sea una unidad controlada y verificable, no lógica dispersa entre rutas y ORM.",
+    "favorece": "hexagonal"
+   },
+   {
+    "referencia": "OP-19",
+    "observacion": "register_sale concentra cuatro precondiciones y es la operación más crítica del mostrador; aislarla como caso de uso facilita probarla y cambiarla sin tocar la persistencia.",
+    "favorece": "hexagonal"
+   },
+   {
+    "referencia": "RNF-02",
+    "observacion": "La carga es de dos o tres personas a la vez: no exige una arquitectura distribuida, lo que descarta complejidad adicional y deja la decisión entre capas y hexagonal.",
+    "favorece": "por_capas"
+   },
+   {
+    "referencia": "RNF-05",
+    "observacion": "Un único canal de entrada, el navegador web, reduce la necesidad de múltiples adaptadores de entrada que justificarían hexagonal en otros casos.",
+    "favorece": "por_capas"
+   }
+  ],
+  "evaluaciones": [
+   {
+    "estilo": "por_capas",
+    "adecuacion": "media",
+    "ventajas": [
+     "Menos archivos y menos indirecciones: el CRUD de product, supplier, customer y user (OP-05 a OP-16) se resuelve rápido.",
+     "Un solo canal de entrada (navegador, RNF-05) encaja con rutas HTTP, servicios y modelos ORM sin capas adicionales.",
+     "Puesta en marcha más barata para una PYME con 10 entidades y 32 operaciones."
+    ],
+    "desventajas": [
+     "Las reglas de venta e inventario (RN-14, RN-15, RN-16) quedan mezcladas con el acceso a datos, difíciles de probar sin base de datos.",
+     "Un cambio en el descuento por lote o en el cálculo del total obliga a tocar servicios que también manejan persistencia, con riesgo de romper ventas ya registradas.",
+     "El requisito de fiabilidad RNF-04 depende de que cada servicio recuerde gestionar la transacción completa de la venta."
+    ]
+   },
+   {
+    "estilo": "hexagonal",
+    "adecuacion": "alta",
+    "ventajas": [
+     "El dominio de venta, compra y facturación (RN-10, RN-14, RN-16, RN-17) se prueba aislado, sin base de datos ni navegador.",
+     "register_sale (OP-19) y register_purchase (OP-17) quedan como casos de uso claros con sus precondiciones y su transacción, apoyando RNF-04.",
+     "Si mañana se añade otro canal (por ejemplo, una integración con proveedores o una app de mostrador), el dominio no se toca.",
+     "Cambiar la persistencia o el motor de base de datos no afecta a las reglas de negocio."
+    ],
+    "desventajas": [
+     "Más archivos e indirecciones: el CRUD sencillo de supplier, customer y user requiere puertos y adaptadores que no aportan lógica.",
+     "Mayor esfuerzo inicial de diseño y de formación para un equipo pequeño de farmacia.",
+     "Riesgo de sobrediseño si se aplica el aislamiento a las entidades puramente de registro en lugar de concentrarlo en venta, compra y facturación."
+    ]
+   }
+  ],
+  "estilo_elegido": null
+ }
+}

@@ -1,0 +1,125 @@
+{
+ "experimento": "oe3-aux",
+ "agente": "ARQ",
+ "modelo": "deepseek-flash",
+ "caso": "tienda_mascotas",
+ "repeticion": 3,
+ "ensayo_id": "ens-03d067f316f8",
+ "version_entrada": "v5",
+ "hash_entrada": "d1d9a97d54650d0c38a893976fc615cc62e3799d2fd0416dc0fa2cb6bb4ba449",
+ "max_intentos": 3,
+ "prompt": {
+  "version": 1,
+  "estado": "publicada",
+  "hash": "8565671c99c160f51858b24c4c400acdfa9ec793bfea916cf4b73e353f719182"
+ },
+ "creado": "2026-11-10T22:37:51.506040+00:00",
+ "version_modelos": 5,
+ "version_precios": 2,
+ "instrumento_aceptacion": "deepseek-flash",
+ "fase": "oe3-aux",
+ "exploratorio": false,
+ "estado": "valido",
+ "intentos": 1,
+ "detalle_intentos": [
+  {
+   "intento": 1,
+   "desenlace": "valido",
+   "tokens": {
+    "input": 6311,
+    "output": 1451,
+    "total": 7762,
+    "cache_read": 6144
+   },
+   "segundos": 8.448,
+   "retroalimentacion": "",
+   "costo_usd": 0.000914082
+  }
+ ],
+ "tokens": {
+  "input": 6311,
+  "output": 1451,
+  "total": 7762,
+  "cache_read": 6144
+ },
+ "segundos": 8.456,
+ "costo_usd": 0.000914082,
+ "artefacto": {
+  "estilo_recomendado": "hexagonal",
+  "justificacion": "Le recomiendo la arquitectura hexagonal (puertos y adaptadores) para su sistema de inventario y ventas. Aunque el sistema es pequeño en entidades (4) y tiene un solo canal de entrada (la aplicación web), lo que de verdad pesa aquí es la cantidad y la importancia de las reglas del negocio: 16 reglas, de las cuales 10 son validaciones y restricciones y 2 son cálculos. Su negocio no es un simple \"guarde y consulte\": la existencia nunca puede quedar negativa, solo cambia por movimientos y no a mano, cada venta congela el precio del momento, los ajustes exigen motivo, un producto inactivo no admite movimientos pero sigue en los reportes, y el reporte de ventas suma cantidades por precio guardado y muestra las devoluciones aparte. Ese conjunto de reglas es exactamente lo que conviene tener aislado y probado por sí solo, sin depender de la base de datos ni de la pantalla web. Con la arquitectura por capas esas reglas quedarían mezcladas con el acceso a datos y con las rutas HTTP, y cada cambio o corrección futura obligaría a tocar y volver a probar todo junto. Además, su requisito de fiabilidad (RNF-03: que el stock coincida siempre con la suma de movimientos y que ninguna operación quede a medias) se defiende mejor cuando la lógica que decide el movimiento está en un único lugar protegido. El costo que asume al elegir hexagonal es más archivos e indirecciones: para 22 operaciones sobre 4 entidades es un poco más de trabajo inicial. Si prefiere la alternativa por capas, ganaría simplicidad y velocidad para arrancar, pero cedería la facilidad de probar y cambiar esas reglas de inventario y ventas sin riesgo, y cualquier futura integración (por ejemplo, una caja o un lector de códigos) tocaría el núcleo del sistema.",
+  "factores": [
+   {
+    "referencia": "RN-07",
+    "observacion": "Impedir que la existencia quede negativa es una regla de negocio crítica que conviene probar aislada de la base de datos y de la web.",
+    "favorece": "hexagonal"
+   },
+   {
+    "referencia": "RN-08",
+    "observacion": "Congelar el precio vigente en cada salida por venta es una regla con peso propio que debe vivir en el dominio, no dispersa en servicios de datos.",
+    "favorece": "hexagonal"
+   },
+   {
+    "referencia": "RN-09",
+    "observacion": "El cálculo del monto vendido por suma de cantidad por precio guardado es lógica de negocio que se beneficia de estar aislada y testeable.",
+    "favorece": "hexagonal"
+   },
+   {
+    "referencia": "RNF-03",
+    "observacion": "La fiabilidad exigida (stock siempre igual a la suma de movimientos, sin operaciones a medias) se protege mejor con la lógica de movimientos concentrada en el dominio.",
+    "favorece": "hexagonal"
+   },
+   {
+    "referencia": "RNF-01",
+    "observacion": "La seguridad y la separación de tareas por rol (solo el dueño administra usuarios) se implementan como reglas de caso de uso independientes del framework web.",
+    "favorece": "hexagonal"
+   },
+   {
+    "referencia": "stock_movement",
+    "observacion": "La entidad de movimientos concentra las reglas de entrada, salida, devolución y ajuste; aislarla facilita probar cada tipo sin base de datos.",
+    "favorece": "hexagonal"
+   },
+   {
+    "referencia": "RNF-05",
+    "observacion": "El sistema se usa solo como aplicación web, un único canal de entrada, lo que reduce el beneficio de la flexibilidad de canales de hexagonal.",
+    "favorece": "por_capas"
+   },
+   {
+    "referencia": "OP-02",
+    "observacion": "Operaciones simples de listado y consulta como listar categorías no aportan lógica que justifique capas adicionales.",
+    "favorece": "por_capas"
+   }
+  ],
+  "evaluaciones": [
+   {
+    "estilo": "por_capas",
+    "adecuacion": "media",
+    "ventajas": [
+     "Arranque más rápido y menos archivos para las 22 operaciones sobre 4 entidades.",
+     "Estructura directa rutas-servicios-modelos fácil de entender para un equipo pequeño.",
+     "Suficiente para las operaciones de catálogo y usuarios, que son altas, bajas y consultas sencillas."
+    ],
+    "desventajas": [
+     "Las 16 reglas de negocio (stock no negativo, precio congelado, ajuste con motivo) quedarían mezcladas con el acceso a datos y más difíciles de probar por separado.",
+     "Un cambio en las reglas de movimientos obligaría a tocar y reprobar servicios que también manejan la base de datos.",
+     "Añadir más adelante otra entrada (caja, lector de códigos) tocaría el núcleo del sistema."
+    ]
+   },
+   {
+    "estilo": "hexagonal",
+    "adecuacion": "alta",
+    "ventajas": [
+     "Aísla y permite probar sin base de datos las reglas críticas de inventario y ventas (RN-07, RN-08, RN-09, RN-11).",
+     "Protege la fiabilidad exigida en RNF-03 al concentrar la lógica de movimientos en un único dominio.",
+     "Facilita cambiar la persistencia o añadir canales futuros sin tocar las reglas del negocio.",
+     "La seguridad por rol de RNF-01 se implementa como casos de uso claros y verificables."
+    ],
+    "desventajas": [
+     "Más archivos e indirecciones para un sistema de solo 4 entidades y 22 operaciones.",
+     "Mayor esfuerzo inicial de diseño frente a la simplicidad de un CRUD por capas.",
+     "Para las operaciones puramente de consulta (listados, reportes) añade ceremonia sin mucho beneficio."
+    ]
+   }
+  ],
+  "estilo_elegido": null
+ }
+}

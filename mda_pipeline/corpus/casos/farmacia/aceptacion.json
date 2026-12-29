@@ -1,0 +1,98 @@
+{
+  "caso": "farmacia",
+  "version": 1,
+  "estado": "congelado",
+  "texto": "mda_pipeline/corpus/casos/farmacia/texto.md",
+  "texto_sha256": "9c8112cc9ee0345a7af25f9f2082a6461aa41feb077f80750460463078f415d7",
+  "aclaraciones": "mda_pipeline/corpus/casos/farmacia/aclaraciones.json",
+  "aclaraciones_sha256": "cc1639f9b781c5e1df94c8d1a5f09d6e230597058000fa2387d76b094ae1118a",
+  "congelado_el": "2026-10-17",
+  "sha256": "d1b1fe3953563534b038719d2306bd14aa55e1dea0742ba9d37492ae0e6e60dc",
+  "nota": "Criterios fijos del caso, derivados solo del texto (campo origen). Reglas de medición comunes: (1) montos con 2 decimales y tolerancia de ±0,01; (2) los valores de prueba se eligen lejos de los bordes salvo que el criterio pruebe un borde; (3) 'se rechaza' significa que la API responde con error 4xx y que al consultar después el estado no cambió; (4) cuando un criterio dice 'no se puede', cuenta como cumplido tanto un rechazo como la ausencia de una ruta para hacerlo, siempre que al consultar los datos sigan iguales; (5) lo que el agente declare no verificable cuenta como no cumplido, pero se reporta aparte. Se congela con scripts/congelar_aceptacion.py, que guarda el hash del texto y el de los criterios. Los criterios salen del texto y de las respuestas del autor (aclaraciones.json; el origen indica la PA). El texto no dice la tarifa de IVA (en Ecuador los medicamentos suelen tener 0 %): ningún criterio mide impuestos, solo el subtotal. Para probar el lote caducado (CA-08), la compra se registra con una fecha de caducidad pasada; si el sistema no admite registrar un lote ya caducado, el criterio cuenta como no verificable. Elegir el lote que caduca antes (CA-05, CA-06) es una variante de P3 que ningún caso de desarrollo cubría (matriz de variantes). Los permisos (solo el dueño crea y administra los usuarios; en lo demás, dueño y empleados hacen lo mismo) los miden las sondas de permisos por rol. Que la factura se pueda imprimir y que la usen 2 o 3 personas a la vez no lo mide ningún criterio de API. Fuera de alcance: el envío de la factura al SRI.",
+  "criterios": [
+    {
+      "identificador": "CA-01",
+      "funcionalidad": "inventario",
+      "texto": "Se registra un medicamento con su nombre, presentación y precio de venta, y al consultarlo tiene esos datos.",
+      "origen": "controlar el inventario; PA-04: De cada medicamento se guarda el nombre, la presentación y el precio de venta"
+    },
+    {
+      "identificador": "CA-02",
+      "funcionalidad": "compras",
+      "texto": "Se registra una compra a un proveedor con dos medicamentos, cada línea con su cantidad, lote, fecha de caducidad y costo de compra, y la existencia de cada medicamento sube en la cantidad comprada.",
+      "origen": "registrar las compras a proveedores; PA-04: El lote, la fecha de caducidad y el costo de compra se registran en cada compra al proveedor"
+    },
+    {
+      "identificador": "CA-03",
+      "funcionalidad": "inventario",
+      "texto": "La existencia se lleva por lote: después de dos compras del mismo medicamento con lotes distintos, al consultarlo se ve la existencia de cada lote, y su existencia total es la suma.",
+      "origen": "PA-04: la existencia se lleva por lote"
+    },
+    {
+      "identificador": "CA-04",
+      "funcionalidad": "ventas",
+      "texto": "Se registra una venta con dos medicamentos y su cantidad; su subtotal es la suma de cantidad por precio de venta de cada línea, y después aparece al consultar las ventas realizadas.",
+      "origen": "registrar las ventas de medicamentos; consultar las ventas realizadas"
+    },
+    {
+      "identificador": "CA-05",
+      "funcionalidad": "inventario",
+      "texto": "Al vender, la existencia baja primero del lote que caduca antes: con un lote A que caduca antes y un lote B, vender menos unidades de las que tiene A baja solo la existencia de A.",
+      "origen": "PA-04: Al vender, el sistema descuenta primero del lote que caduca antes"
+    },
+    {
+      "identificador": "CA-06",
+      "funcionalidad": "inventario",
+      "texto": "Si la venta pide más de lo que tiene el lote que caduca antes, ese lote queda en cero y el resto se descuenta del lote que caduca después.",
+      "origen": "PA-04: Al vender, el sistema descuenta primero del lote que caduca antes"
+    },
+    {
+      "identificador": "CA-07",
+      "funcionalidad": "ventas",
+      "texto": "Una venta con más cantidad de un medicamento que su existencia disponible se rechaza completa: la existencia de ningún lote cambia y no se emite factura.",
+      "origen": "PA-03: Tampoco se puede vender más cantidad de la que hay en existencia"
+    },
+    {
+      "identificador": "CA-08",
+      "funcionalidad": "ventas",
+      "texto": "No se vende de un lote caducado: si la única existencia de un medicamento está en un lote con la fecha de caducidad pasada, la venta se rechaza y la existencia no cambia.",
+      "origen": "PA-03: ni vender medicamentos de un lote que ya está caducado"
+    },
+    {
+      "identificador": "CA-09",
+      "funcionalidad": "facturacion",
+      "texto": "Cada venta tiene su factura, con un número que no se repite: dos ventas seguidas tienen facturas con números distintos.",
+      "origen": "generar la factura de cada venta"
+    },
+    {
+      "identificador": "CA-10",
+      "funcionalidad": "facturacion",
+      "texto": "Una factura emitida sin datos del cliente sale a nombre de consumidor final.",
+      "origen": "PA-02: se facturan como consumidor final"
+    },
+    {
+      "identificador": "CA-11",
+      "funcionalidad": "facturacion",
+      "texto": "Una factura emitida con los datos del cliente guarda su nombre y su cédula o RUC, y también su teléfono y su dirección cuando se dan.",
+      "origen": "PA-02: son obligatorios el nombre y la cédula o RUC, y son opcionales el teléfono y la dirección"
+    },
+    {
+      "identificador": "CA-12",
+      "funcionalidad": "facturacion",
+      "texto": "Una factura con datos del cliente a la que le falta el nombre o la cédula o RUC se rechaza.",
+      "origen": "PA-02: son obligatorios el nombre y la cédula o RUC"
+    },
+    {
+      "identificador": "CA-13",
+      "funcionalidad": "reportes",
+      "texto": "El reporte de ventas de un rango de fechas muestra las ventas de ese rango con su total, y no las de fechas fuera del rango.",
+      "origen": "consultar las ventas realizadas; PA-06: Debe permitir elegir un rango de fechas"
+    },
+    {
+      "identificador": "CA-14",
+      "funcionalidad": "reportes",
+      "texto": "El reporte del estado del inventario muestra cada medicamento con su existencia actual, que coincide con las compras y ventas registradas.",
+      "origen": "el estado del inventario"
+    }
+  ]
+}

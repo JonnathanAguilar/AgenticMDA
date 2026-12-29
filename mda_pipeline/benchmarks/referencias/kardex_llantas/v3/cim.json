@@ -1,0 +1,730 @@
+{
+  "actores": [
+    {
+      "descripcion": "Propietario del negocio de venta de llantas; usa el sistema para controlar el inventario, crear los usuarios de los vendedores y corregir movimientos con ajustes.",
+      "identificador": "owner",
+      "nombre": "Dueño",
+      "responsabilidades": [
+        "Registrar compras de llantas con su costo unitario",
+        "Registrar ventas de llantas",
+        "Consultar el kardex de cada llanta",
+        "Registrar ajustes de entrada o de salida con su motivo",
+        "Crear los usuarios de los vendedores y asignarles sus permisos",
+        "Consultar los reportes de inventario, de ventas y de compras",
+        "Mantener el catálogo de llantas y actualizar sus datos y precios"
+      ]
+    },
+    {
+      "descripcion": "Persona que atiende la venta y la reposición de mercadería; usa el sistema para registrar ventas y compras y consultar el kardex, sin poder crear usuarios ni registrar ajustes.",
+      "identificador": "salesperson",
+      "nombre": "Vendedor",
+      "responsabilidades": [
+        "Registrar ventas de llantas",
+        "Registrar compras de llantas con su costo unitario",
+        "Consultar el kardex de cada llanta",
+        "Consultar los reportes de inventario, de ventas y de compras",
+        "Consultar los datos y la existencia de una llanta por su código"
+      ]
+    }
+  ],
+  "dominio": "kardex de inventario para distribuidora de llantas",
+  "fuera_de_alcance": [
+    {
+      "alternativa": "El sistema lleva el kardex de cada llanta con cantidades, costos y saldos en cantidad y en valor, que sirve de base para la contabilidad que se lleva aparte.",
+      "categoria": "otra_funcionalidad",
+      "cita": "implementar un Kardex de inventario para llevar de mejor manera la contabilidad",
+      "identificador": "FA-01",
+      "motivo": "La contabilidad formal (asientos, balances, libros) no forma parte de este sistema; el kardex con cantidades y valores sí se incluye."
+    }
+  ],
+  "glosario": [
+    {
+      "definicion": "Cada artículo que el negocio importa y distribuye, identificado por un código único y descrito por su marca, descripción, medida, modelo, precio de compra y precio de venta.",
+      "identificador": "product",
+      "sinonimos": [
+        "producto",
+        "artículo",
+        "código"
+      ],
+      "termino": "Llanta"
+    },
+    {
+      "definicion": "Transacción por la que ingresa mercadería al inventario, registrada con la cantidad y el costo unitario de cada llanta comprada.",
+      "identificador": "purchase",
+      "sinonimos": [
+        "entrada de mercadería",
+        "ingreso"
+      ],
+      "termino": "Compra"
+    },
+    {
+      "definicion": "Cada renglón de una compra: la llanta comprada, la cantidad y el costo unitario al que ingresa.",
+      "identificador": "purchase_line",
+      "sinonimos": [
+        "detalle de compra"
+      ],
+      "termino": "Línea de compra"
+    },
+    {
+      "definicion": "Transacción por la que sale mercadería del inventario hacia un cliente, registrada con la cantidad de cada llanta vendida y el precio de venta vigente al momento de la venta.",
+      "identificador": "sale",
+      "sinonimos": [
+        "salida de mercadería",
+        "despacho"
+      ],
+      "termino": "Venta"
+    },
+    {
+      "definicion": "Cada renglón de una venta: la llanta vendida, la cantidad y el precio de venta con el que se hizo la venta.",
+      "identificador": "sale_line",
+      "sinonimos": [
+        "detalle de venta"
+      ],
+      "termino": "Línea de venta"
+    },
+    {
+      "definicion": "Movimiento de entrada o de salida que el dueño registra para compensar un movimiento mal registrado, siempre con el motivo que lo justifica.",
+      "identificador": "adjustment",
+      "sinonimos": [
+        "ajuste de inventario",
+        "corrección"
+      ],
+      "termino": "Ajuste"
+    },
+    {
+      "definicion": "Cada registro del historial de una llanta: una compra, una venta o un ajuste, con su cantidad, su costo, el saldo en cantidad y el saldo en valor después del movimiento.",
+      "identificador": "kardex_entry",
+      "sinonimos": [
+        "movimiento",
+        "registro de kardex"
+      ],
+      "termino": "Movimiento de kardex"
+    },
+    {
+      "definicion": "Historial de movimientos de una llanta, en orden, con la cantidad y el costo de cada movimiento y el saldo en cantidad y en valor después de cada uno.",
+      "identificador": "kardex",
+      "sinonimos": [
+        "tarjeta de control",
+        "historial de inventario"
+      ],
+      "termino": "Kardex"
+    },
+    {
+      "definicion": "Cantidad de unidades de una llanta que el negocio tiene disponible en un momento dado; es el saldo en cantidad del kardex.",
+      "identificador": "stock",
+      "sinonimos": [
+        "saldo en cantidad",
+        "disponible"
+      ],
+      "termino": "Existencia"
+    },
+    {
+      "definicion": "Costo unitario vigente de una llanta, recalculado en cada compra incluyendo la cantidad y el costo de esa compra; es el costo al que salen las ventas y con el que se valora el saldo.",
+      "identificador": "weighted_average_cost",
+      "sinonimos": [
+        "costo promedio",
+        "promedio ponderado"
+      ],
+      "termino": "Costo promedio ponderado"
+    },
+    {
+      "definicion": "Valor del inventario de una llanta después de un movimiento, equivalente a su existencia multiplicada por el costo promedio ponderado vigente.",
+      "identificador": "stock_value",
+      "sinonimos": [
+        "valor del inventario",
+        "saldo valorizado"
+      ],
+      "termino": "Saldo en valor"
+    },
+    {
+      "definicion": "Costo unitario de la última compra registrada de una llanta; se actualiza con cada compra.",
+      "identificador": "purchase_price",
+      "sinonimos": [
+        "costo de la última compra",
+        "costo unitario"
+      ],
+      "termino": "Precio de compra"
+    },
+    {
+      "definicion": "Precio único al que se vende una llanta, igual al por mayor y al por menor; las ventas ya registradas conservan el precio con el que se hicieron.",
+      "identificador": "sale_price",
+      "sinonimos": [
+        "precio de lista",
+        "precio al público"
+      ],
+      "termino": "Precio de venta"
+    },
+    {
+      "definicion": "Persona que ingresa al sistema con su nombre de usuario y su contraseña, y que actúa según su tipo de usuario: dueño o vendedor.",
+      "identificador": "user",
+      "sinonimos": [
+        "cuenta de usuario",
+        "persona que ingresa"
+      ],
+      "termino": "Usuario"
+    },
+    {
+      "definicion": "Categoría que determina qué puede hacer una persona en el sistema: el dueño puede crear usuarios y registrar ajustes; el vendedor registra ventas y compras y consulta el kardex.",
+      "identificador": "user_role",
+      "sinonimos": [
+        "rol",
+        "perfil",
+        "permisos"
+      ],
+      "termino": "Tipo de usuario"
+    },
+    {
+      "definicion": "Resumen que muestra por cada llanta su existencia y su valor, y los totales de unidades y de valor del inventario.",
+      "identificador": "inventory_report",
+      "sinonimos": [
+        "reporte de existencias",
+        "listado valorizado"
+      ],
+      "termino": "Reporte de inventario"
+    },
+    {
+      "definicion": "Resumen de un período con el número de ventas, la cantidad de unidades vendidas y el total vendido.",
+      "identificador": "sales_report",
+      "sinonimos": [
+        "resumen de ventas"
+      ],
+      "termino": "Reporte de ventas"
+    },
+    {
+      "definicion": "Resumen de un período con el número de compras, la cantidad de unidades compradas y el total comprado.",
+      "identificador": "purchase_report",
+      "sinonimos": [
+        "resumen de compras"
+      ],
+      "termino": "Reporte de compras"
+    },
+    {
+      "definicion": "Rango de fechas sobre el que se consultan los reportes de ventas y de compras.",
+      "identificador": "period",
+      "sinonimos": [
+        "rango de fechas",
+        "lapso"
+      ],
+      "termino": "Período"
+    }
+  ],
+  "historias_usuario": [
+    {
+      "actor": "owner",
+      "beneficio": "Tener un catálogo único de llantas que sirva de base para todos los movimientos de inventario.",
+      "criterios_aceptacion": [
+        "Al registrar una llanta con código, marca, descripción, medida, modelo, precio de compra y precio de venta, la llanta queda disponible para usarse en compras, ventas y ajustes.",
+        "Si se intenta registrar una llanta con un código que ya existe, el registro se rechaza y se informa que el código está repetido.",
+        "Si falta el código o la descripción de la llanta, el registro se rechaza y se informa qué dato falta."
+      ],
+      "identificador": "HU-01",
+      "necesidad": "Registrar cada llanta que vendo con su código, marca, descripción, medida, modelo, precio de compra y precio de venta, para tener el catálogo ordenado y dejar de depender del Excel.",
+      "otros_actores": [
+        "salesperson"
+      ]
+    },
+    {
+      "actor": "owner",
+      "beneficio": "Mantener la información de cada llanta al día y vender siempre con el precio correcto.",
+      "criterios_aceptacion": [
+        "Al buscar una llanta por su código, el sistema muestra sus datos completos y su existencia actual.",
+        "Al cambiar el precio de venta de una llanta, las ventas siguientes usan el nuevo precio y las ventas ya registradas conservan el precio con el que se hicieron."
+      ],
+      "identificador": "HU-02",
+      "necesidad": "Buscar una llanta por su código para ver sus datos completos y su existencia actual, y actualizar sus datos cuando cambien, incluido el precio de venta.",
+      "otros_actores": [
+        "salesperson"
+      ]
+    },
+    {
+      "actor": "salesperson",
+      "beneficio": "Saber cuánto entra y a qué costo, y que la existencia y el costo de la llanta queden actualizados.",
+      "criterios_aceptacion": [
+        "Al registrar una compra de una llanta con su cantidad y costo unitario, la existencia de esa llanta aumenta en la cantidad comprada.",
+        "Al registrar una compra, el precio de compra de la llanta queda igual al costo unitario de esa última compra.",
+        "Si la compra se registra sin cantidad o sin costo unitario, se rechaza y se informa el motivo."
+      ],
+      "identificador": "HU-03",
+      "necesidad": "Registrar las compras de llantas indicando la cantidad y el costo unitario de cada una, para que la mercadería que llega del exterior quede sumada al inventario.",
+      "otros_actores": [
+        "owner"
+      ]
+    },
+    {
+      "actor": "salesperson",
+      "beneficio": "Controlar qué sale y a qué precio, y mantener la existencia real del negocio.",
+      "criterios_aceptacion": [
+        "Al registrar una venta de una llanta con su cantidad, la existencia de esa llanta disminuye en la cantidad vendida.",
+        "La venta queda registrada con el precio de venta vigente de la llanta al momento de la venta."
+      ],
+      "identificador": "HU-04",
+      "necesidad": "Registrar las ventas de llantas indicando la cantidad que se lleva el cliente, para que la mercadería que sale quede descontada del inventario.",
+      "otros_actores": [
+        "owner"
+      ]
+    },
+    {
+      "actor": "salesperson",
+      "beneficio": "Evitar comprometer llantas que no se tienen y mantener el inventario confiable.",
+      "criterios_aceptacion": [
+        "Si se intenta vender una cantidad mayor a la existencia de la llanta, la venta se rechaza y se informa la existencia disponible.",
+        "Si se intenta vender una llanta que no tiene existencia, la venta se rechaza y se informa el motivo.",
+        "Después de una venta rechazada, la existencia de la llanta no cambia."
+      ],
+      "identificador": "HU-05",
+      "necesidad": "Que el sistema no me deje vender ni sacar mercadería por más cantidad de la que hay en existencia, para no quedar con saldos negativos.",
+      "otros_actores": [
+        "owner"
+      ]
+    },
+    {
+      "actor": "salesperson",
+      "beneficio": "Saber en cualquier momento cuánto hay y cuánto vale, y tener la base ordenada para la contabilidad.",
+      "criterios_aceptacion": [
+        "Al consultar el kardex de una llanta, se ven sus movimientos en orden con la cantidad, el costo del movimiento y el saldo en cantidad y en valor después de cada uno.",
+        "El saldo en cantidad que muestra el kardex coincide con la existencia actual de la llanta.",
+        "Al consultar el kardex de una llanta sin movimientos, se muestra el saldo en cero y sin movimientos."
+      ],
+      "identificador": "HU-06",
+      "necesidad": "Consultar el kardex de cada llanta con sus movimientos en orden, la cantidad y el costo de cada uno y el saldo en cantidad y en valor después de cada movimiento.",
+      "otros_actores": [
+        "owner"
+      ]
+    },
+    {
+      "actor": "salesperson",
+      "beneficio": "Tener un valor de inventario y un costo de venta correctos sin calcularlos a mano.",
+      "criterios_aceptacion": [
+        "Al registrar una compra, el costo promedio de la llanta se recalcula incluyendo la cantidad y el costo de esa compra.",
+        "Al registrar una venta, el costo del movimiento es el costo promedio vigente de la llanta antes de la venta.",
+        "El saldo en valor del kardex después de cada movimiento corresponde a la existencia multiplicada por el costo promedio vigente."
+      ],
+      "identificador": "HU-07",
+      "necesidad": "Que el inventario se valore por costo promedio ponderado: que cada compra entre a su costo unitario y cada venta salga al costo promedio vigente.",
+      "otros_actores": [
+        "owner"
+      ]
+    },
+    {
+      "actor": "owner",
+      "beneficio": "Corregir errores dejando rastro del motivo y manteniendo el kardex confiable.",
+      "criterios_aceptacion": [
+        "Al registrar un ajuste con su motivo, el kardex de la llanta muestra el ajuste con su cantidad, su costo y el motivo indicado.",
+        "Si el ajuste se registra sin motivo, se rechaza y se informa que el motivo es obligatorio.",
+        "Si un ajuste de salida deja la existencia de la llanta en negativo, el ajuste se rechaza y se informa el motivo."
+      ],
+      "identificador": "HU-08",
+      "necesidad": "Registrar un ajuste de entrada o de salida, indicando el motivo, cuando un movimiento quedó mal registrado, para corregirlo sin alterar lo ya anotado.",
+      "otros_actores": []
+    },
+    {
+      "actor": "owner",
+      "beneficio": "Tener un historial íntegro y auditable del inventario.",
+      "criterios_aceptacion": [
+        "Al consultar un movimiento ya registrado, el sistema no ofrece la opción de modificarlo ni de eliminarlo.",
+        "Si se intenta modificar o eliminar un movimiento ya registrado, el sistema lo impide y se informa que debe hacerse con un ajuste."
+      ],
+      "identificador": "HU-09",
+      "necesidad": "Que los movimientos ya registrados se conserven tal como quedaron, sin poder editarlos ni borrarlos, para que el kardex no se altere.",
+      "otros_actores": [
+        "salesperson"
+      ]
+    },
+    {
+      "actor": "owner",
+      "beneficio": "Que cada persona tenga su acceso identificado y solo pueda hacer lo que le corresponde.",
+      "criterios_aceptacion": [
+        "Al crear un usuario vendedor, esa persona puede ingresar al sistema y registrar ventas y compras y consultar el kardex.",
+        "Si se intenta crear un usuario con un nombre de usuario que ya existe, el registro se rechaza y se informa el motivo."
+      ],
+      "identificador": "HU-10",
+      "necesidad": "Crear los usuarios de mis vendedores y asignarles sus permisos, para que cada uno entre con su propia cuenta.",
+      "otros_actores": []
+    },
+    {
+      "actor": "owner",
+      "beneficio": "Proteger el inventario y las correcciones de movimientos de acciones no autorizadas.",
+      "criterios_aceptacion": [
+        "Cuando un vendedor intenta registrar un ajuste, la acción se rechaza y se informa que no tiene permiso.",
+        "Cuando un vendedor intenta crear un usuario, la acción se rechaza y se informa que no tiene permiso.",
+        "Cuando el dueño registra un ajuste o crea un usuario, la acción se completa."
+      ],
+      "identificador": "HU-11",
+      "necesidad": "Que el sistema respete el tipo de usuario de cada persona, de modo que solo el dueño cree usuarios y registre ajustes y el vendedor no pueda hacerlo.",
+      "otros_actores": [
+        "salesperson"
+      ]
+    },
+    {
+      "actor": "salesperson",
+      "beneficio": "Que solo las personas autorizadas vean y muevan la información del negocio.",
+      "criterios_aceptacion": [
+        "Si se ingresa con un usuario o una contraseña incorrectos, el acceso se rechaza y se informa el motivo.",
+        "Al ingresar con un usuario y contraseña válidos, la persona accede al sistema con los permisos de su tipo de usuario."
+      ],
+      "identificador": "HU-12",
+      "necesidad": "Ingresar al sistema con mi usuario y mi contraseña antes de registrar ventas, compras o consultar el kardex.",
+      "otros_actores": [
+        "owner"
+      ]
+    },
+    {
+      "actor": "owner",
+      "beneficio": "Ver de un vistazo cómo está el inventario y cómo se movió el negocio en un período, sin armar cuentas a mano.",
+      "criterios_aceptacion": [
+        "Al consultar el reporte de inventario, se muestra por cada llanta su existencia y su valor, y el total de unidades y el valor total del inventario.",
+        "Al consultar el reporte de ventas de un período, se muestra el número de ventas, la cantidad de unidades vendidas y el total vendido.",
+        "Al consultar el reporte de compras de un período, se muestra el número de compras, la cantidad de unidades compradas y el total comprado."
+      ],
+      "identificador": "HU-13",
+      "necesidad": "Consultar reportes de inventario con la existencia y el valor por llanta y los totales, y reportes de ventas y de compras por período con sus conteos y sumas.",
+      "otros_actores": [
+        "salesperson"
+      ]
+    }
+  ],
+  "reglas_negocio": [
+    {
+      "enunciado": "El código de una llanta es único: no puede existir más de una llanta registrada con el mismo código.",
+      "identificador": "RN-01",
+      "terminos_glosario": [
+        "product"
+      ],
+      "tipo": "restriccion"
+    },
+    {
+      "enunciado": "Toda llanta debe tener código y descripción; sin alguno de esos datos el registro no se acepta.",
+      "identificador": "RN-02",
+      "terminos_glosario": [
+        "product"
+      ],
+      "tipo": "validacion"
+    },
+    {
+      "enunciado": "Cada llanta tiene un solo precio de venta, igual para la venta al por mayor y al por menor.",
+      "identificador": "RN-03",
+      "terminos_glosario": [
+        "product",
+        "sale_price"
+      ],
+      "tipo": "restriccion"
+    },
+    {
+      "enunciado": "El precio de compra de una llanta es el costo unitario de la última compra registrada de esa llanta.",
+      "identificador": "RN-04",
+      "terminos_glosario": [
+        "product",
+        "purchase_price",
+        "purchase"
+      ],
+      "tipo": "derivacion"
+    },
+    {
+      "enunciado": "Una compra debe registrarse con cantidad y costo unitario; si falta alguno de los dos, se rechaza.",
+      "identificador": "RN-05",
+      "terminos_glosario": [
+        "purchase",
+        "purchase_line"
+      ],
+      "tipo": "validacion"
+    },
+    {
+      "enunciado": "No se puede vender ni sacar mercadería por una cantidad mayor a la existencia disponible de la llanta; la operación se rechaza y la existencia no cambia.",
+      "identificador": "RN-06",
+      "terminos_glosario": [
+        "sale",
+        "stock",
+        "product"
+      ],
+      "tipo": "restriccion"
+    },
+    {
+      "enunciado": "El costo de una venta es el costo promedio ponderado vigente de la llanta antes de la venta.",
+      "identificador": "RN-07",
+      "terminos_glosario": [
+        "sale",
+        "weighted_average_cost"
+      ],
+      "tipo": "calculo"
+    },
+    {
+      "enunciado": "El costo promedio ponderado de una llanta se recalcula en cada compra incluyendo la cantidad y el costo unitario de esa compra.",
+      "identificador": "RN-08",
+      "terminos_glosario": [
+        "weighted_average_cost",
+        "purchase",
+        "purchase_line"
+      ],
+      "tipo": "calculo"
+    },
+    {
+      "enunciado": "El saldo en valor de una llanta después de cada movimiento es igual a su existencia multiplicada por el costo promedio ponderado vigente.",
+      "identificador": "RN-09",
+      "terminos_glosario": [
+        "stock_value",
+        "stock",
+        "weighted_average_cost",
+        "kardex_entry"
+      ],
+      "tipo": "calculo"
+    },
+    {
+      "enunciado": "El saldo en cantidad del kardex de una llanta debe coincidir con su existencia actual.",
+      "identificador": "RN-10",
+      "terminos_glosario": [
+        "kardex",
+        "stock"
+      ],
+      "tipo": "validacion"
+    },
+    {
+      "enunciado": "Todo ajuste debe indicar su motivo; sin motivo el ajuste se rechaza.",
+      "identificador": "RN-11",
+      "terminos_glosario": [
+        "adjustment"
+      ],
+      "tipo": "validacion"
+    },
+    {
+      "enunciado": "Un ajuste de salida no puede dejar la existencia de la llanta en negativo; si ocurre, el ajuste se rechaza.",
+      "identificador": "RN-12",
+      "terminos_glosario": [
+        "adjustment",
+        "stock"
+      ],
+      "tipo": "restriccion"
+    },
+    {
+      "enunciado": "Los movimientos ya registrados no se editan ni se borran; cualquier corrección se hace con un ajuste que lo compensa.",
+      "identificador": "RN-13",
+      "terminos_glosario": [
+        "kardex_entry",
+        "adjustment"
+      ],
+      "tipo": "restriccion"
+    },
+    {
+      "enunciado": "Solo el dueño puede crear usuarios de vendedores y registrar ajustes; el vendedor no puede realizar esas acciones.",
+      "identificador": "RN-14",
+      "terminos_glosario": [
+        "user",
+        "user_role",
+        "adjustment"
+      ],
+      "tipo": "restriccion"
+    },
+    {
+      "enunciado": "El nombre de usuario de cada persona es único: no se puede crear un usuario con un nombre ya existente.",
+      "identificador": "RN-15",
+      "terminos_glosario": [
+        "user"
+      ],
+      "tipo": "restriccion"
+    },
+    {
+      "enunciado": "Nadie puede usar el sistema sin ingresar con un usuario y una contraseña válidos; al ingresar, actúa con los permisos de su tipo de usuario.",
+      "identificador": "RN-16",
+      "terminos_glosario": [
+        "user",
+        "user_role"
+      ],
+      "tipo": "restriccion"
+    },
+    {
+      "enunciado": "Una venta conserva el precio de venta vigente al momento en que se registró, aunque después cambie el precio de venta de la llanta.",
+      "identificador": "RN-17",
+      "terminos_glosario": [
+        "sale",
+        "sale_line",
+        "sale_price"
+      ],
+      "tipo": "derivacion"
+    }
+  ],
+  "requisitos_funcionales": [
+    {
+      "criterios_aceptacion": [
+        "Al registrar una llanta con código, marca, descripción, medida, modelo, precio de compra y precio de venta, la llanta queda disponible para usarse en movimientos.",
+        "Si se intenta registrar una llanta con un código que ya existe, el registro se rechaza y se informa el motivo.",
+        "Si falta el código o la descripción de la llanta, el registro se rechaza y se informa qué dato falta."
+      ],
+      "enunciado": "El sistema debe mantener el catálogo de llantas con código, marca, descripción, medida, modelo, precio de compra y precio de venta.",
+      "historias": [
+        "HU-01"
+      ],
+      "identificador": "RF-01"
+    },
+    {
+      "criterios_aceptacion": [
+        "Al buscar una llanta por su código, el sistema muestra sus datos completos y su existencia actual.",
+        "Al cambiar el precio de venta de una llanta, las ventas siguientes usan el nuevo precio y las ventas ya registradas conservan el precio con el que se hicieron."
+      ],
+      "enunciado": "El sistema debe permitir consultar y actualizar los datos de una llanta ya registrada, incluido su precio de venta.",
+      "historias": [
+        "HU-02"
+      ],
+      "identificador": "RF-02"
+    },
+    {
+      "criterios_aceptacion": [
+        "Al registrar una compra de una llanta con su cantidad y costo unitario, la existencia de esa llanta aumenta en la cantidad comprada.",
+        "Al registrar una compra, el precio de compra de la llanta queda igual al costo unitario de esa última compra.",
+        "Si la compra se registra sin cantidad o sin costo unitario, se rechaza y se informa el motivo."
+      ],
+      "enunciado": "El sistema debe registrar las compras de llantas con su costo unitario, sumando la cantidad al inventario.",
+      "historias": [
+        "HU-03"
+      ],
+      "identificador": "RF-03"
+    },
+    {
+      "criterios_aceptacion": [
+        "Al registrar una venta de una llanta con su cantidad, la existencia de esa llanta disminuye en la cantidad vendida.",
+        "La venta queda registrada con el precio de venta vigente de la llanta al momento de la venta."
+      ],
+      "enunciado": "El sistema debe registrar las ventas de llantas, descontando del inventario la cantidad vendida.",
+      "historias": [
+        "HU-04"
+      ],
+      "identificador": "RF-04"
+    },
+    {
+      "criterios_aceptacion": [
+        "Si se intenta vender una cantidad mayor a la existencia de la llanta, la venta se rechaza y se informa la existencia disponible.",
+        "Si se intenta vender una llanta que no tiene existencia, la venta se rechaza y se informa el motivo.",
+        "Después de una venta rechazada, la existencia de la llanta no cambia."
+      ],
+      "enunciado": "El sistema debe impedir registrar una venta o una salida de mercadería por una cantidad mayor a la existencia disponible de la llanta.",
+      "historias": [
+        "HU-05"
+      ],
+      "identificador": "RF-05"
+    },
+    {
+      "criterios_aceptacion": [
+        "Al consultar el kardex de una llanta, se ven sus movimientos en orden con la cantidad, el costo del movimiento y el saldo en cantidad y en valor después de cada uno.",
+        "El saldo en cantidad que muestra el kardex coincide con la existencia actual de la llanta.",
+        "Al consultar el kardex de una llanta sin movimientos, se muestra el saldo en cero y sin movimientos."
+      ],
+      "enunciado": "El sistema debe llevar el kardex de cada llanta con las cantidades y el costo de cada movimiento, y el saldo en cantidad y en valor después de cada movimiento.",
+      "historias": [
+        "HU-06"
+      ],
+      "identificador": "RF-06"
+    },
+    {
+      "criterios_aceptacion": [
+        "Al registrar una compra, el costo promedio de la llanta se recalcula incluyendo la cantidad y el costo de esa compra.",
+        "Al registrar una venta, el costo del movimiento es el costo promedio vigente de la llanta antes de la venta.",
+        "El saldo en valor del kardex después de cada movimiento corresponde a la existencia multiplicada por el costo promedio vigente."
+      ],
+      "enunciado": "El sistema debe valorar el inventario por costo promedio ponderado: cada compra entra a su costo unitario y cada venta sale al costo promedio vigente.",
+      "historias": [
+        "HU-07"
+      ],
+      "identificador": "RF-07"
+    },
+    {
+      "criterios_aceptacion": [
+        "Al registrar un ajuste con su motivo, el kardex de la llanta muestra el ajuste con su cantidad, su costo y el motivo indicado.",
+        "Si el ajuste se registra sin motivo, se rechaza y se informa que el motivo es obligatorio.",
+        "Si un ajuste de salida deja la existencia de la llanta en negativo, el ajuste se rechaza y se informa el motivo."
+      ],
+      "enunciado": "El sistema debe permitir al dueño registrar ajustes de entrada o de salida para corregir movimientos, indicando el motivo.",
+      "historias": [
+        "HU-08"
+      ],
+      "identificador": "RF-08"
+    },
+    {
+      "criterios_aceptacion": [
+        "Al consultar un movimiento ya registrado, el sistema no ofrece la opción de modificarlo ni de eliminarlo.",
+        "Si se intenta modificar o eliminar un movimiento ya registrado, el sistema lo impide y se informa que debe hacerse con un ajuste."
+      ],
+      "enunciado": "El sistema debe conservar los movimientos ya registrados sin permitir editarlos ni borrarlos.",
+      "historias": [
+        "HU-09"
+      ],
+      "identificador": "RF-09"
+    },
+    {
+      "criterios_aceptacion": [
+        "Al crear un usuario vendedor, esa persona puede ingresar al sistema y registrar ventas y compras y consultar el kardex.",
+        "Si se intenta crear un usuario con un nombre de usuario que ya existe, el registro se rechaza y se informa el motivo."
+      ],
+      "enunciado": "El sistema debe permitir al dueño crear los usuarios de los vendedores y asignarles sus permisos.",
+      "historias": [
+        "HU-10"
+      ],
+      "identificador": "RF-10"
+    },
+    {
+      "criterios_aceptacion": [
+        "Cuando un vendedor intenta registrar un ajuste, la acción se rechaza y se informa que no tiene permiso.",
+        "Cuando un vendedor intenta crear un usuario, la acción se rechaza y se informa que no tiene permiso.",
+        "Cuando el dueño registra un ajuste o crea un usuario, la acción se completa."
+      ],
+      "enunciado": "El sistema debe restringir las acciones según el tipo de usuario: solo el dueño puede crear usuarios y registrar ajustes.",
+      "historias": [
+        "HU-11"
+      ],
+      "identificador": "RF-11"
+    },
+    {
+      "criterios_aceptacion": [
+        "Si se ingresa con un usuario o una contraseña incorrectos, el acceso se rechaza y se informa el motivo.",
+        "Al ingresar con un usuario y contraseña válidos, la persona accede al sistema con los permisos de su tipo de usuario."
+      ],
+      "enunciado": "El sistema debe exigir que cada persona ingrese con su usuario y su contraseña antes de usar el sistema.",
+      "historias": [
+        "HU-12"
+      ],
+      "identificador": "RF-12"
+    },
+    {
+      "criterios_aceptacion": [
+        "Al consultar el reporte de inventario, se muestra por cada llanta su existencia y su valor, y el total de unidades y el valor total del inventario.",
+        "Al consultar el reporte de ventas de un período, se muestra el número de ventas, la cantidad de unidades vendidas y el total vendido.",
+        "Al consultar el reporte de compras de un período, se muestra el número de compras, la cantidad de unidades compradas y el total comprado."
+      ],
+      "enunciado": "El sistema debe emitir reportes de inventario con sumas y conteos, como la existencia y el valor del inventario por llanta y los totales de ventas y compras por período.",
+      "historias": [
+        "HU-13"
+      ],
+      "identificador": "RF-13"
+    }
+  ],
+  "requisitos_no_funcionales": [
+    {
+      "categoria": "eficiencia_de_desempeno",
+      "criterio_medible": "Con dos o tres personas trabajando a la vez y unos 200 productos registrados, las consultas y los registros deben completarse sin demoras notorias.",
+      "enunciado": "El sistema debe responder con agilidad cuando lo usan varias personas a la vez y maneja el catálogo de productos del negocio.",
+      "identificador": "RNF-01"
+    },
+    {
+      "categoria": "seguridad",
+      "criterio_medible": null,
+      "enunciado": "El sistema debe garantizar que cada persona solo pueda hacer lo que le corresponde a su tipo de usuario.",
+      "identificador": "RNF-02"
+    },
+    {
+      "categoria": "fiabilidad",
+      "criterio_medible": null,
+      "enunciado": "El sistema no debe perder ni alterar los movimientos ya registrados del kardex, aunque se intente corregirlos.",
+      "identificador": "RNF-03"
+    },
+    {
+      "categoria": "capacidad_de_interaccion",
+      "criterio_medible": null,
+      "enunciado": "El sistema debe ser fácil de usar para el dueño y los vendedores, sin necesidad de formación técnica, de modo que registrar una venta o una compra sea sencillo.",
+      "identificador": "RNF-04"
+    },
+    {
+      "categoria": "proteccion",
+      "criterio_medible": null,
+      "enunciado": "El sistema debe proteger la información del negocio, de modo que solo las personas con usuario puedan verla y modificarla.",
+      "identificador": "RNF-05"
+    }
+  ],
+  "resumen": "El negocio importa llantas y las distribuye al por mayor y al por menor. Necesita dejar el Excel y llevar un kardex de inventario: un catálogo de llantas identificadas por código, con marca, descripción, medida, modelo, precio de compra y un único precio de venta; el registro de las compras (que aumentan la existencia al costo unitario digitado) y de las ventas (que la disminuyen al precio de venta vigente y nunca por encima de lo disponible); y un kardex por llanta que muestra cada movimiento con su cantidad, su costo y el saldo en cantidad y en valor, valorando el inventario por costo promedio ponderado. Los movimientos ya registrados no se editan ni se borran: se corrigen con ajustes de entrada o de salida con motivo, que solo el dueño puede registrar, igual que la creación de usuarios vendedores. Cada persona ingresa con su usuario y contraseña y solo puede hacer lo que su tipo de usuario permite. El sistema además emite reportes de inventario, de ventas y de compras por período."
+}

@@ -1,0 +1,116 @@
+{
+ "experimento": "oe3-aux",
+ "agente": "ARQ",
+ "modelo": "deepseek-flash",
+ "caso": "simple_tienda_barrio",
+ "repeticion": 2,
+ "ensayo_id": "ens-40834dc25b49",
+ "version_entrada": "v5",
+ "hash_entrada": "405ae9fbe63d8b4735cb183a75447661249c6bbe21adbde436708f1622001c3f",
+ "max_intentos": 3,
+ "prompt": {
+  "version": 1,
+  "estado": "publicada",
+  "hash": "8565671c99c160f51858b24c4c400acdfa9ec793bfea916cf4b73e353f719182"
+ },
+ "creado": "2026-11-10T22:31:23.476831+00:00",
+ "version_modelos": 5,
+ "version_precios": 2,
+ "instrumento_aceptacion": "deepseek-flash",
+ "fase": "oe3-aux",
+ "exploratorio": false,
+ "estado": "valido",
+ "intentos": 1,
+ "detalle_intentos": [
+  {
+   "intento": 1,
+   "desenlace": "valido",
+   "tokens": {
+    "input": 4958,
+    "output": 1356,
+    "total": 6314,
+    "cache_read": 4736
+   },
+   "segundos": 8.81,
+   "retroalimentacion": "",
+   "costo_usd": 0.0008611080000000001
+  }
+ ],
+ "tokens": {
+  "input": 4958,
+  "output": 1356,
+  "total": 6314,
+  "cache_read": 4736
+ },
+ "segundos": 8.814,
+ "costo_usd": 0.0008611080000000001,
+ "artefacto": {
+  "estilo_recomendado": "por_capas",
+  "justificacion": "Su sistema es pequeño y muy concreto: cuatro entidades (categoría, producto, movimiento y usuario), 19 operaciones que en su mayoría son altas, consultas y modificaciones, y un único canal de entrada (la pantalla que usa el dependiente). Las reglas que de verdad tienen peso son pocas y muy claras: que la existencia suba al entrar y baje al salir, que nunca quede negativa y que un movimiento rechazado no deje nada a medias. Eso se resuelve bien con una arquitectura por capas, donde la ruta HTTP llama a un servicio que valida y actualiza el producto en la misma transacción. Con ese estilo usted obtiene menos archivos, menos piezas que mantener y un sistema que cualquier programador puede retomar, algo importante para una tienda de barrio que no va a tener un equipo grande de desarrollo. La arquitectura hexagonal le daría reglas de negocio aisladas y la posibilidad de cambiar la base de datos o añadir otra aplicación sin tocar el núcleo, pero hoy eso no le compra nada: no hay cálculos complejos, no hay varios canales de entrada y no está previsto cambiar de base de datos. Elegirla significaría pagar más archivos e indirecciones desde el primer día por una flexibilidad que todavía no necesita. Si más adelante la tienda crece (varias sucursales, una aplicación móvil, integración con un proveedor), ese sería el momento de aislar el dominio; hoy la simplicidad le conviene más.",
+  "factores": [
+   {
+    "referencia": "RNF-02",
+    "observacion": "Exige que un movimiento rechazado no deje la existencia a medias; se cumple con una transacción en la capa de servicio, sin necesidad de aislar el dominio en puertos y adaptadores.",
+    "favorece": "por_capas"
+   },
+   {
+    "referencia": "RN-07",
+    "observacion": "La regla de no dejar la existencia negativa es una validación puntual sobre el producto antes de guardar la salida, sencilla de ubicar en el servicio de movimientos.",
+    "favorece": "por_capas"
+   },
+   {
+    "referencia": "OP-10",
+    "observacion": "Registrar una salida concentra las cuatro precondiciones del sistema (producto, cantidad, existencia suficiente, usuario); es la única operación con reglas encadenadas y no justifica por sí sola toda la infraestructura hexagonal.",
+    "favorece": "por_capas"
+   },
+   {
+    "referencia": "RNF-03",
+    "observacion": "La seguridad se resuelve con autenticación y con dejar constancia del usuario en cada movimiento; es transversal y no exige separar el dominio de la persistencia.",
+    "favorece": "por_capas"
+   },
+   {
+    "referencia": "RNF-01",
+    "observacion": "La facilidad de uso y los mensajes claros al rechazar se atienden en la capa de presentación y en los mensajes de validación, no en la estructura interna del dominio.",
+    "favorece": "por_capas"
+   },
+   {
+    "referencia": "movement",
+    "observacion": "La entidad de movimientos solo guarda producto, tipo, cantidad y fecha, más el usuario; su lógica es un ajuste de existencia, no un modelo de negocio rico que requiera aislamiento.",
+    "favorece": "por_capas"
+   }
+  ],
+  "evaluaciones": [
+   {
+    "estilo": "por_capas",
+    "adecuacion": "alta",
+    "ventajas": [
+     "Menos archivos y capas: las 19 operaciones se implementan como rutas, servicios y modelos sobre las 4 entidades sin ceremonia adicional.",
+     "La validación de existencia y el ajuste de unidades (RN-05, RN-06, RN-07) quedan en un único servicio de movimientos, fáciles de leer y corregir.",
+     "Un solo canal de entrada (la pantalla del dependiente) encaja con el flujo rutas -> servicios -> base de datos.",
+     "Menor costo de mantenimiento para una tienda que no tendrá un equipo de desarrollo grande."
+    ],
+    "desventajas": [
+     "Las reglas de negocio quedan mezcladas con el acceso a datos, así que probarlas exige tocar la base de datos o simularla.",
+     "Si mañana se añade una aplicación móvil o se cambia la base de datos, habrá que revisar los servicios uno por uno.",
+     "El riesgo de duplicar la validación de existencia en varios puntos crece si el sistema se amplía sin disciplina."
+    ]
+   },
+   {
+    "estilo": "hexagonal",
+    "adecuacion": "media",
+    "ventajas": [
+     "Permitiría probar aisladas las reglas de existencia y de cantidad (RN-04 a RN-09) sin base de datos, útil si esas reglas crecieran.",
+     "Dejaría preparado el sistema para añadir otro canal, por ejemplo una aplicación para el dueño, sin tocar el núcleo.",
+     "Facilitaría cambiar de motor de base de datos si la tienda migrara de infraestructura."
+    ],
+    "desventajas": [
+     "Multiplica archivos e indirecciones para solo 4 entidades y 19 operaciones, casi todas altas, consultas y modificaciones.",
+     "El costo de desarrollo y de mantenimiento sube desde el primer día sin un beneficio tangible hoy.",
+     "Ningún requisito del CIM exige cambiar la persistencia ni atender varios canales, así que la flexibilidad quedaría sin usar.",
+     "Exige un programador con más experiencia para no perderse entre puertos y adaptadores en un sistema tan pequeño."
+    ]
+   }
+  ],
+  "estilo_elegido": null
+ }
+}

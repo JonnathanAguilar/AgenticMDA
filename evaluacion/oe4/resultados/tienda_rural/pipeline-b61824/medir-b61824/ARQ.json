@@ -1,0 +1,58 @@
+{
+ "estilo_recomendado": "hexagonal",
+ "justificacion": "Recomiendo la arquitectura hexagonal porque, aunque la tienda tiene un alcance acotado, sus operaciones centrales hacen más que registrar y consultar datos: deben mantener coherentes las existencias, rechazar ventas sin stock suficiente, calcular devoluciones según la venta original y ajustar el informe mensual por esas devoluciones. Separar esas reglas de la base de datos facilitaría probarlas y reduciría el riesgo de que un cambio en el almacenamiento las altere. La arquitectura por capas sería más sencilla y menos costosa al inicio, pero dejaría esas reglas más cerca del acceso a datos. Con hexagonal se gana aislamiento para esas reglas, a cambio de más archivos e indirecciones; como solo se describe un tipo de usuario y no se indican otros canales, conviene mantener esa estructura proporcionada y no añadir complejidad innecesaria.",
+ "factores": [
+  {
+   "referencia": "RN-01",
+   "observacion": "La venta debe rechazarse completa si falta existencia y no debe descontarla; conviene poder probar esta regla sin depender de la base de datos.",
+   "favorece": "hexagonal"
+  },
+  {
+   "referencia": "RN-11",
+   "observacion": "La devolución depende de la cantidad vendida y del precio de la venta original, y también modifica la existencia; es una regla de negocio que se beneficia de estar aislada.",
+   "favorece": "hexagonal"
+  },
+  {
+   "referencia": "RN-13",
+   "observacion": "El informe mensual debe descontar devoluciones tanto de la ganancia como de la cantidad vendida, por lo que requiere mantener coherente una lógica de cálculo no trivial.",
+   "favorece": "hexagonal"
+  },
+  {
+   "referencia": "RNF-03",
+   "observacion": "Se exige conservar ventas, compras, inventario y devoluciones después de guardarlos; separar el dominio del almacenamiento facilita sustituir o adaptar la persistencia sin cambiar las reglas.",
+   "favorece": "hexagonal"
+  },
+  {
+   "referencia": "RNF-01",
+   "observacion": "Las cinco personas tienen las mismas capacidades y no se describen perfiles o canales distintos; esto limita el beneficio de añadir adaptadores de entrada separados.",
+   "favorece": "por_capas"
+  }
+ ],
+ "evaluaciones": [
+  {
+   "estilo": "por_capas",
+   "adecuacion": "media",
+   "ventajas": [
+    "Ofrece una estructura directa para las altas, consultas, modificaciones y bajas de proveedores y productos.",
+    "Para las cinco personas con las mismas capacidades y sin otros canales descritos, evita interfaces y archivos adicionales."
+   ],
+   "desventajas": [
+    "Las reglas de ventas, devoluciones y ajustes del informe pueden quedar acopladas a los servicios y al acceso a datos, haciendo más difícil probarlas por separado.",
+    "Cambios en cómo se guarda la información podrían afectar operaciones que actualizan a la vez ventas, devoluciones y existencias."
+   ]
+  },
+  {
+   "estilo": "hexagonal",
+   "adecuacion": "alta",
+   "ventajas": [
+    "Permite probar aparte reglas como rechazar una venta sin stock y calcular una devolución usando el precio de la venta original.",
+    "Mantiene separadas las reglas del informe mensual y de los movimientos de inventario respecto de la base de datos."
+   ],
+   "desventajas": [
+    "Añade puertos, adaptadores y archivos frente a una aplicación de una tienda con un solo tipo de usuario y sin canales alternativos descritos.",
+    "Para las operaciones principalmente de consulta y mantenimiento de proveedores y productos, esa separación puede aportar poca ventaja y más trabajo inicial."
+   ]
+  }
+ ],
+ "estilo_elegido": "hexagonal"
+}

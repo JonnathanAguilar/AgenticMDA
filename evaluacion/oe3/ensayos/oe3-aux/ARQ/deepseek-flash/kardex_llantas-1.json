@@ -1,0 +1,114 @@
+{
+ "experimento": "oe3-aux",
+ "agente": "ARQ",
+ "modelo": "deepseek-flash",
+ "caso": "kardex_llantas",
+ "repeticion": 1,
+ "ensayo_id": "ens-a69fc58850d8",
+ "version_entrada": "v5",
+ "hash_entrada": "72955f3ae7a34d025202066a385ee9487dabf9281a368a7c1a5e0cd3215f161f",
+ "max_intentos": 3,
+ "prompt": {
+  "version": 1,
+  "estado": "publicada",
+  "hash": "8565671c99c160f51858b24c4c400acdfa9ec793bfea916cf4b73e353f719182"
+ },
+ "creado": "2026-11-10T22:28:53.959126+00:00",
+ "version_modelos": 5,
+ "version_precios": 2,
+ "instrumento_aceptacion": "deepseek-flash",
+ "fase": "oe3-aux",
+ "exploratorio": false,
+ "estado": "valido",
+ "intentos": 1,
+ "detalle_intentos": [
+  {
+   "intento": 1,
+   "desenlace": "valido",
+   "tokens": {
+    "input": 7236,
+    "output": 1371,
+    "total": 8607,
+    "cache_read": 1920
+   },
+   "segundos": 8.013,
+   "retroalimentacion": "",
+   "costo_usd": 0.00162576
+  }
+ ],
+ "tokens": {
+  "input": 7236,
+  "output": 1371,
+  "total": 8607,
+  "cache_read": 1920
+ },
+ "segundos": 8.022,
+ "costo_usd": 0.00162576,
+ "artefacto": {
+  "estilo_recomendado": "hexagonal",
+  "justificacion": "Le recomiendo la arquitectura hexagonal (puertos y adaptadores) para su kardex de llantas, aunque no es el camino más corto. La razón es que su sistema no es un simple registro de altas y bajas: el corazón del negocio es el kardex con costo promedio ponderado (RN-07, RN-08), la prohibición de vender sin existencia (RN-04), los ajustes que compensan movimientos sin editarlos ni borrarlos (RN-09, RN-11) y los permisos de dueño frente a vendedor (RN-12). Son 14 reglas, dos de cálculo y diez de validación, y esas reglas son justamente lo que usted querrá poder probar y corregir sin miedo a romper la base de datos ni la pantalla. Con la arquitectura hexagonal esas reglas viven aisladas en el centro del sistema y se pueden verificar una por una; además, si mañana quiere que los vendedores registren ventas desde el celular o conectar el sistema con la facturación, se añade un canal nuevo sin tocar el cálculo del costo promedio. El precio que paga es más archivos y más pasos internos, algo que con 12 entidades y 36 operaciones es manejable para una PYME. Si en cambio eligiera la arquitectura por capas, ganaría simplicidad y velocidad de arranque, pero el cálculo del costo promedio y las validaciones de existencia quedarían mezclados con el acceso a datos: cada cambio de regla o de base de datos obligaría a revisar todo junto, y probar el kardex sería más frágil. Dicho esto, la decisión es suya: si su prioridad es tener algo funcionando cuanto antes y no prevé cambios en las reglas ni nuevos canales, por capas es una opción legítima y más barata.",
+  "factores": [
+   {
+    "referencia": "RN-07",
+    "observacion": "El costo promedio ponderado es un cálculo con peso propio que conviene tener aislado y probado sin depender de la base de datos ni del framework web.",
+    "favorece": "hexagonal"
+   },
+   {
+    "referencia": "RN-04",
+    "observacion": "Impedir vender más que la existencia es una validación cruzada entre venta, líneas y movimientos de inventario; aislarla en el dominio evita que se cuele por una ruta nueva.",
+    "favorece": "hexagonal"
+   },
+   {
+    "referencia": "RNF-03",
+    "observacion": "No perder ni alterar movimientos y no dejar ventas o compras a medias exige reglas de integridad claras y comprobables, más fáciles de garantizar con el dominio separado de la persistencia.",
+    "favorece": "hexagonal"
+   },
+   {
+    "referencia": "RNF-01",
+    "observacion": "Con dos o tres usuarios y unos 200 productos el volumen es modesto: no exige una arquitectura pesada, lo que rebaja el costo de la opción hexagonal.",
+    "favorece": "por_capas"
+   },
+   {
+    "referencia": "inventory_movement",
+    "observacion": "La entidad central del kardex concentra saldo en cantidad y valor y se relaciona con compras, ventas y ajustes: es el núcleo de dominio que conviene mantener independiente del ORM.",
+    "favorece": "hexagonal"
+   },
+   {
+    "referencia": "OP-28",
+    "observacion": "La operación de recalcular el costo promedio es lógica pura de negocio que se beneficia de poder probarse aislada de la base de datos.",
+    "favorece": "hexagonal"
+   }
+  ],
+  "evaluaciones": [
+   {
+    "estilo": "por_capas",
+    "adecuacion": "media",
+    "ventajas": [
+     "Menos archivos y arranque más rápido para las 36 operaciones, muchas de ellas altas, consultas y bajas de productos, clientes y proveedores.",
+     "Un solo canal de entrada (dueño y vendedor en la misma aplicación) encaja bien con rutas, servicios y modelos ORM.",
+     "Con 200 productos y dos o tres usuarios, el rendimiento de RNF-01 se cubre sin complicaciones."
+    ],
+    "desventajas": [
+     "El cálculo del costo promedio (RN-07) y las validaciones de existencia (RN-04) quedan mezclados con el acceso a datos, difíciles de probar por separado.",
+     "Cambiar la forma de valorar el inventario o la base de datos obliga a revisar servicios y modelos a la vez.",
+     "Añadir otro canal de entrada (por ejemplo, ventas desde el celular) implicaría duplicar lógica de kardex."
+    ]
+   },
+   {
+    "estilo": "hexagonal",
+    "adecuacion": "alta",
+    "ventajas": [
+     "Las 14 reglas del kardex, en especial el costo promedio ponderado (RN-07) y el control de existencia (RN-04), quedan aisladas y probables una por una.",
+     "Los ajustes que compensan movimientos (RN-09, RN-11) y los permisos de dueño frente a vendedor (RN-12) se expresan como casos de uso claros.",
+     "Permite añadir más adelante otro canal de entrada o cambiar la persistencia sin tocar el cálculo del inventario valorado."
+    ],
+    "desventajas": [
+     "Más archivos e indirecciones para un sistema de 12 entidades, con mayor esfuerzo inicial de desarrollo.",
+     "El equipo debe entender puertos y adaptadores; si el mantenimiento lo hace una sola persona sin experiencia, puede resultar confuso.",
+     "Parte del trabajo se dedica a interfaces que hoy no aportan valor visible al dueño."
+    ]
+   }
+  ],
+  "estilo_elegido": null
+ }
+}

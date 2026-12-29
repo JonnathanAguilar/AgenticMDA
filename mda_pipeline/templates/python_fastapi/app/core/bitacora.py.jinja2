@@ -1,0 +1,65 @@
+"""Bitacora de auditoria: la tactica de {{ rnfs | join(", ") }} (M6d, ADR-048).
+
+Cada peticion que escribe (POST, PUT, PATCH, DELETE) queda en `app_bitacora` con quien
+la hizo, su rol, el metodo, la ruta, el codigo de respuesta y el momento. Registrar es
+secundario: si falla, la respuesta no cambia y el fallo queda en el log del servicio.
+
+Generado automaticamente. No editar a mano.
+"""
+
+import logging
+
+from fastapi import FastAPI, Request
+from sqlalchemy import text
+from starlette.concurrency import run_in_threadpool
+
+from app.core.database import engine
+{% if acceso %}
+from app.core.seguridad import leer_token
+{% endif %}
+
+logger = logging.getLogger("uvicorn.error")
+
+_ESCRITURAS = {"POST", "PUT", "PATCH", "DELETE"}
+_REGISTRAR = text(
+    "INSERT INTO app_bitacora (usuario, rol, metodo, ruta, codigo) "
+    "VALUES (:usuario, :rol, :metodo, :ruta, :codigo)"
+)
+
+
+def _quien(request: Request) -> tuple[str | None, str | None]:
+    """Usuario y rol del token de la peticion, si lo trae."""
+{% if acceso %}
+    esquema, _, token = (request.headers.get("authorization") or "").partition(" ")
+    datos = leer_token(token) if esquema.lower() == "bearer" else None
+    return (datos["u"], datos["r"]) if datos else (None, None)
+{% else %}
+    return None, None
+{% endif %}
+
+
+def _registrar(fila: dict) -> None:
+    with engine.begin() as conexion:
+        conexion.execute(_REGISTRAR, fila)
+
+
+def instalar(app: FastAPI) -> None:
+    """Registra en la bitacora cada escritura que atiende el servicio."""
+
+    @app.middleware("http")
+    async def bitacora(request: Request, call_next):
+        respuesta = await call_next(request)
+        if request.method in _ESCRITURAS:
+            usuario, rol = _quien(request)
+            fila = {
+                "usuario": usuario,
+                "rol": rol,
+                "metodo": request.method,
+                "ruta": request.url.path[:500],
+                "codigo": respuesta.status_code,
+            }
+            try:
+                await run_in_threadpool(_registrar, fila)
+            except Exception:  # noqa: BLE001 - la bitacora no tumba la peticion
+                logger.exception("No se pudo registrar en la bitacora: %s %s", request.method, request.url.path)
+        return respuesta

@@ -1,0 +1,120 @@
+{
+ "experimento": "oe3-aux",
+ "agente": "ARQ",
+ "modelo": "deepseek-flash",
+ "caso": "facturacion_tienda",
+ "repeticion": 1,
+ "ensayo_id": "ens-825cc22b8510",
+ "version_entrada": "v5",
+ "hash_entrada": "52a38ef738725b17ab8d7e7cbfc5de38bd4a0cc6f850b32c771b7d6b956253a8",
+ "max_intentos": 3,
+ "prompt": {
+  "version": 1,
+  "estado": "publicada",
+  "hash": "8565671c99c160f51858b24c4c400acdfa9ec793bfea916cf4b73e353f719182"
+ },
+ "creado": "2026-11-10T22:27:59.771505+00:00",
+ "version_modelos": 5,
+ "version_precios": 2,
+ "instrumento_aceptacion": "deepseek-flash",
+ "fase": "oe3-aux",
+ "exploratorio": false,
+ "estado": "valido",
+ "intentos": 1,
+ "detalle_intentos": [
+  {
+   "intento": 1,
+   "desenlace": "valido",
+   "tokens": {
+    "input": 6514,
+    "output": 1549,
+    "total": 8063,
+    "cache_read": 6272
+   },
+   "segundos": 9.657,
+   "retroalimentacion": "",
+   "costo_usd": 0.000984516
+  }
+ ],
+ "tokens": {
+  "input": 6514,
+  "output": 1549,
+  "total": 8063,
+  "cache_read": 6272
+ },
+ "segundos": 9.665,
+ "costo_usd": 0.000984516,
+ "artefacto": {
+  "estilo_recomendado": "por_capas",
+  "justificacion": "Su sistema es una tienda de abarrotes con 5 entidades, 18 operaciones y un único canal de entrada (la caja y el panel del dueño). Es cierto que hay reglas con peso —el IVA del 15% sobre el valor ya descontado, el tope del 10% de descuento, el control de existencias y la numeración secuencial de la factura—, pero son pocas, están bien delimitadas y se concentran en dos operaciones: registrar la venta y anular la factura. Para ese tamaño, la arquitectura por capas le da todo lo que necesita con la mitad de archivos y de ceremonia: rutas, servicios y modelos, con las reglas dentro de los servicios, cerca de los datos que consultan. La arquitectura hexagonal sería la elección correcta si usted previera cambiar de base de datos, abrir una segunda aplicación (por ejemplo, una app móvil para el bodeguero) o si las reglas de facturación fueran a crecer hasta volverse un motor tributario propio; hoy nada de eso está en el modelo. Si eligiera hexagonal, ganaría un dominio aislado y muy fácil de probar sin base de datos, y la posibilidad de enchufar otros canales sin tocar las reglas; pagaría con más carpetas, más interfaces y un equipo de desarrollo que tendría que entender esa indirección para mantener un sistema que, en esencia, registra ventas y emite facturas. Mi recomendación es empezar por capas y, si más adelante el negocio crece (varias sucursales, integración con el SRI, otra aplicación), migrar solo el núcleo de ventas y facturación a hexagonal: el costo de ese cambio es bajo comparado con el de mantener hoy una estructura que el sistema todavía no necesita.",
+  "factores": [
+   {
+    "referencia": "RNF-03",
+    "observacion": "Que no se pierda ninguna venta ni quede una venta a medias se resuelve con transacciones en la capa de servicio sobre la base de datos; no exige aislar el dominio en puertos y adaptadores.",
+    "favorece": "por_capas"
+   },
+   {
+    "referencia": "RNF-05",
+    "observacion": "Responder rápido con varias cajas a la vez depende de consultas e índices eficientes y de transacciones cortas, algo que la arquitectura por capas resuelve directamente sin capas adicionales de indirección.",
+    "favorece": "por_capas"
+   },
+   {
+    "referencia": "RNF-01",
+    "observacion": "La separación de permisos entre dueño y cajero se atiende con autenticación y control de acceso en la capa de entrada y servicios; es una exigencia de seguridad transversal, no un motivo para reorganizar todo el dominio.",
+    "favorece": "por_capas"
+   },
+   {
+    "referencia": "RN-01",
+    "observacion": "El cálculo del IVA del 15% sobre el subtotal ya descontado es una regla de cálculo acotada que cabe en el servicio de ventas; aislarla en un dominio hexagonal sería útil solo si esas reglas fueran a multiplicarse.",
+    "favorece": "por_capas"
+   },
+   {
+    "referencia": "OP-10",
+    "observacion": "register_sale concentra 6 precondiciones (existencia, descuento máximo, al menos un producto, numeración de factura, descuento de stock), pero es una sola operación: el peso de reglas está concentrado y no justifica una arquitectura completa de puertos y adaptadores.",
+    "favorece": "por_capas"
+   },
+   {
+    "referencia": "RN-09",
+    "observacion": "La inmutabilidad de la factura emitida y su anulación conservando el registro se garantiza con estados y transacciones en la base de datos; es una regla de persistencia, no de dominio aislado.",
+    "favorece": "por_capas"
+   },
+   {
+    "referencia": "invoice",
+    "observacion": "La entidad invoice con 12 atributos y su relación uno a uno con sale es el único punto con cierta complejidad; el resto del modelo es CRUD directo, lo que inclina la balanza hacia la simplicidad de capas.",
+    "favorece": "por_capas"
+   }
+  ],
+  "evaluaciones": [
+   {
+    "estilo": "por_capas",
+    "adecuacion": "alta",
+    "ventajas": [
+     "Menos archivos y carpetas: rutas, servicios y modelos bastan para las 18 operaciones del PIM.",
+     "Las reglas de venta (IVA, descuento, existencia, numeración de factura) viven en un único servicio de ventas, fáciles de ubicar y corregir.",
+     "Las transacciones de registrar venta y anular factura se manejan de forma directa sobre la base de datos, lo que sostiene RNF-03.",
+     "Un solo canal de entrada (caja y panel del dueño) encaja sin capas de adaptación adicionales."
+    ],
+    "desventajas": [
+     "Las reglas de facturación quedan mezcladas con el acceso a datos, así que probarlas exige montar la base de datos.",
+     "Si mañana se añade otra aplicación o se cambia la persistencia, habrá que tocar los servicios existentes.",
+     "El servicio de ventas puede crecer y volverse el punto donde se acumulen demasiadas responsabilidades."
+    ]
+   },
+   {
+    "estilo": "hexagonal",
+    "adecuacion": "media",
+    "ventajas": [
+     "Permitiría probar sin base de datos las reglas de IVA, descuento máximo y control de existencia de RN-01, RN-03 y RN-05.",
+     "Facilitaría añadir más adelante otro canal, como una app para el bodeguero o la integración con el SRI que hoy queda fuera.",
+     "Aislaría la numeración secuencial de factura (RN-08) y la inmutabilidad de la factura (RN-09) en el dominio, independientes del ORM."
+    ],
+    "desventajas": [
+     "Más carpetas, interfaces y adaptadores para un sistema de 5 entidades y 18 operaciones: ceremonia que hoy no rinde.",
+     "El equipo tendría que entender puertos y adaptadores para mantener un sistema mayormente CRUD.",
+     "Duplica el trabajo de definir cada operación en dominio, caso de uso y adaptador, retrasando la puesta en marcha de la caja."
+    ]
+   }
+  ],
+  "estilo_elegido": null
+ }
+}

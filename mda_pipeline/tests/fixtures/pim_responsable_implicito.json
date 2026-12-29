@@ -1,0 +1,1350 @@
+{
+  "resumen": "Modelo lógico del control de inventario y bodega de la ferretería. Se modelan los materiales con su unidad de medida, existencia, cantidad mínima y costo promedio; los proveedores con su RUC único; las compras con sus líneas de detalle que suben la existencia; las salidas por venta y las bajas por daño o pérdida que la bajan; el movimiento de bodega como registro inmutable con autor y fecha y hora; el aviso de reposición derivado de la existencia bajo el mínimo; y los reportes mensuales del gerente (valor de la bodega, materiales sin movimiento y monto comprado por proveedor). Las personas del negocio y su rol existen para identificar al autor de cada movimiento y limitar las acciones por rol.",
+  "entidades": [
+    {
+      "identificador": "product",
+      "descripcion": "Material que la ferretería almacena y comercializa en bodega, con su unidad de medida fija, su existencia, su cantidad mínima y su costo promedio.",
+      "atributos": [
+        {
+          "nombre": "name",
+          "tipo_logico": "texto",
+          "obligatorio": true,
+          "descripcion": "Nombre del material en el catálogo.",
+          "valores_admitidos": [],
+          "valor_inicial": null
+        },
+        {
+          "nombre": "unit_of_measure",
+          "tipo_logico": "texto",
+          "obligatorio": true,
+          "descripcion": "Unidad de medida propia del material (sacos, quintales, kilos, galones u otra); se define al registrarlo y no cambia.",
+          "valores_admitidos": [],
+          "valor_inicial": null
+        },
+        {
+          "nombre": "stock",
+          "tipo_logico": "decimal",
+          "obligatorio": true,
+          "descripcion": "Cantidad actual disponible en bodega.",
+          "valores_admitidos": [],
+          "valor_inicial": "0"
+        },
+        {
+          "nombre": "minimum_stock",
+          "tipo_logico": "decimal",
+          "obligatorio": true,
+          "descripcion": "Nivel de existencia por debajo del cual el material debe reponerse.",
+          "valores_admitidos": [],
+          "valor_inicial": "0"
+        },
+        {
+          "nombre": "average_cost",
+          "tipo_logico": "decimal",
+          "obligatorio": true,
+          "descripcion": "Costo promedio ponderado del material calculado con todas sus compras.",
+          "valores_admitidos": [],
+          "valor_inicial": "0"
+        }
+      ],
+      "identificador_natural": [
+        "name"
+      ],
+      "invariantes": [
+        {
+          "origen_cim": "RN-03",
+          "texto": "Cada material tiene una sola unidad de medida, definida al registrarlo, que no puede cambiarse después.",
+          "ocl": "self.unit_of_measure <> ''"
+        },
+        {
+          "origen_cim": "RN-04",
+          "texto": "Un material nuevo empieza con existencia cero y solo aumenta su existencia por medio de una compra registrada.",
+          "ocl": "self.stock >= 0"
+        },
+        {
+          "origen_cim": "RN-09",
+          "texto": "Un material sin compras registradas tiene costo promedio cero.",
+          "ocl": "purchase_line.allInstances()->select(l | l.product = self)->isEmpty() implies self.average_cost = 0"
+        },
+        {
+          "origen_cim": "RN-15",
+          "texto": "La cantidad mínima de un material no puede ser negativa.",
+          "ocl": "self.minimum_stock >= 0"
+        }
+      ]
+    },
+    {
+      "identificador": "supplier",
+      "descripcion": "Empresa a la que la ferretería le compra materiales, identificada por su nombre de empresa y su RUC.",
+      "atributos": [
+        {
+          "nombre": "company_name",
+          "tipo_logico": "texto",
+          "obligatorio": true,
+          "descripcion": "Nombre de la empresa proveedora.",
+          "valores_admitidos": [],
+          "valor_inicial": null
+        },
+        {
+          "nombre": "ruc",
+          "tipo_logico": "texto",
+          "obligatorio": true,
+          "descripcion": "Registro único de contribuyente del proveedor; identifica de forma única al proveedor.",
+          "valores_admitidos": [],
+          "valor_inicial": null
+        },
+        {
+          "nombre": "contact_person",
+          "tipo_logico": "texto",
+          "obligatorio": false,
+          "descripcion": "Persona de contacto del proveedor.",
+          "valores_admitidos": [],
+          "valor_inicial": null
+        },
+        {
+          "nombre": "phone",
+          "tipo_logico": "texto",
+          "obligatorio": false,
+          "descripcion": "Teléfono de contacto del proveedor.",
+          "valores_admitidos": [],
+          "valor_inicial": null
+        },
+        {
+          "nombre": "credit_days",
+          "tipo_logico": "entero",
+          "obligatorio": false,
+          "descripcion": "Días de crédito con que cobra el proveedor.",
+          "valores_admitidos": [],
+          "valor_inicial": null
+        }
+      ],
+      "identificador_natural": [
+        "ruc"
+      ],
+      "invariantes": [
+        {
+          "origen_cim": "RN-01",
+          "texto": "Todo proveedor debe tener nombre de empresa y RUC.",
+          "ocl": "self.company_name <> '' and self.ruc <> ''"
+        },
+        {
+          "origen_cim": "RN-02",
+          "texto": "El RUC identifica de forma única a un proveedor: no puede existir más de un proveedor con el mismo RUC.",
+          "ocl": "supplier.allInstances()->isUnique(s | s.ruc)"
+        }
+      ]
+    },
+    {
+      "identificador": "purchase",
+      "descripcion": "Entrada de mercadería que llega de un proveedor en una fecha determinada, respaldada por el número de factura del proveedor y compuesta por una o varias líneas.",
+      "atributos": [
+        {
+          "nombre": "purchase_date",
+          "tipo_logico": "fecha",
+          "obligatorio": true,
+          "descripcion": "Fecha en que llega la mercadería del proveedor.",
+          "valores_admitidos": [],
+          "valor_inicial": null
+        },
+        {
+          "nombre": "supplier_invoice_number",
+          "tipo_logico": "texto",
+          "obligatorio": true,
+          "descripcion": "Número de factura con que el proveedor respalda la compra.",
+          "valores_admitidos": [],
+          "valor_inicial": null
+        },
+        {
+          "nombre": "total",
+          "tipo_logico": "decimal",
+          "obligatorio": true,
+          "descripcion": "Monto total de la compra: suma de cantidad por precio unitario de todas sus líneas.",
+          "valores_admitidos": [],
+          "valor_inicial": "0"
+        }
+      ],
+      "identificador_natural": [
+        "supplier_invoice_number"
+      ],
+      "invariantes": [
+        {
+          "origen_cim": "RN-07",
+          "texto": "El total de una compra es la suma de cantidad por precio unitario de todas sus líneas.",
+          "ocl": "self.total = purchase_line.allInstances()->select(l | l.purchase = self)->collect(l | l.line_amount)->sum()"
+        }
+      ]
+    },
+    {
+      "identificador": "purchase_line",
+      "descripcion": "Detalle de un material dentro de una compra, con la cantidad recibida y el precio unitario cobrado por el proveedor.",
+      "atributos": [
+        {
+          "nombre": "quantity",
+          "tipo_logico": "decimal",
+          "obligatorio": true,
+          "descripcion": "Cantidad recibida del material en esta línea de compra.",
+          "valores_admitidos": [],
+          "valor_inicial": null
+        },
+        {
+          "nombre": "unit_price",
+          "tipo_logico": "decimal",
+          "obligatorio": true,
+          "descripcion": "Precio unitario que el proveedor cobró por el material.",
+          "valores_admitidos": [],
+          "valor_inicial": null
+        },
+        {
+          "nombre": "line_amount",
+          "tipo_logico": "decimal",
+          "obligatorio": true,
+          "descripcion": "Importe de la línea: cantidad por precio unitario.",
+          "valores_admitidos": [],
+          "valor_inicial": "0"
+        }
+      ],
+      "identificador_natural": [],
+      "invariantes": [
+        {
+          "origen_cim": "RN-06",
+          "texto": "La cantidad de cada línea de compra debe ser mayor que cero.",
+          "ocl": "self.quantity > 0"
+        },
+        {
+          "origen_cim": "RN-07",
+          "texto": "El importe de la línea es la cantidad por el precio unitario.",
+          "ocl": "self.line_amount = self.quantity * self.unit_price"
+        }
+      ]
+    },
+    {
+      "identificador": "sale_issue",
+      "descripcion": "Despacho de uno o varios materiales con sus cantidades para atender una venta, que descuenta la existencia de cada material.",
+      "atributos": [
+        {
+          "nombre": "issue_datetime",
+          "tipo_logico": "fecha_hora",
+          "obligatorio": true,
+          "descripcion": "Fecha y hora en que se registró la salida por venta.",
+          "valores_admitidos": [],
+          "valor_inicial": "ahora"
+        }
+      ],
+      "identificador_natural": [],
+      "invariantes": [
+        {
+          "origen_cim": "RN-11",
+          "texto": "Toda salida por venta debe tener al menos un material y todas sus cantidades deben ser mayores que cero.",
+          "ocl": "stock_movement.allInstances()->select(m | m.sale_issue = self)->notEmpty()"
+        }
+      ]
+    },
+    {
+      "identificador": "stock_loss",
+      "descripcion": "Retiro de material de la bodega porque se dañó o se perdió, con el material, la cantidad afectada y el motivo, que descuenta la existencia.",
+      "atributos": [
+        {
+          "nombre": "loss_type",
+          "tipo_logico": "enumeracion",
+          "obligatorio": true,
+          "descripcion": "Indica si el material se dañó o se perdió.",
+          "valores_admitidos": [
+            "dano",
+            "perdida"
+          ],
+          "valor_inicial": null
+        },
+        {
+          "nombre": "loss_datetime",
+          "tipo_logico": "fecha_hora",
+          "obligatorio": true,
+          "descripcion": "Fecha y hora en que se registró la baja.",
+          "valores_admitidos": [],
+          "valor_inicial": "ahora"
+        }
+      ],
+      "identificador_natural": [],
+      "invariantes": [
+        {
+          "origen_cim": "RN-12",
+          "texto": "Toda baja indica si el material se dañó o se perdió y queda registrada como baja, distinta de una salida por venta.",
+          "ocl": "self.loss_type = 'dano' or self.loss_type = 'perdida'"
+        }
+      ]
+    },
+    {
+      "identificador": "stock_movement",
+      "descripcion": "Registro inmutable de cualquier entrada, salida o baja que afecta la existencia de un material, con la persona que lo hizo y la fecha y hora.",
+      "atributos": [
+        {
+          "nombre": "movement_type",
+          "tipo_logico": "enumeracion",
+          "obligatorio": true,
+          "descripcion": "Tipo de movimiento: entrada por compra, salida por venta o baja por daño o pérdida.",
+          "valores_admitidos": [
+            "entrada",
+            "salida",
+            "baja"
+          ],
+          "valor_inicial": null
+        },
+        {
+          "nombre": "quantity",
+          "tipo_logico": "decimal",
+          "obligatorio": true,
+          "descripcion": "Cantidad de material afectada por el movimiento.",
+          "valores_admitidos": [],
+          "valor_inicial": null
+        },
+        {
+          "nombre": "movement_datetime",
+          "tipo_logico": "fecha_hora",
+          "obligatorio": true,
+          "descripcion": "Fecha y hora en que se registró el movimiento.",
+          "valores_admitidos": [],
+          "valor_inicial": "ahora"
+        }
+      ],
+      "identificador_natural": [],
+      "invariantes": [
+        {
+          "origen_cim": "RN-13",
+          "texto": "Cada movimiento queda registrado con la persona que lo hizo y la fecha y hora, y no puede borrarse ni modificarse después.",
+          "ocl": "self.quantity > 0"
+        }
+      ]
+    },
+    {
+      "identificador": "restock_alert",
+      "descripcion": "Aviso que el sistema muestra cuando la existencia de un material queda por debajo de su cantidad mínima, indicando que hay que reponerlo.",
+      "atributos": [
+        {
+          "nombre": "alert_datetime",
+          "tipo_logico": "fecha_hora",
+          "obligatorio": true,
+          "descripcion": "Fecha y hora en que se generó el aviso de reposición.",
+          "valores_admitidos": [],
+          "valor_inicial": "ahora"
+        },
+        {
+          "nombre": "stock_at_alert",
+          "tipo_logico": "decimal",
+          "obligatorio": true,
+          "descripcion": "Existencia del material en el momento en que se generó el aviso.",
+          "valores_admitidos": [],
+          "valor_inicial": null
+        },
+        {
+          "nombre": "minimum_stock_at_alert",
+          "tipo_logico": "decimal",
+          "obligatorio": true,
+          "descripcion": "Cantidad mínima vigente del material en el momento en que se generó el aviso.",
+          "valores_admitidos": [],
+          "valor_inicial": null
+        }
+      ],
+      "identificador_natural": [],
+      "invariantes": []
+    },
+    {
+      "identificador": "staff_member",
+      "descripcion": "Trabajador de la ferretería con su propio acceso, al que se le asigna un rol y que queda registrado como autor de los movimientos que realiza.",
+      "atributos": [
+        {
+          "nombre": "full_name",
+          "tipo_logico": "texto",
+          "obligatorio": true,
+          "descripcion": "Nombre completo de la persona del negocio.",
+          "valores_admitidos": [],
+          "valor_inicial": null
+        },
+        {
+          "nombre": "username",
+          "tipo_logico": "texto",
+          "obligatorio": true,
+          "descripcion": "Identificación propia con la que la persona entra al sistema.",
+          "valores_admitidos": [],
+          "valor_inicial": null
+        },
+        {
+          "nombre": "active",
+          "tipo_logico": "booleano",
+          "obligatorio": true,
+          "descripcion": "Indica si la identificación de la persona es válida para entrar al sistema.",
+          "valores_admitidos": [],
+          "valor_inicial": "true"
+        }
+      ],
+      "identificador_natural": [
+        "username"
+      ],
+      "invariantes": [
+        {
+          "origen_cim": "RN-20",
+          "texto": "Una persona sin identificación válida no puede entrar al sistema ni registrar movimientos.",
+          "ocl": "self.username <> ''"
+        }
+      ]
+    },
+    {
+      "identificador": "role",
+      "descripcion": "Perfil de acceso de una persona del negocio (bodeguero, jefe de compras o gerente) que determina qué puede hacer dentro del sistema.",
+      "atributos": [
+        {
+          "nombre": "role_name",
+          "tipo_logico": "enumeracion",
+          "obligatorio": true,
+          "descripcion": "Nombre del perfil de acceso.",
+          "valores_admitidos": [
+            "bodeguero",
+            "jefe_de_compras",
+            "gerente"
+          ],
+          "valor_inicial": null
+        }
+      ],
+      "identificador_natural": [
+        "role_name"
+      ],
+      "invariantes": [
+        {
+          "origen_cim": "RN-19",
+          "texto": "Cada persona del negocio tiene un rol que determina las acciones que puede realizar.",
+          "ocl": "self.role_name = 'bodeguero' or self.role_name = 'jefe_de_compras' or self.role_name = 'gerente'"
+        }
+      ]
+    }
+  ],
+  "relaciones": [
+    {
+      "identificador": "REL-01",
+      "origen": "purchase",
+      "destino": "supplier",
+      "cardinalidad": "muchos_a_uno",
+      "obligatoria": true,
+      "descripcion": "Cada compra se hace a un proveedor; un proveedor puede tener muchas compras."
+    },
+    {
+      "identificador": "REL-02",
+      "origen": "purchase",
+      "destino": "purchase_line",
+      "cardinalidad": "uno_a_muchos",
+      "obligatoria": true,
+      "descripcion": "Una compra se compone de una o varias líneas de detalle."
+    },
+    {
+      "identificador": "REL-03",
+      "origen": "purchase_line",
+      "destino": "product",
+      "cardinalidad": "muchos_a_uno",
+      "obligatoria": true,
+      "descripcion": "Cada línea de compra corresponde a un material del catálogo."
+    },
+    {
+      "identificador": "REL-04",
+      "origen": "stock_movement",
+      "destino": "product",
+      "cardinalidad": "muchos_a_uno",
+      "obligatoria": true,
+      "descripcion": "Cada movimiento afecta la existencia de un material."
+    },
+    {
+      "identificador": "REL-05",
+      "origen": "stock_movement",
+      "destino": "staff_member",
+      "cardinalidad": "muchos_a_uno",
+      "obligatoria": true,
+      "descripcion": "Cada movimiento queda registrado con la persona del negocio que lo hizo."
+    },
+    {
+      "identificador": "REL-06",
+      "origen": "stock_movement",
+      "destino": "purchase",
+      "cardinalidad": "muchos_a_uno",
+      "obligatoria": false,
+      "descripcion": "Un movimiento de entrada proviene de una compra registrada."
+    },
+    {
+      "identificador": "REL-07",
+      "origen": "stock_movement",
+      "destino": "sale_issue",
+      "cardinalidad": "muchos_a_uno",
+      "obligatoria": false,
+      "descripcion": "Un movimiento de salida pertenece a una salida por venta."
+    },
+    {
+      "identificador": "REL-08",
+      "origen": "stock_movement",
+      "destino": "stock_loss",
+      "cardinalidad": "muchos_a_uno",
+      "obligatoria": false,
+      "descripcion": "Un movimiento de baja pertenece a una baja por daño o pérdida."
+    },
+    {
+      "identificador": "REL-09",
+      "origen": "restock_alert",
+      "destino": "product",
+      "cardinalidad": "muchos_a_uno",
+      "obligatoria": true,
+      "descripcion": "Cada aviso de reposición se refiere a un material."
+    },
+    {
+      "identificador": "REL-10",
+      "origen": "staff_member",
+      "destino": "role",
+      "cardinalidad": "muchos_a_uno",
+      "obligatoria": true,
+      "descripcion": "Cada persona del negocio tiene asignado un rol de acceso."
+    }
+  ],
+  "operaciones": [
+    {
+      "identificador": "OP-01",
+      "nombre": "register_supplier",
+      "origen_cim": "HU-01",
+      "otras_historias": [],
+      "entidad_propietaria": "supplier",
+      "descripcion": "Registra un proveedor con el nombre de la empresa, el RUC, la persona de contacto, el teléfono y los días de crédito, dejándolo disponible para las compras.",
+      "entradas": [
+        {
+          "nombre": "company_name",
+          "tipo_logico": "texto",
+          "tipo_elemento": null,
+          "obligatorio": true,
+          "descripcion": "Nombre de la empresa proveedora.",
+          "coincidencia": null
+        },
+        {
+          "nombre": "ruc",
+          "tipo_logico": "texto",
+          "tipo_elemento": null,
+          "obligatorio": true,
+          "descripcion": "RUC del proveedor, único en el sistema.",
+          "coincidencia": null
+        },
+        {
+          "nombre": "contact_person",
+          "tipo_logico": "texto",
+          "tipo_elemento": null,
+          "obligatorio": false,
+          "descripcion": "Persona de contacto del proveedor.",
+          "coincidencia": null
+        },
+        {
+          "nombre": "phone",
+          "tipo_logico": "texto",
+          "tipo_elemento": null,
+          "obligatorio": false,
+          "descripcion": "Teléfono de contacto del proveedor.",
+          "coincidencia": null
+        },
+        {
+          "nombre": "credit_days",
+          "tipo_logico": "entero",
+          "tipo_elemento": null,
+          "obligatorio": false,
+          "descripcion": "Días de crédito con que cobra el proveedor.",
+          "coincidencia": null
+        }
+      ],
+      "salida": "El proveedor registrado.",
+      "salida_es_coleccion": false,
+      "naturaleza": "creacion",
+      "resultado": [],
+      "precondiciones": [
+        {
+          "texto": "El nombre de la empresa y el RUC son obligatorios.",
+          "ocl": "company_name <> '' and ruc <> ''"
+        },
+        {
+          "texto": "No puede existir otro proveedor con el mismo RUC.",
+          "ocl": "supplier.allInstances()->select(s | s.ruc = ruc)->isEmpty()"
+        }
+      ],
+      "postcondiciones": [
+        {
+          "texto": "El proveedor queda registrado con el nombre de empresa, RUC, contacto, teléfono y días de crédito indicados.",
+          "ocl": "self.company_name = company_name and self.ruc = ruc and self.contact_person = contact_person and self.phone = phone and self.credit_days = credit_days"
+        }
+      ]
+    },
+    {
+      "identificador": "OP-02",
+      "nombre": "register_product",
+      "origen_cim": "HU-02",
+      "otras_historias": [],
+      "entidad_propietaria": "product",
+      "descripcion": "Registra un material con su nombre y su unidad de medida; nace con existencia cero y su unidad no podrá cambiarse después.",
+      "entradas": [
+        {
+          "nombre": "name",
+          "tipo_logico": "texto",
+          "tipo_elemento": null,
+          "obligatorio": true,
+          "descripcion": "Nombre del material.",
+          "coincidencia": null
+        },
+        {
+          "nombre": "unit_of_measure",
+          "tipo_logico": "texto",
+          "tipo_elemento": null,
+          "obligatorio": true,
+          "descripcion": "Unidad de medida propia del material.",
+          "coincidencia": null
+        }
+      ],
+      "salida": "El material registrado.",
+      "salida_es_coleccion": false,
+      "naturaleza": "creacion",
+      "resultado": [],
+      "precondiciones": [
+        {
+          "texto": "El material debe tener nombre y unidad de medida.",
+          "ocl": "name <> '' and unit_of_measure <> ''"
+        }
+      ],
+      "postcondiciones": [
+        {
+          "texto": "El material queda registrado con el nombre y la unidad de medida indicados.",
+          "ocl": "self.name = name and self.unit_of_measure = unit_of_measure"
+        },
+        {
+          "texto": "El material recién registrado aparece con existencia cero.",
+          "ocl": "self.stock = 0"
+        }
+      ]
+    },
+    {
+      "identificador": "OP-03",
+      "nombre": "register_purchase",
+      "origen_cim": "HU-03",
+      "otras_historias": [
+        "HU-04",
+        "HU-08"
+      ],
+      "entidad_propietaria": "purchase",
+      "descripcion": "Registra la compra que llega de un proveedor con su fecha, número de factura y líneas de material, cantidad y precio unitario; sube la existencia de cada material, calcula el total de la compra y deja un movimiento de entrada por línea con su autor y fecha y hora.",
+      "entradas": [
+        {
+          "nombre": "supplier_id",
+          "tipo_logico": "referencia",
+          "tipo_elemento": null,
+          "obligatorio": true,
+          "descripcion": "Identificador del proveedor de la compra.",
+          "coincidencia": null
+        },
+        {
+          "nombre": "purchase_date",
+          "tipo_logico": "fecha",
+          "tipo_elemento": null,
+          "obligatorio": true,
+          "descripcion": "Fecha en que llega la mercadería.",
+          "coincidencia": null
+        },
+        {
+          "nombre": "supplier_invoice_number",
+          "tipo_logico": "texto",
+          "tipo_elemento": null,
+          "obligatorio": true,
+          "descripcion": "Número de factura del proveedor.",
+          "coincidencia": null
+        },
+        {
+          "nombre": "lines",
+          "tipo_logico": "lista",
+          "tipo_elemento": "purchase_line",
+          "obligatorio": true,
+          "descripcion": "Líneas de la compra, cada una con su material, cantidad y precio unitario.",
+          "coincidencia": null
+        }
+      ],
+      "salida": "La compra registrada con su total.",
+      "salida_es_coleccion": false,
+      "naturaleza": "creacion",
+      "resultado": [],
+      "precondiciones": [
+        {
+          "texto": "La compra debe indicar proveedor, fecha y número de factura del proveedor.",
+          "ocl": "supplier_id <> null and purchase_date <> null and supplier_invoice_number <> ''"
+        },
+        {
+          "texto": "La compra debe tener al menos una línea.",
+          "ocl": "lines->notEmpty()"
+        },
+        {
+          "texto": "Todas las cantidades de las líneas deben ser mayores que cero.",
+          "ocl": "lines->forAll(l | l.quantity > 0)"
+        }
+      ],
+      "postcondiciones": [
+        {
+          "texto": "La compra queda registrada con el proveedor, la fecha y el número de factura indicados.",
+          "ocl": "self.supplier = supplier_id and self.purchase_date = purchase_date and self.supplier_invoice_number = supplier_invoice_number"
+        },
+        {
+          "texto": "El total de la compra es la suma de cantidad por precio unitario de todas sus líneas.",
+          "ocl": "self.total = lines->collect(l | l.quantity * l.unit_price)->sum()"
+        },
+        {
+          "texto": "La existencia de cada material sube en la cantidad comprada en su línea.",
+          "ocl": "lines->forAll(l | product.allInstances()->any(p | p = l.product).stock = product.allInstances()->any(p | p = l.product).stock@pre + l.quantity)"
+        },
+        {
+          "texto": "Cada línea deja un movimiento de entrada con su cantidad, el material, la compra de origen, la persona que lo registró y la fecha y hora.",
+          "ocl": "lines->forAll(l | stock_movement.allInstances()->exists(m | m.purchase = self and m.product = l.product and m.quantity = l.quantity and m.movement_type = 'entrada'))"
+        }
+      ]
+    },
+    {
+      "identificador": "OP-04",
+      "nombre": "calculate_purchase_total",
+      "origen_cim": "HU-04",
+      "otras_historias": [],
+      "entidad_propietaria": "purchase",
+      "descripcion": "Calcula y muestra el total de una compra como la suma de cantidad por precio unitario de todas sus líneas, recalculándolo al agregar o quitar líneas antes de guardar.",
+      "entradas": [
+        {
+          "nombre": "purchase_id",
+          "tipo_logico": "referencia",
+          "tipo_elemento": null,
+          "obligatorio": true,
+          "descripcion": "Identificador de la compra cuyo total se calcula.",
+          "coincidencia": null
+        }
+      ],
+      "salida": "El total calculado de la compra.",
+      "salida_es_coleccion": false,
+      "naturaleza": "consulta",
+      "resultado": [
+        {
+          "nombre": "total",
+          "tipo_logico": "decimal",
+          "descripcion": "Suma de cantidad por precio unitario de todas las líneas de la compra."
+        }
+      ],
+      "precondiciones": [
+        {
+          "texto": "La compra debe existir.",
+          "ocl": "purchase.allInstances()->exists(p | p = purchase_id)"
+        }
+      ],
+      "postcondiciones": [
+        {
+          "texto": "El total devuelto es la suma de cantidad por precio unitario de todas las líneas de la compra.",
+          "ocl": "result.total = purchase_line.allInstances()->select(l | l.purchase = self)->collect(l | l.line_amount)->sum()"
+        }
+      ]
+    },
+    {
+      "identificador": "OP-05",
+      "nombre": "consult_product_average_cost",
+      "origen_cim": "HU-05",
+      "otras_historias": [],
+      "entidad_propietaria": "product",
+      "descripcion": "Consulta el costo promedio ponderado de un material calculado con todas sus compras; un material sin compras muestra costo promedio cero.",
+      "entradas": [
+        {
+          "nombre": "product_id",
+          "tipo_logico": "referencia",
+          "tipo_elemento": null,
+          "obligatorio": true,
+          "descripcion": "Identificador del material cuyo costo promedio se consulta.",
+          "coincidencia": null
+        }
+      ],
+      "salida": "El costo promedio del material.",
+      "salida_es_coleccion": false,
+      "naturaleza": "consulta",
+      "resultado": [
+        {
+          "nombre": "average_cost",
+          "tipo_logico": "decimal",
+          "descripcion": "Costo promedio ponderado por las cantidades compradas del material; cero si no tiene compras."
+        }
+      ],
+      "precondiciones": [
+        {
+          "texto": "El material debe existir.",
+          "ocl": "product.allInstances()->exists(p | p = product_id)"
+        }
+      ],
+      "postcondiciones": [
+        {
+          "texto": "El costo promedio devuelto es la suma de cantidad por precio unitario de todas las compras del material dividida entre la cantidad total comprada.",
+          "ocl": "result.average_cost = purchase_line.allInstances()->select(l | l.product = self)->collect(l | l.line_amount)->sum() / purchase_line.allInstances()->select(l | l.product = self)->collect(l | l.quantity)->sum()"
+        },
+        {
+          "texto": "Un material sin compras registradas muestra costo promedio cero.",
+          "ocl": "purchase_line.allInstances()->select(l | l.product = self)->isEmpty() implies result.average_cost = 0"
+        }
+      ]
+    },
+    {
+      "identificador": "OP-06",
+      "nombre": "register_sale_issue",
+      "origen_cim": "HU-06",
+      "otras_historias": [
+        "HU-08",
+        "HU-09"
+      ],
+      "entidad_propietaria": "sale_issue",
+      "descripcion": "Registra la salida de uno o varios materiales con sus cantidades para atender una venta, descuenta la existencia de cada material, deja un movimiento de salida con su autor y fecha y hora, y genera el aviso de reposición de los materiales que quedan bajo su cantidad mínima.",
+      "entradas": [
+        {
+          "nombre": "product_ids",
+          "tipo_logico": "lista",
+          "tipo_elemento": "referencia",
+          "obligatorio": true,
+          "descripcion": "Identificadores de los materiales despachados.",
+          "coincidencia": null
+        },
+        {
+          "nombre": "quantities",
+          "tipo_logico": "lista",
+          "tipo_elemento": "decimal",
+          "obligatorio": true,
+          "descripcion": "Cantidades despachadas, en el mismo orden que los materiales.",
+          "coincidencia": null
+        }
+      ],
+      "salida": "La salida por venta registrada.",
+      "salida_es_coleccion": false,
+      "naturaleza": "creacion",
+      "resultado": [],
+      "precondiciones": [
+        {
+          "texto": "La salida debe tener al menos un material.",
+          "ocl": "product_ids->notEmpty()"
+        },
+        {
+          "texto": "Todas las cantidades despachadas deben ser mayores que cero.",
+          "ocl": "quantities->forAll(q | q > 0)"
+        },
+        {
+          "texto": "Ninguna cantidad puede superar la existencia disponible del material.",
+          "ocl": "product_ids->forAll(pid | product.allInstances()->any(p | p = pid).stock >= quantities->any(q | q = q))"
+        }
+      ],
+      "postcondiciones": [
+        {
+          "texto": "La salida queda registrada con la fecha y hora en que se registró.",
+          "ocl": "self.issue_datetime = ahora"
+        },
+        {
+          "texto": "La existencia de cada material baja en la cantidad despachada.",
+          "ocl": "product_ids->forAll(pid | product.allInstances()->any(p | p = pid).stock = product.allInstances()->any(p | p = pid).stock@pre - quantities->any(q | q = q))"
+        },
+        {
+          "texto": "Cada material despachado deja un movimiento de salida con su cantidad, la salida de origen, la persona que lo registró y la fecha y hora.",
+          "ocl": "product_ids->forAll(pid | stock_movement.allInstances()->exists(m | m.sale_issue = self and m.product = pid and m.movement_type = 'salida'))"
+        },
+        {
+          "texto": "Todo material que queda con existencia por debajo de su cantidad mínima genera un aviso de reposición.",
+          "ocl": "product.allInstances()->forAll(p | p.stock < p.minimum_stock implies restock_alert.allInstances()->exists(a | a.product = p and a.stock_at_alert = p.stock))"
+        }
+      ]
+    },
+    {
+      "identificador": "OP-07",
+      "nombre": "register_stock_loss",
+      "origen_cim": "HU-07",
+      "otras_historias": [
+        "HU-08",
+        "HU-09"
+      ],
+      "entidad_propietaria": "stock_loss",
+      "descripcion": "Registra la baja de un material por daño o pérdida indicando el material, la cantidad afectada y el motivo, descuenta la existencia, deja un movimiento de baja con su autor y fecha y hora, y genera el aviso de reposición si corresponde.",
+      "entradas": [
+        {
+          "nombre": "product_id",
+          "tipo_logico": "referencia",
+          "tipo_elemento": null,
+          "obligatorio": true,
+          "descripcion": "Identificador del material dado de baja.",
+          "coincidencia": null
+        },
+        {
+          "nombre": "quantity",
+          "tipo_logico": "decimal",
+          "tipo_elemento": null,
+          "obligatorio": true,
+          "descripcion": "Cantidad afectada por la baja.",
+          "coincidencia": null
+        },
+        {
+          "nombre": "loss_type",
+          "tipo_logico": "enumeracion",
+          "tipo_elemento": null,
+          "obligatorio": true,
+          "descripcion": "Motivo de la baja: daño o pérdida.",
+          "coincidencia": null
+        }
+      ],
+      "salida": "La baja registrada.",
+      "salida_es_coleccion": false,
+      "naturaleza": "creacion",
+      "resultado": [],
+      "precondiciones": [
+        {
+          "texto": "La cantidad dada de baja debe ser mayor que cero.",
+          "ocl": "quantity > 0"
+        },
+        {
+          "texto": "La cantidad dada de baja no puede superar la existencia disponible del material.",
+          "ocl": "product.allInstances()->any(p | p = product_id).stock >= quantity"
+        },
+        {
+          "texto": "La baja debe indicar si el material se dañó o se perdió.",
+          "ocl": "loss_type = 'dano' or loss_type = 'perdida'"
+        }
+      ],
+      "postcondiciones": [
+        {
+          "texto": "La baja queda registrada con el motivo indicado y la fecha y hora en que se registró.",
+          "ocl": "self.loss_type = loss_type and self.loss_datetime = ahora"
+        },
+        {
+          "texto": "La existencia del material baja en la cantidad dada de baja.",
+          "ocl": "product.allInstances()->any(p | p = product_id).stock = product.allInstances()->any(p | p = product_id).stock@pre - quantity"
+        },
+        {
+          "texto": "La baja deja un movimiento de baja con su cantidad, el material, la baja de origen, la persona que lo registró y la fecha y hora.",
+          "ocl": "stock_movement.allInstances()->exists(m | m.stock_loss = self and m.product = product_id and m.quantity = quantity and m.movement_type = 'baja')"
+        },
+        {
+          "texto": "Si el material queda con existencia por debajo de su cantidad mínima, se genera un aviso de reposición.",
+          "ocl": "product.allInstances()->any(p | p = product_id).stock < product.allInstances()->any(p | p = product_id).minimum_stock implies restock_alert.allInstances()->exists(a | a.product = product_id and a.stock_at_alert = product.allInstances()->any(p | p = product_id).stock)"
+        }
+      ]
+    },
+    {
+      "identificador": "OP-08",
+      "nombre": "list_stock_movements",
+      "origen_cim": "HU-08",
+      "otras_historias": [],
+      "entidad_propietaria": "stock_movement",
+      "descripcion": "Lista los movimientos de bodega registrados, mostrando en cada uno la persona que lo hizo y la fecha y hora; los movimientos no pueden borrarse ni modificarse.",
+      "entradas": [
+        {
+          "nombre": "product_id",
+          "tipo_logico": "referencia",
+          "tipo_elemento": null,
+          "obligatorio": false,
+          "descripcion": "Identificador del material cuyos movimientos se quieren ver; si no se indica, se listan todos.",
+          "coincidencia": null
+        }
+      ],
+      "salida": "Los movimientos de bodega con su autor y su fecha y hora.",
+      "salida_es_coleccion": true,
+      "naturaleza": "listado",
+      "resultado": [
+        {
+          "nombre": "movement_type",
+          "tipo_logico": "enumeracion",
+          "descripcion": "Tipo de movimiento: entrada, salida o baja."
+        },
+        {
+          "nombre": "quantity",
+          "tipo_logico": "decimal",
+          "descripcion": "Cantidad de material afectada."
+        },
+        {
+          "nombre": "movement_datetime",
+          "tipo_logico": "fecha_hora",
+          "descripcion": "Fecha y hora en que se registró el movimiento."
+        },
+        {
+          "nombre": "staff_member_full_name",
+          "tipo_logico": "texto",
+          "descripcion": "Nombre de la persona del negocio que registró el movimiento."
+        },
+        {
+          "nombre": "product_name",
+          "tipo_logico": "texto",
+          "descripcion": "Nombre del material afectado."
+        }
+      ],
+      "precondiciones": [
+        {
+          "texto": "Si se indica un material, debe existir en el catálogo.",
+          "ocl": "product_id <> null implies product.allInstances()->exists(p | p = product_id)"
+        }
+      ],
+      "postcondiciones": [
+        {
+          "texto": "Se devuelven los movimientos registrados, todos con su autor y su fecha y hora.",
+          "ocl": "result->forAll(r | r.movement_datetime <> null and r.staff_member_full_name <> '')"
+        },
+        {
+          "texto": "Si se indicó un material, solo se devuelven los movimientos de ese material.",
+          "ocl": "product_id <> null implies result->forAll(r | r.product_name = product.allInstances()->any(p | p = product_id).name)"
+        }
+      ]
+    },
+    {
+      "identificador": "OP-09",
+      "nombre": "list_restock_alerts",
+      "origen_cim": "HU-09",
+      "otras_historias": [],
+      "entidad_propietaria": "restock_alert",
+      "descripcion": "Muestra los avisos de reposición de los materiales cuya existencia quedó por debajo de su cantidad mínima; los materiales en su mínimo o por encima no aparecen.",
+      "entradas": [],
+      "salida": "Los avisos de reposición vigentes con el material, su existencia y su cantidad mínima.",
+      "salida_es_coleccion": true,
+      "naturaleza": "listado",
+      "resultado": [
+        {
+          "nombre": "product_name",
+          "tipo_logico": "texto",
+          "descripcion": "Nombre del material que debe reponerse."
+        },
+        {
+          "nombre": "stock_at_alert",
+          "tipo_logico": "decimal",
+          "descripcion": "Existencia del material cuando se generó el aviso."
+        },
+        {
+          "nombre": "minimum_stock_at_alert",
+          "tipo_logico": "decimal",
+          "descripcion": "Cantidad mínima vigente del material cuando se generó el aviso."
+        },
+        {
+          "nombre": "alert_datetime",
+          "tipo_logico": "fecha_hora",
+          "descripcion": "Fecha y hora en que se generó el aviso."
+        }
+      ],
+      "precondiciones": [
+        {
+          "texto": "No requiere datos: se consultan los avisos vigentes.",
+          "ocl": "true"
+        }
+      ],
+      "postcondiciones": [
+        {
+          "texto": "Solo se devuelven avisos de materiales cuya existencia está por debajo de su cantidad mínima.",
+          "ocl": "result->forAll(r | r.stock_at_alert < r.minimum_stock_at_alert)"
+        }
+      ]
+    },
+    {
+      "identificador": "OP-10",
+      "nombre": "update_minimum_stock",
+      "origen_cim": "HU-10",
+      "otras_historias": [],
+      "entidad_propietaria": "product",
+      "descripcion": "Fija o cambia la cantidad mínima de un material; el nuevo valor rige de inmediato para decidir cuándo avisar la reposición.",
+      "entradas": [
+        {
+          "nombre": "product_id",
+          "tipo_logico": "referencia",
+          "tipo_elemento": null,
+          "obligatorio": true,
+          "descripcion": "Identificador del material cuya cantidad mínima se cambia.",
+          "coincidencia": null
+        },
+        {
+          "nombre": "minimum_stock",
+          "tipo_logico": "decimal",
+          "tipo_elemento": null,
+          "obligatorio": true,
+          "descripcion": "Nueva cantidad mínima del material.",
+          "coincidencia": null
+        }
+      ],
+      "salida": "El material con su cantidad mínima actualizada.",
+      "salida_es_coleccion": false,
+      "naturaleza": "actualizacion",
+      "resultado": [],
+      "precondiciones": [
+        {
+          "texto": "La cantidad mínima no puede ser negativa.",
+          "ocl": "minimum_stock >= 0"
+        }
+      ],
+      "postcondiciones": [
+        {
+          "texto": "La cantidad mínima del material queda con el nuevo valor.",
+          "ocl": "self.minimum_stock = minimum_stock"
+        },
+        {
+          "texto": "Si con el nuevo mínimo la existencia queda por debajo, el material genera aviso de reposición.",
+          "ocl": "self.stock < minimum_stock implies restock_alert.allInstances()->exists(a | a.product = self and a.stock_at_alert = self.stock)"
+        }
+      ]
+    },
+    {
+      "identificador": "OP-11",
+      "nombre": "get_monthly_warehouse_value",
+      "origen_cim": "HU-11",
+      "otras_historias": [],
+      "entidad_propietaria": "product",
+      "descripcion": "Consulta para un mes el valor total de la bodega, calculado con la existencia de cada material y su costo promedio; si no hay materiales con existencia, el valor es cero.",
+      "entradas": [
+        {
+          "nombre": "report_month",
+          "tipo_logico": "mes",
+          "tipo_elemento": null,
+          "obligatorio": true,
+          "descripcion": "Mes del reporte (AAAA-MM).",
+          "coincidencia": null
+        }
+      ],
+      "salida": "El valor total de la bodega en el mes.",
+      "salida_es_coleccion": false,
+      "naturaleza": "consulta",
+      "resultado": [
+        {
+          "nombre": "warehouse_value",
+          "tipo_logico": "decimal",
+          "descripcion": "Suma de la existencia de cada material multiplicada por su costo promedio."
+        }
+      ],
+      "precondiciones": [
+        {
+          "texto": "El mes del reporte debe estar indicado.",
+          "ocl": "report_month <> null"
+        }
+      ],
+      "postcondiciones": [
+        {
+          "texto": "El valor de la bodega es la suma de la existencia de cada material multiplicada por su costo promedio.",
+          "ocl": "result.warehouse_value = product.allInstances()->collect(p | p.stock * p.average_cost)->sum()"
+        },
+        {
+          "texto": "Si no hay materiales con existencia, el valor total es cero.",
+          "ocl": "product.allInstances()->select(p | p.stock > 0)->isEmpty() implies result.warehouse_value = 0"
+        }
+      ]
+    },
+    {
+      "identificador": "OP-12",
+      "nombre": "list_products_without_movement",
+      "origen_cim": "HU-12",
+      "otras_historias": [],
+      "entidad_propietaria": "product",
+      "descripcion": "Lista para un mes los materiales que no tuvieron ninguna compra ni ninguna salida por venta registrada en ese mes.",
+      "entradas": [
+        {
+          "nombre": "report_month",
+          "tipo_logico": "mes",
+          "tipo_elemento": null,
+          "obligatorio": true,
+          "descripcion": "Mes del reporte (AAAA-MM).",
+          "coincidencia": null
+        }
+      ],
+      "salida": "Los materiales sin compras ni salidas en el mes.",
+      "salida_es_coleccion": true,
+      "naturaleza": "listado",
+      "resultado": [
+        {
+          "nombre": "name",
+          "tipo_logico": "texto",
+          "descripcion": "Nombre del material sin movimiento en el mes."
+        },
+        {
+          "nombre": "unit_of_measure",
+          "tipo_logico": "texto",
+          "descripcion": "Unidad de medida del material."
+        },
+        {
+          "nombre": "stock",
+          "tipo_logico": "decimal",
+          "descripcion": "Existencia actual del material."
+        }
+      ],
+      "precondiciones": [
+        {
+          "texto": "El mes del reporte debe estar indicado.",
+          "ocl": "report_month <> null"
+        }
+      ],
+      "postcondiciones": [
+        {
+          "texto": "Solo se devuelven materiales sin ninguna compra registrada en el mes.",
+          "ocl": "result->forAll(r | purchase_line.allInstances()->select(l | l.product.name = r.name and l.purchase.purchase_date = report_month)->isEmpty())"
+        },
+        {
+          "texto": "Solo se devuelven materiales sin ninguna salida por venta registrada en el mes.",
+          "ocl": "result->forAll(r | stock_movement.allInstances()->select(m | m.product.name = r.name and m.movement_type = 'salida' and m.movement_datetime = report_month)->isEmpty())"
+        }
+      ]
+    },
+    {
+      "identificador": "OP-13",
+      "nombre": "list_purchased_amount_by_supplier",
+      "origen_cim": "HU-13",
+      "otras_historias": [],
+      "entidad_propietaria": "supplier",
+      "descripcion": "Consulta para un mes el monto total comprado a cada proveedor con compras en ese mes.",
+      "entradas": [
+        {
+          "nombre": "report_month",
+          "tipo_logico": "mes",
+          "tipo_elemento": null,
+          "obligatorio": true,
+          "descripcion": "Mes del reporte (AAAA-MM).",
+          "coincidencia": null
+        }
+      ],
+      "salida": "Los proveedores con el monto comprado en el mes.",
+      "salida_es_coleccion": true,
+      "naturaleza": "listado",
+      "resultado": [
+        {
+          "nombre": "company_name",
+          "tipo_logico": "texto",
+          "descripcion": "Nombre de la empresa proveedora."
+        },
+        {
+          "nombre": "ruc",
+          "tipo_logico": "texto",
+          "descripcion": "RUC del proveedor."
+        },
+        {
+          "nombre": "purchased_amount",
+          "tipo_logico": "decimal",
+          "descripcion": "Suma de los totales de las compras registradas al proveedor en el mes."
+        }
+      ],
+      "precondiciones": [
+        {
+          "texto": "El mes del reporte debe estar indicado.",
+          "ocl": "report_month <> null"
+        }
+      ],
+      "postcondiciones": [
+        {
+          "texto": "El monto comprado a cada proveedor es la suma de los totales de sus compras registradas en el mes.",
+          "ocl": "result->forAll(r | r.purchased_amount = purchase.allInstances()->select(p | p.supplier.ruc = r.ruc and p.purchase_date = report_month)->collect(p | p.total)->sum())"
+        }
+      ]
+    },
+    {
+      "identificador": "OP-14",
+      "nombre": "authenticate_staff_member",
+      "origen_cim": "HU-14",
+      "otras_historias": [],
+      "entidad_propietaria": "staff_member",
+      "descripcion": "Valida la identificación propia de una persona del negocio para entrar al sistema; a partir de ahí solo puede realizar las acciones de su rol.",
+      "entradas": [
+        {
+          "nombre": "username",
+          "tipo_logico": "texto",
+          "tipo_elemento": null,
+          "obligatorio": true,
+          "descripcion": "Identificación propia de la persona del negocio.",
+          "coincidencia": null
+        }
+      ],
+      "salida": "La persona identificada con su rol.",
+      "salida_es_coleccion": false,
+      "naturaleza": "accion",
+      "resultado": [
+        {
+          "nombre": "full_name",
+          "tipo_logico": "texto",
+          "descripcion": "Nombre completo de la persona identificada."
+        },
+        {
+          "nombre": "role_name",
+          "tipo_logico": "enumeracion",
+          "descripcion": "Rol de acceso de la persona: bodeguero, jefe de compras o gerente."
+        }
+      ],
+      "precondiciones": [
+        {
+          "texto": "La identificación debe corresponder a una persona del negocio con acceso válido.",
+          "ocl": "staff_member.allInstances()->exists(s | s.username = username and s.active = true)"
+        }
+      ],
+      "postcondiciones": [
+        {
+          "texto": "Se devuelve el nombre y el rol de la persona identificada.",
+          "ocl": "result.full_name = staff_member.allInstances()->any(s | s.username = username).full_name and result.role_name = staff_member.allInstances()->any(s | s.username = username).role.role_name"
+        }
+      ]
+    }
+  ],
+  "dominio": "control de inventario y bodega para una ferretería",
+  "resumen_negocio": "La ferretería necesita dejar atrás los archivos de Excel dispersos y controlar de forma confiable lo que entra y sale de su bodega. El sistema debe registrar las compras a proveedores con su detalle de materiales, cantidades y precios, subir la existencia con cada línea comprada y calcular el total de la compra y el costo promedio ponderado de cada material. Debe registrar las salidas por venta y las bajas por daño o pérdida, descontando la existencia y sin permitir sacar más de lo disponible, dejando constancia de quién hizo cada movimiento y cuándo, sin posibilidad de borrarlo o modificarlo. Debe avisar cuando un material baja de su cantidad mínima para reponerlo, permitir al jefe de compras fijar esas cantidades mínimas y registrar proveedores, y dar al gerente reportes mensuales del valor de la bodega, de los materiales sin movimiento y de lo comprado a cada proveedor. Todo acceso queda limitado por rol: bodeguero, jefe de compras y gerente.",
+  "terminos": {
+    "product": "Material",
+    "supplier": "Proveedor",
+    "purchase": "Compra",
+    "purchase_line": "Línea de compra",
+    "sale_issue": "Salida por venta",
+    "stock_loss": "Baja por daño o pérdida",
+    "stock_movement": "Movimiento de bodega",
+    "restock_alert": "Aviso de reposición",
+    "role": "Rol",
+    "staff_member": "Persona del negocio"
+  },
+  "acceso": {
+    "roles": [
+      {
+        "identificador": "warehouse_keeper",
+        "nombre": "Bodeguero"
+      },
+      {
+        "identificador": "purchasing_manager",
+        "nombre": "Jefe de compras"
+      },
+      {
+        "identificador": "manager",
+        "nombre": "Gerente"
+      }
+    ],
+    "permisos": {
+      "OP-01": [
+        "purchasing_manager"
+      ],
+      "OP-02": [
+        "purchasing_manager"
+      ],
+      "OP-03": [
+        "warehouse_keeper"
+      ],
+      "OP-04": [
+        "warehouse_keeper"
+      ],
+      "OP-05": [
+        "warehouse_keeper"
+      ],
+      "OP-06": [
+        "warehouse_keeper"
+      ],
+      "OP-07": [
+        "warehouse_keeper"
+      ],
+      "OP-08": [
+        "warehouse_keeper"
+      ],
+      "OP-09": [
+        "warehouse_keeper"
+      ],
+      "OP-10": [
+        "purchasing_manager"
+      ],
+      "OP-11": [
+        "manager"
+      ],
+      "OP-12": [
+        "manager"
+      ],
+      "OP-13": [
+        "manager"
+      ],
+      "OP-14": [
+        "warehouse_keeper",
+        "purchasing_manager",
+        "manager"
+      ]
+    },
+    "duenos": {
+      "warehouse_keeper": "staff_member",
+      "purchasing_manager": "staff_member",
+      "manager": "staff_member"
+    }
+  }
+}

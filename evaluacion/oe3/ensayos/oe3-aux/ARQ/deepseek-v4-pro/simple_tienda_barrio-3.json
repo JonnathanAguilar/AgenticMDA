@@ -1,0 +1,101 @@
+{
+ "experimento": "oe3-aux",
+ "agente": "ARQ",
+ "modelo": "deepseek-v4-pro",
+ "caso": "simple_tienda_barrio",
+ "repeticion": 3,
+ "ensayo_id": "ens-4292ea7bedfc",
+ "version_entrada": "v5",
+ "hash_entrada": "405ae9fbe63d8b4735cb183a75447661249c6bbe21adbde436708f1622001c3f",
+ "max_intentos": 3,
+ "prompt": {
+  "version": 1,
+  "estado": "publicada",
+  "hash": "8565671c99c160f51858b24c4c400acdfa9ec793bfea916cf4b73e353f719182"
+ },
+ "creado": "2026-11-10T22:37:09.981883+00:00",
+ "version_modelos": 5,
+ "version_precios": 2,
+ "instrumento_aceptacion": "deepseek-flash",
+ "fase": "oe3-aux",
+ "exploratorio": false,
+ "estado": "valido",
+ "intentos": 1,
+ "detalle_intentos": [
+  {
+   "intento": 1,
+   "desenlace": "valido",
+   "tokens": {
+    "input": 4969,
+    "output": 1058,
+    "total": 6027,
+    "cache_read": 4864
+   },
+   "segundos": 9.124,
+   "retroalimentacion": "",
+   "costo_usd": 0.002271148
+  }
+ ],
+ "tokens": {
+  "input": 4969,
+  "output": 1058,
+  "total": 6027,
+  "cache_read": 4864
+ },
+ "segundos": 9.128,
+ "costo_usd": 0.002271148,
+ "artefacto": {
+  "estilo_recomendado": "por_capas",
+  "justificacion": "Para su tienda de barrio, le recomiendo la arquitectura por capas. Su sistema es pequeño: 4 entidades, 19 operaciones y 7 historias, casi todo altas, consultas, modificaciones y bajas de categorías, productos y movimientos. Las reglas de negocio son pocas y sencillas: nombres y códigos únicos, cantidades mayores que cero, y que la existencia no quede negativa al registrar una salida. Son validaciones que se resuelven con una consulta a la base de datos y una comprobación simple, no cálculos complejos ni estados con transiciones que justifiquen aislar un \"dominio\" aparte. La arquitectura hexagonal le aportaría más archivos, más interfaces y más indirecciones sin un beneficio real hoy: no hay previsión de cambiar la base de datos ni de añadir otros canales (solo hay una aplicación web y dos actores que la usan igual). Con por capas, el sistema queda más corto, más fácil de mantener para una PYME y con la lógica cerca de los datos, que es justo donde están sus reglas. Lo que cedería si eligiera hexagonal es simplicidad y velocidad de desarrollo a cambio de una facilidad de evolución que su sistema, a esta escala, probablemente no necesite.",
+  "factores": [
+   {
+    "referencia": "RNF-02",
+    "observacion": "La fiabilidad exige que un movimiento rechazado no deje la existencia a medias; esto se garantiza con una transacción en la capa de servicio, sin necesidad de aislar el dominio.",
+    "favorece": "por_capas"
+   },
+   {
+    "referencia": "RN-07",
+    "observacion": "La regla de no dejar existencia negativa es una validación simple contra el dato actual del producto, resoluble en la capa de servicio junto al acceso a datos.",
+    "favorece": "por_capas"
+   },
+   {
+    "referencia": "RNF-01",
+    "observacion": "La facilidad de uso pide mensajes claros al rechazar un registro; con por capas los mensajes de validación se generan cerca de donde ocurre el error, sin capas intermedias.",
+    "favorece": "por_capas"
+   },
+   {
+    "referencia": "OP-10",
+    "observacion": "register_exit concentra la lógica más delicada (validar stock y descontar), pero sigue siendo una operación puntual sobre una entidad, no un dominio con reglas cruzadas que justifique hexagonal.",
+    "favorece": "por_capas"
+   }
+  ],
+  "evaluaciones": [
+   {
+    "estilo": "por_capas",
+    "adecuacion": "alta",
+    "ventajas": [
+     "Menos archivos y menos indirecciones para un sistema de 4 entidades y 19 operaciones, lo que acelera el desarrollo y el mantenimiento.",
+     "Las reglas de unicidad (RN-01, RN-02) y de stock (RN-07) se resuelven con consultas directas al ORM en la capa de servicio, sin puertos ni adaptadores.",
+     "La transacción que garantiza RNF-02 (movimiento rechazado no deja existencia a medias) se implementa de forma natural en el servicio."
+    ],
+    "desventajas": [
+     "La lógica de negocio queda acoplada al ORM y al framework web, por lo que cambiar la base de datos o añadir otro canal obligaría a tocar el núcleo.",
+     "Probar las reglas de stock sin levantar la base de datos es más difícil, aunque con reglas tan simples el costo es bajo."
+    ]
+   },
+   {
+    "estilo": "hexagonal",
+    "adecuacion": "media",
+    "ventajas": [
+     "Aislaría las reglas de stock (RN-05, RN-06, RN-07) para probarlas sin base de datos, útil si las reglas crecieran en el futuro.",
+     "Facilitaría cambiar la persistencia o añadir un segundo canal (por ejemplo, una app para el dueño) sin tocar el dominio."
+    ],
+    "desventajas": [
+     "Añade puertos, adaptadores y más archivos a un sistema de solo 4 entidades, encareciendo el desarrollo sin beneficio inmediato.",
+     "Las reglas actuales son validaciones simples contra datos, no cálculos complejos, por lo que el aislamiento del dominio es sobrediseño a esta escala."
+    ]
+   }
+  ],
+  "estilo_elegido": null
+ }
+}

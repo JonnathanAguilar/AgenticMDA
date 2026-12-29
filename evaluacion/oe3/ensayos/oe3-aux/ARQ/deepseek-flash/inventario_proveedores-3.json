@@ -1,0 +1,135 @@
+{
+ "experimento": "oe3-aux",
+ "agente": "ARQ",
+ "modelo": "deepseek-flash",
+ "caso": "inventario_proveedores",
+ "repeticion": 3,
+ "ensayo_id": "ens-8f9d2873f00f",
+ "version_entrada": "v5",
+ "hash_entrada": "72fe5bb0c506ee7452918b32ae569cd2994f7dad7486f5288211682bfdaf07d5",
+ "max_intentos": 3,
+ "prompt": {
+  "version": 1,
+  "estado": "publicada",
+  "hash": "8565671c99c160f51858b24c4c400acdfa9ec793bfea916cf4b73e353f719182"
+ },
+ "creado": "2026-11-10T22:40:42.625630+00:00",
+ "version_modelos": 5,
+ "version_precios": 2,
+ "instrumento_aceptacion": "deepseek-flash",
+ "fase": "oe3-aux",
+ "exploratorio": false,
+ "estado": "valido",
+ "intentos": 1,
+ "detalle_intentos": [
+  {
+   "intento": 1,
+   "desenlace": "valido",
+   "tokens": {
+    "input": 7820,
+    "output": 1794,
+    "total": 9614,
+    "cache_read": 7680
+   },
+   "segundos": 10.815,
+   "retroalimentacion": "",
+   "costo_usd": 0.0011204399999999999
+  }
+ ],
+ "tokens": {
+  "input": 7820,
+  "output": 1794,
+  "total": 9614,
+  "cache_read": 7680
+ },
+ "segundos": 10.823,
+ "costo_usd": 0.0011204399999999999,
+ "artefacto": {
+  "estilo_recomendado": "hexagonal",
+  "justificacion": "Le recomiendo construir este sistema con arquitectura hexagonal (puertos y adaptadores) y no por capas simples. La razón no es el tamaño —9 entidades y 33 operaciones es un sistema mediano, no un monstruo— sino el peso de las reglas del negocio: aquí la existencia de cada material no es un campo que se edita, es el resultado de sumar y restar movimientos (RN-07, RN-10), el costo promedio se pondera sobre todas las compras (RN-08), el valor de bodega se recalcula mes a mes (RN-13) y hay validaciones cruzadas como no despachar más de lo que hay (RN-09) o no tocar la unidad de medida una vez fijada (RN-03). Son 17 reglas, 4 de ellas de cálculo y 8 de validación: ese es el corazón del sistema y es lo que más le va a doler si se equivoca. Con la arquitectura hexagonal ese corazón queda aislado de la base de datos y de la pantalla, de modo que se puede probar solo —sin depender de la base— y garantizar que la existencia siempre cuadre con el historial, que es justamente lo que usted pide en RNF-03 y RNF-07. Además, el historial inalterable de movimientos (RNF-06, RN-11) y el control por rol (RNF-02, RN-16) son reglas que conviene tener en un único lugar y no repartidas por las pantallas. ¿Qué cedería si eligiera capas simples? Ganaría menos archivos y arrancaría algo más rápido, pero las reglas de existencia y costo promedio quedarían mezcladas con el acceso a datos: cada cambio futuro (otro canal de consulta para el gerente, un cambio de base, una integración con facturación) obligaría a tocar código delicado, y probar que los cálculos son exactos costaría mucho más. A la escala de su ferretería, esa inversión inicial se paga con creces en la tranquilidad de que los números de la bodega son confiables.",
+  "factores": [
+   {
+    "referencia": "RNF-07",
+    "observacion": "Exigir exactitud en existencias, totales de compra y costo promedio obliga a concentrar los cálculos en un dominio aislado y probado, no disperso entre rutas y consultas a la base.",
+    "favorece": "hexagonal"
+   },
+   {
+    "referencia": "RN-08",
+    "observacion": "El costo promedio ponderado por cantidad es un cálculo con peso propio que debe poder probarse aislado de la base de datos para garantizar que no haya diferencias.",
+    "favorece": "hexagonal"
+   },
+   {
+    "referencia": "RN-09",
+    "observacion": "La validación de no despachar ni dar de baja más de la existencia actual es una regla cruzada entre movimientos y producto que conviene vivir en el dominio, no en la capa de rutas.",
+    "favorece": "hexagonal"
+   },
+   {
+    "referencia": "RNF-03",
+    "observacion": "Que la existencia siempre cuadre con el historial exige que el registro del movimiento y la actualización de existencia ocurran como una sola operación de negocio controlada.",
+    "favorece": "hexagonal"
+   },
+   {
+    "referencia": "RNF-06",
+    "observacion": "El historial inalterable de movimientos es una regla de negocio que debe aplicarse en un único punto, independiente de por dónde se acceda al sistema.",
+    "favorece": "hexagonal"
+   },
+   {
+    "referencia": "OP-17",
+    "observacion": "La operación delete_movement existe en el modelo pero choca con RN-11 y RNF-06; aislar el dominio permite rechazarla de forma explícita y uniforme en lugar de depender de que cada ruta lo recuerde.",
+    "favorece": "hexagonal"
+   },
+   {
+    "referencia": "RNF-02",
+    "observacion": "Impedir operaciones fuera del rol requiere un control transversal que se aplica mejor como puerto/guarda del dominio que replicado en cada servicio.",
+    "favorece": "hexagonal"
+   },
+   {
+    "referencia": "movement",
+    "observacion": "La entidad movement concentra el historial y se relaciona con producto, usuario, compra, salida y pérdida: es el punto donde se cruzan casi todas las reglas y merece un modelo de dominio propio.",
+    "favorece": "hexagonal"
+   },
+   {
+    "referencia": "RNF-05",
+    "observacion": "La agilidad con varios usuarios simultáneos se resuelve sobre todo en la base de datos y las consultas, no en la organización del código; no inclina la balanza hacia un estilo más pesado.",
+    "favorece": "por_capas"
+   },
+   {
+    "referencia": "HU-01",
+    "observacion": "El mantenimiento de proveedores es un CRUD sencillo que por sí solo no justificaría la indirección de puertos y adaptadores.",
+    "favorece": "por_capas"
+   }
+  ],
+  "evaluaciones": [
+   {
+    "estilo": "por_capas",
+    "adecuacion": "media",
+    "ventajas": [
+     "Arranque más rápido y menos archivos: los CRUD de proveedores, materiales y usuarios (HU-01, HU-02, HU-14) se resuelven de forma directa.",
+     "Menos indirecciones para el equipo, útil si el mantenimiento lo hará un solo desarrollador.",
+     "Suficiente para las consultas y reportes mensuales (HU-11 a HU-13) si se apoyan en buenas consultas a la base."
+    ],
+    "desventajas": [
+     "Las reglas de existencia, costo promedio y valor de bodega (RN-07, RN-08, RN-13) quedan mezcladas con el acceso a datos y son difíciles de probar aisladas.",
+     "El control de rol (RN-16, RNF-02) y la inmutabilidad del historial (RN-11, RNF-06) tienden a repetirse en cada servicio, con riesgo de huecos.",
+     "Un cambio futuro de base o un canal nuevo para el gerente obligaría a tocar código delicado de cálculos."
+    ]
+   },
+   {
+    "estilo": "hexagonal",
+    "adecuacion": "alta",
+    "ventajas": [
+     "Aísla las 17 reglas de negocio, en especial los cálculos de existencia, costo promedio y valor de bodega (RN-08, RN-13), permitiendo probarlas sin base de datos y garantizar exactitud (RNF-07).",
+     "Centraliza en un solo punto la inmutabilidad del historial (RN-11, RNF-06) y el control por rol (RN-16, RNF-02), evitando que se escape por alguna ruta.",
+     "Facilita añadir mañana otro canal de consulta para el gerente o cambiar la persistencia sin tocar las reglas del negocio.",
+     "Permite rechazar de forma explícita operaciones que contradicen reglas, como delete_movement (OP-17) frente a RN-11."
+    ],
+    "desventajas": [
+     "Más archivos y capas de indirección: el equipo debe entender puertos y adaptadores, lo que exige algo más de disciplina.",
+     "Mayor esfuerzo inicial para los CRUD sencillos de proveedores, materiales y usuarios (HU-01, HU-02, HU-14), que no necesitan tanta estructura.",
+     "Riesgo de sobrediseño si no se mantiene la disciplina de no crear puertos innecesarios."
+    ]
+   }
+  ],
+  "estilo_elegido": null
+ }
+}

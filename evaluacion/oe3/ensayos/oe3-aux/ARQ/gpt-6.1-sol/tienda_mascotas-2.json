@@ -1,0 +1,114 @@
+{
+ "experimento": "oe3-aux",
+ "agente": "ARQ",
+ "modelo": "gpt-6.1-sol",
+ "caso": "tienda_mascotas",
+ "repeticion": 2,
+ "ensayo_id": "ens-bab9135e8148",
+ "version_entrada": "v5",
+ "hash_entrada": "d1d9a97d54650d0c38a893976fc615cc62e3799d2fd0416dc0fa2cb6bb4ba449",
+ "max_intentos": 3,
+ "prompt": {
+  "version": 1,
+  "estado": "publicada",
+  "hash": "8565671c99c160f51858b24c4c400acdfa9ec793bfea916cf4b73e353f719182"
+ },
+ "creado": "2026-11-10T22:32:37.304209+00:00",
+ "version_modelos": 5,
+ "version_precios": 2,
+ "instrumento_aceptacion": "deepseek-flash",
+ "fase": "oe3-aux",
+ "exploratorio": false,
+ "estado": "valido",
+ "intentos": 1,
+ "detalle_intentos": [
+  {
+   "intento": 1,
+   "desenlace": "valido",
+   "tokens": {
+    "input": 5573,
+    "output": 1031,
+    "total": 6604,
+    "cache_read": 5570
+   },
+   "segundos": 21.574,
+   "retroalimentacion": "",
+   "costo_usd": 0.010873
+  }
+ ],
+ "tokens": {
+  "input": 5573,
+  "output": 1031,
+  "total": 6604,
+  "cache_read": 5570
+ },
+ "segundos": 21.582,
+ "costo_usd": 0.010873,
+ "artefacto": {
+  "estilo_recomendado": "por_capas",
+  "justificacion": "Recomiendo una arquitectura por capas porque el sistema tiene un alcance acotado: 4 entidades, 2 relaciones y 22 operaciones, con acceso web y sin otros canales o cambios de base de datos previstos en los requisitos. Las reglas de existencias, precios históricos y devoluciones requieren cuidado, pero pueden concentrarse en servicios bien definidos sin añadir interfaces y adaptadores para todo el catálogo. La prioridad es que registrar un movimiento y actualizar las existencias sea una única operación segura, incluso si ambas personas venden al mismo tiempo; esto exige transacciones y control de concurrencia, no una arquitectura hexagonal. La alternativa hexagonal facilitaría probar las reglas sin base de datos y separarlas de la tecnología, pero añadiría trabajo y archivos a un sistema pequeño. Al elegir capas se cede parte de ese aislamiento, a cambio de una implementación más directa; será importante mantener las reglas fuera de las rutas web y comprobar la consistencia con pruebas de integración.",
+  "factores": [
+   {
+    "referencia": "RNF-05",
+    "observacion": "El único canal solicitado es una aplicación web; no se requieren adaptadores para otras aplicaciones o integraciones.",
+    "favorece": "por_capas"
+   },
+   {
+    "referencia": "RF-01",
+    "observacion": "La gestión de categorías es un mantenimiento sencillo de nombres únicos; separar puertos y adaptadores aportaría poco a estas operaciones.",
+    "favorece": "por_capas"
+   },
+   {
+    "referencia": "RNF-03",
+    "observacion": "Guardar el movimiento y actualizar el stock en una transacción puede resolverse directamente desde un servicio con ORM; separar el dominio no garantiza esta consistencia.",
+    "favorece": "por_capas"
+   },
+   {
+    "referencia": "RN-07",
+    "observacion": "Aislar el rechazo de salidas sin existencias facilitaría probar la regla sin base de datos, aunque seguirían siendo necesarias pruebas de ventas concurrentes.",
+    "favorece": "hexagonal"
+   },
+   {
+    "referencia": "RN-12",
+    "observacion": "La inactividad condiciona todos los movimientos y preserva el historial; un dominio aislado facilitaría comprobar esa regla compartida.",
+    "favorece": "hexagonal"
+   },
+   {
+    "referencia": "RN-09",
+    "observacion": "El cálculo de ventas con precios históricos se beneficiaría de pruebas independientes de las consultas y del almacenamiento.",
+    "favorece": "hexagonal"
+   }
+  ],
+  "evaluaciones": [
+   {
+    "estilo": "por_capas",
+    "adecuacion": "alta",
+    "ventajas": [
+     "Permite implementar directamente las altas, consultas y modificaciones de categorías, productos y usuarios, sin interfaces adicionales para cuatro entidades.",
+     "Facilita coordinar en un servicio la escritura del movimiento y la actualización del stock dentro de una misma transacción.",
+     "Permite obtener los reportes por categoría y por fechas mediante consultas ORM, sin añadir adaptadores de consulta."
+    ],
+    "desventajas": [
+     "Si los servicios dependen del ORM, comprobar ventas, ajustes y productos inactivos requerirá más pruebas con base de datos.",
+     "Será necesario evitar que las reglas de stock se dupliquen entre entradas, salidas, devoluciones y ajustes.",
+     "Añadir otro canal de ventas en el futuro exigiría revisar la separación entre las rutas web y los servicios."
+    ]
+   },
+   {
+    "estilo": "hexagonal",
+    "adecuacion": "media",
+    "ventajas": [
+     "Permite probar sin base de datos el rechazo de movimientos sobre productos inactivos, los ajustes con motivo y las salidas sin existencias.",
+     "Separa las reglas de precio histórico y cálculo de ventas de los detalles del ORM.",
+     "Facilitaría reutilizar los casos de uso de movimientos si posteriormente se incorporara otro canal de ventas."
+    ],
+    "desventajas": [
+     "Añade puertos, adaptadores y conversiones de datos para un sistema de cuatro entidades y un único canal web solicitado.",
+     "La gestión sencilla de categorías y usuarios asumiría una estructura adicional con escaso beneficio inmediato.",
+     "No evita implementar transacciones y control de concurrencia en la persistencia ni probarlos con una base de datos real."
+    ]
+   }
+  ],
+  "estilo_elegido": null
+ }
+}

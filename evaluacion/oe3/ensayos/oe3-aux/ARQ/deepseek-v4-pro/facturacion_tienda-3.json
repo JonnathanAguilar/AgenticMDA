@@ -1,0 +1,101 @@
+{
+ "experimento": "oe3-aux",
+ "agente": "ARQ",
+ "modelo": "deepseek-v4-pro",
+ "caso": "facturacion_tienda",
+ "repeticion": 3,
+ "ensayo_id": "ens-75c9038e3de5",
+ "version_entrada": "v5",
+ "hash_entrada": "52a38ef738725b17ab8d7e7cbfc5de38bd4a0cc6f850b32c771b7d6b956253a8",
+ "max_intentos": 3,
+ "prompt": {
+  "version": 1,
+  "estado": "publicada",
+  "hash": "8565671c99c160f51858b24c4c400acdfa9ec793bfea916cf4b73e353f719182"
+ },
+ "creado": "2026-11-10T22:38:54.634466+00:00",
+ "version_modelos": 5,
+ "version_precios": 2,
+ "instrumento_aceptacion": "deepseek-flash",
+ "fase": "oe3-aux",
+ "exploratorio": false,
+ "estado": "valido",
+ "intentos": 1,
+ "detalle_intentos": [
+  {
+   "intento": 1,
+   "desenlace": "valido",
+   "tokens": {
+    "input": 6525,
+    "output": 1221,
+    "total": 7746,
+    "cache_read": 6400
+   },
+   "segundos": 9.956,
+   "retroalimentacion": "",
+   "costo_usd": 0.00264088
+  }
+ ],
+ "tokens": {
+  "input": 6525,
+  "output": 1221,
+  "total": 7746,
+  "cache_read": 6400
+ },
+ "segundos": 9.962,
+ "costo_usd": 0.00264088,
+ "artefacto": {
+  "estilo_recomendado": "por_capas",
+  "justificacion": "Para su tienda de abarrotes, le recomiendo la arquitectura por capas. Su sistema es pequeño: 5 entidades, 18 operaciones y un solo canal de entrada (la caja y la bodega usan la misma aplicación web). La mayor parte del trabajo es registrar, consultar y modificar productos, clientes y ventas, es decir, operaciones CRUD directas sobre la base de datos. Las reglas de negocio, aunque hay varias, son en su mayoría sencillas y están pegadas a la operación misma: descontar existencia al vender, calcular el IVA del 15%, impedir vender más de lo que hay. Ninguna de ellas justifica separar el dominio en una capa aparte con puertos y adaptadores, que le añadiría archivos e indirecciones sin beneficio real para una PYME. La arquitectura hexagonal le daría una ventaja concreta solo si usted previera cambiar de base de datos, añadir otra aplicación o integrar el envío al SRI dentro del sistema; pero el envío al SRI queda explícitamente fuera, y no hay señales de que vaya a cambiar la persistencia. Lo que sí le importa es que el sistema sea simple de mantener por un equipo pequeño, que responda rápido en caja y que no se complique de más. Por capas consigue todo eso con menos código. Si eligiera hexagonal, ganaría poder probar las reglas aisladas de la base de datos y cambiar la persistencia sin tocar el dominio, pero pagaría ese seguro con más archivos, más indirección y más trabajo de mantenimiento que hoy no necesita.",
+  "factores": [
+   {
+    "referencia": "RNF-05",
+    "observacion": "Exige responder con rapidez al registrar una venta con varias cajas a la vez; por capas mantiene el camino corto entre la petición y la base de datos, sin capas intermedias que añadan pasos.",
+    "favorece": "por_capas"
+   },
+   {
+    "referencia": "RNF-02",
+    "observacion": "Pide facilidad de uso y mensajes claros para personal sin formación técnica; un sistema más simple y directo es más fácil de mantener y de explicar, lo que favorece no sobrediseñar.",
+    "favorece": "por_capas"
+   },
+   {
+    "referencia": "RN-01",
+    "observacion": "El cálculo del IVA del 15% sobre el subtotal es una regla sencilla y estable, que no concentra la complejidad suficiente para justificar aislar el dominio en una arquitectura hexagonal.",
+    "favorece": "por_capas"
+   },
+   {
+    "referencia": "RN-09",
+    "observacion": "La inmutabilidad de la factura emitida y su anulación con devolución de mercadería es una regla con peso propio que conviene probar con cuidado; aislarla del acceso a datos facilitaría esas pruebas, favoreciendo la hexagonal.",
+    "favorece": "hexagonal"
+   }
+  ],
+  "evaluaciones": [
+   {
+    "estilo": "por_capas",
+    "adecuacion": "alta",
+    "ventajas": [
+     "Con 5 entidades y 18 operaciones mayormente CRUD, el código queda corto y directo: rutas, servicios y modelos ORM sin capas intermedias.",
+     "El camino de la venta (registrar, descontar existencia, calcular IVA y emitir factura) va directo a la base de datos, lo que ayuda a cumplir la rapidez exigida en RNF-05 con varias cajas.",
+     "Un equipo pequeño de una PYME puede mantener y corregir el sistema sin dominar puertos y adaptadores, alineado con la facilidad de uso y mantenimiento que pide RNF-02."
+    ],
+    "desventajas": [
+     "Las reglas de anulación de factura (RN-09) y devolución de mercadería (RN-06) quedan mezcladas con el acceso a datos, lo que dificulta probarlas aisladas de la base de datos.",
+     "Si mañana se integrara el envío al SRI o se cambiara la base de datos, habría que tocar la lógica de negocio, que hoy está acoplada a la persistencia."
+    ]
+   },
+   {
+    "estilo": "hexagonal",
+    "adecuacion": "media",
+    "ventajas": [
+     "Aislaría las reglas con más peso, como la anulación de factura con devolución de existencia (RN-09, RN-06), permitiendo probarlas sin base de datos.",
+     "Dejaría preparado el sistema para añadir el envío al SRI u otro canal sin tocar el dominio, si eso llegara a necesitarse."
+    ],
+    "desventajas": [
+     "Para 5 entidades y 18 operaciones CRUD, añade muchos archivos e indirecciones (puertos y adaptadores) que hoy no aportan valor y encarecen el mantenimiento.",
+     "El registro de venta en caja, que debe ser rápido (RNF-05), atravesaría más capas sin necesidad, y el equipo tendría que dominar una estructura más compleja sin beneficio inmediato."
+    ]
+   }
+  ],
+  "estilo_elegido": null
+ }
+}

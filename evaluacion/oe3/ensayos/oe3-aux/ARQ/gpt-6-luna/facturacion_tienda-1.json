@@ -1,0 +1,104 @@
+{
+ "experimento": "oe3-aux",
+ "agente": "ARQ",
+ "modelo": "gpt-6-luna",
+ "caso": "facturacion_tienda",
+ "repeticion": 1,
+ "ensayo_id": "ens-b8cc343d428f",
+ "version_entrada": "v5",
+ "hash_entrada": "52a38ef738725b17ab8d7e7cbfc5de38bd4a0cc6f850b32c771b7d6b956253a8",
+ "max_intentos": 3,
+ "prompt": {
+  "version": 1,
+  "estado": "publicada",
+  "hash": "8565671c99c160f51858b24c4c400acdfa9ec793bfea916cf4b73e353f719182"
+ },
+ "creado": "2026-11-10T22:27:46.342661+00:00",
+ "version_modelos": 5,
+ "version_precios": 2,
+ "instrumento_aceptacion": "deepseek-flash",
+ "fase": "oe3-aux",
+ "exploratorio": false,
+ "estado": "valido",
+ "intentos": 1,
+ "detalle_intentos": [
+  {
+   "intento": 1,
+   "desenlace": "valido",
+   "tokens": {
+    "input": 5765,
+    "output": 897,
+    "total": 6662,
+    "cache_read": 1525,
+    "cache_creation": 4237
+   },
+   "segundos": 12.033,
+   "retroalimentacion": "",
+   "costo_usd": 0.00088775
+  }
+ ],
+ "tokens": {
+  "input": 5765,
+  "output": 897,
+  "total": 6662,
+  "cache_read": 1525,
+  "cache_creation": 4237
+ },
+ "segundos": 12.042,
+ "costo_usd": 0.00088775,
+ "artefacto": {
+  "estilo_recomendado": "hexagonal",
+  "justificacion": "Aunque el sistema tiene solo cinco entidades y varias funciones de altas, consultas y modificaciones, la venta no es un simple registro: calcula descuentos e IVA, valida existencias, actualiza inventario y genera una factura que luego no puede alterarse. Además, una interrupción no debe dejar una venta a medias ni perder una factura. Recomiendo la arquitectura hexagonal para mantener estas reglas centrales separadas de la base de datos y poder probarlas con mayor facilidad. Su costo es construir más piezas e interfaces que con la arquitectura por capas; a cambio, se reduce el riesgo de que las reglas de venta y anulación queden mezcladas con el almacenamiento.",
+  "factores": [
+   {
+    "referencia": "RNF-03",
+    "observacion": "Exige que una interrupción no pierda una venta ni deje la operación a medias; aislar los casos de uso ayuda a aplicar y probar de forma clara la operación completa de venta.",
+    "favorece": "hexagonal"
+   },
+   {
+    "referencia": "RNF-04",
+    "observacion": "La factura emitida debe conservarse sin alteraciones y dejar constancia de quién la anuló; conviene mantener esta regla protegida en el dominio, no dispersa entre rutas y acceso a datos.",
+    "favorece": "hexagonal"
+   },
+   {
+    "referencia": "RN-05",
+    "observacion": "La venta debe validar la existencia disponible para cada producto, una regla central que es importante probar sin depender de la base de datos.",
+    "favorece": "hexagonal"
+   },
+   {
+    "referencia": "OP-10",
+    "observacion": "register_sale concentra la validación de cantidades, el cálculo de la venta y el registro de sus efectos; aislar este caso de uso evita acoplar esas reglas al mecanismo de persistencia.",
+    "favorece": "hexagonal"
+   },
+   {
+    "referencia": "RF-01",
+    "observacion": "El registro, consulta, modificación y baja de productos son operaciones directas que se resolverían con menos archivos e indirecciones por capas.",
+    "favorece": "por_capas"
+   }
+  ],
+  "evaluaciones": [
+   {
+    "estilo": "por_capas",
+    "adecuacion": "media",
+    "ventajas": [
+     "Resolvería directamente las operaciones de productos y clientes, con poca estructura adicional para las cinco entidades del sistema."
+    ],
+    "desventajas": [
+     "La lógica de register_sale y void_invoice quedaría más cerca del acceso a datos, haciendo más difícil probar por separado las reglas de inventario, factura y resumen diario."
+    ]
+   },
+   {
+    "estilo": "hexagonal",
+    "adecuacion": "alta",
+    "ventajas": [
+     "Permite probar aparte los cálculos de descuento e IVA y las validaciones de existencia sin depender de la base de datos.",
+     "Mantiene centralizadas las reglas de venta y anulación, importantes para no alterar facturas emitidas ni dejar el inventario inconsistente."
+    ],
+    "desventajas": [
+     "Añade interfaces, adaptadores y archivos que son un costo real para un sistema pequeño con muchas operaciones sencillas de consulta y mantenimiento de datos."
+    ]
+   }
+  ],
+  "estilo_elegido": null
+ }
+}

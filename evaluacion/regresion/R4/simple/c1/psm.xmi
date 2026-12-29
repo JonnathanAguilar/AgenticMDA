@@ -1,0 +1,208 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<psm:PSMArtifact xmlns:xmi="http://www.omg.org/XMI" xmlns:psm="http://ucuenca.edu.ec/agenticmda/psm" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" pila="fastapi_postgresql" estilo_arquitectonico="por_capas" justificacion_pila="Derivado del PIM sin modelo de lenguaje: una tabla por entidad con clave SERIAL, claves foraneas desde las relaciones, restricciones desde el identificador natural, las enumeraciones y las invariantes, y una ruta por operacion segun su naturaleza." estructura_directorios="app/main.py app/models/category.py app/models/product.py app/models/stock_movement.py app/services/register_category.py app/services/list_categories.py app/services/update_category.py app/services/delete_category.py app/services/register_product.py app/services/list_products.py app/services/update_product.py app/services/delete_product.py app/services/list_products_by_category.py app/services/register_stock_movement.py app/services/validate_stock_availability.py app/services/list_movements_by_product.py app/services/get_category.py app/services/list_stock_movements.py" xmi:version="2.0" xsi:schemaLocation="http://ucuenca.edu.ec/agenticmda/psm psm.ecore">
+  <marcas/>
+  <tablas nombre="categories" origen_pim="category">
+    <columnas nombre="id" tipo_sql="SERIAL" nulable="false" clave_primaria="true" descripcion="Identificador interno de category."/>
+    <columnas nombre="name" tipo_sql="VARCHAR" longitud="80" nulable="false" clave_primaria="false" descripcion="Nombre del rubro; identifica la categoría y no puede repetirse."/>
+    <restricciones nombre="ck_categories_name_longitud" tipo="verificacion" expresion="char_length(name) &gt;= 1" nulos_iguales="false" mensaje="«Nombre del rubro» no puede quedar vacío."/>
+    <restricciones nombre="uq_categories_name" tipo="unica" expresion="name" nulos_iguales="false" mensaje="Ya existe un registro de categoría con el mismo nombre del rubro."/>
+  </tablas>
+  <tablas nombre="products" origen_pim="product">
+    <columnas nombre="id" tipo_sql="SERIAL" nulable="false" clave_primaria="true" descripcion="Identificador interno de product."/>
+    <columnas nombre="product_code" tipo_sql="VARCHAR" longitud="30" nulable="false" clave_primaria="false" descripcion="Código que identifica el producto dentro del catálogo; no puede repetirse."/>
+    <columnas nombre="name" tipo_sql="VARCHAR" longitud="120" nulable="false" clave_primaria="false" descripcion="Nombre con que se conoce el producto en la tienda."/>
+    <columnas nombre="sale_price" tipo_sql="NUMERIC" precision="12,2" nulable="false" clave_primaria="false" descripcion="Precio al que la tienda ofrece el producto a sus clientes."/>
+    <columnas nombre="available_units" tipo_sql="INTEGER" nulable="false" clave_primaria="false" descripcion="Unidades en existencia ahora; sube con las entradas y baja con las salidas.">
+      <valor_por_defecto clase="literal" valor="0"/>
+    </columnas>
+    <columnas nombre="category_id" tipo_sql="INTEGER" nulable="false" clave_primaria="false" descripcion="Cada producto pertenece a una categoría; una categoría agrupa muchos productos."/>
+    <claves_foraneas columna="category_id" columna_referenciada="id" al_borrar="RESTRICT" tabla_referenciada="//@tablas.0"/>
+    <restricciones nombre="ck_products_product_code_longitud" tipo="verificacion" expresion="char_length(product_code) &gt;= 1" nulos_iguales="false" mensaje="«Código» no puede quedar vacío."/>
+    <restricciones nombre="ck_products_name_longitud" tipo="verificacion" expresion="char_length(name) &gt;= 1" nulos_iguales="false" mensaje="«Nombre» no puede quedar vacío."/>
+    <restricciones nombre="uq_products_product_code" tipo="unica" expresion="product_code" nulos_iguales="false" mensaje="Ya existe un registro de producto con el mismo código."/>
+    <restricciones nombre="ck_products_rn_08" tipo="verificacion" expresion="available_units &gt;= 0" origen_cim="RN-08" nulos_iguales="false" mensaje="Las unidades disponibles de un producto nunca pueden ser negativas."/>
+    <restricciones nombre="ck_products_rn_04" tipo="verificacion" expresion="sale_price &gt; 0" origen_cim="RN-04" nulos_iguales="false" mensaje="El precio de venta del producto debe ser mayor que cero."/>
+  </tablas>
+  <tablas nombre="stock_movements" origen_pim="stock_movement">
+    <columnas nombre="id" tipo_sql="SERIAL" nulable="false" clave_primaria="true" descripcion="Identificador interno de stock_movement."/>
+    <columnas nombre="movement_type" tipo_sql="VARCHAR" longitud="30" nulable="false" clave_primaria="false" descripcion="Indica si la mercadería entra a la tienda o sale de ella."/>
+    <columnas nombre="movement_quantity" tipo_sql="INTEGER" nulable="false" clave_primaria="false" descripcion="Número de unidades del producto que entran o salen; siempre mayor que cero."/>
+    <columnas nombre="movement_date" tipo_sql="DATE" nulable="false" clave_primaria="false" descripcion="Día en que se produce la entrada o salida de mercadería."/>
+    <columnas nombre="product_id" tipo_sql="INTEGER" nulable="false" clave_primaria="false" descripcion="Cada movimiento de mercadería se refiere a un producto; un producto acumula muchos movimientos."/>
+    <claves_foraneas columna="product_id" columna_referenciada="id" al_borrar="RESTRICT" tabla_referenciada="//@tablas.1"/>
+    <restricciones nombre="ck_stock_movements_movement_type_valores" tipo="verificacion" expresion="movement_type IN ('entrada', 'salida')" nulos_iguales="false" mensaje="«Indica» debe ser uno de estos valores: entrada, salida."/>
+    <restricciones nombre="ck_stock_movements_rn_05" tipo="verificacion" expresion="movement_quantity &gt; 0" origen_cim="RN-05" nulos_iguales="false" mensaje="La cantidad de un movimiento siempre es mayor que cero."/>
+  </tablas>
+  <rutas metodo="POST" ruta="/categories" origen_pim="OP-01" descripcion="Registra una categoría nueva con su nombre, rechazando nombres repetidos." esquema_entrada="name" esquema_salida="id name" codigo_exito="201"/>
+  <rutas metodo="GET" ruta="/categories" origen_pim="OP-02" descripcion="Devuelve el catálogo de categorías registradas." esquema_salida="id name" codigo_exito="200"/>
+  <rutas metodo="PUT" ruta="/categories/{category_id}" origen_pim="OP-03" descripcion="Modifica el nombre de una categoría existente, sin permitir que coincida con el de otra." esquema_entrada="category_id name" esquema_salida="id name" codigo_exito="200"/>
+  <rutas metodo="DELETE" ruta="/categories/{category_id}" origen_pim="OP-04" descripcion="Da de baja una categoría para que deje de estar disponible al asignar productos." esquema_entrada="category_id" esquema_salida="id name" codigo_exito="200"/>
+  <rutas metodo="POST" ruta="/products" origen_pim="OP-05" descripcion="Registra un producto nuevo con código único, nombre, precio de venta y categoría; nace con cero unidades disponibles." esquema_entrada="product_code name sale_price category_id" esquema_salida="id product_code name sale_price available_units category_id" codigo_exito="201"/>
+  <rutas metodo="GET" ruta="/products" origen_pim="OP-06" descripcion="Devuelve el catálogo de productos con sus datos y unidades disponibles." esquema_salida="id product_code name sale_price available_units category_id" codigo_exito="200"/>
+  <rutas metodo="PUT" ruta="/products/{product_id}" origen_pim="OP-07" descripcion="Modifica los datos de un producto existente: código, nombre, precio de venta y categoría." esquema_entrada="product_id product_code name sale_price category_id" esquema_salida="id product_code name sale_price available_units category_id" codigo_exito="200"/>
+  <rutas metodo="DELETE" ruta="/products/{product_id}" origen_pim="OP-08" descripcion="Da de baja un producto del catálogo." esquema_entrada="product_id" esquema_salida="id product_code name sale_price available_units category_id" codigo_exito="200"/>
+  <rutas metodo="GET" ruta="/products/list-products-by-category" origen_pim="OP-09" descripcion="Lista los productos que pertenecen a una categoría elegida, con su código, nombre, precio de venta y unidades disponibles." esquema_entrada="category_id" esquema_salida="id product_code name sale_price available_units category_id" codigo_exito="200"/>
+  <rutas metodo="POST" ruta="/stock-movements" origen_pim="OP-10" descripcion="Registra un movimiento de entrada o salida de mercadería de un producto y actualiza sus unidades disponibles." esquema_entrada="product_id movement_type movement_quantity movement_date" esquema_salida="id movement_type movement_quantity movement_date product_id" codigo_exito="201"/>
+  <rutas metodo="GET" ruta="/products/{product_id}" origen_pim="OP-11" descripcion="Verifica, antes de registrar una salida, que el producto tenga unidades disponibles suficientes para la cantidad solicitada." esquema_entrada="product_id requested_quantity" esquema_salida="has_enough_stock remaining_units" codigo_exito="200">
+    <campos_derivados nombre="has_enough_stock" tipo_logico="booleano" descripcion="Verdadero si las unidades disponibles alcanzan para la cantidad solicitada."/>
+    <campos_derivados nombre="remaining_units" tipo_logico="entero" descripcion="Unidades que quedarían en el producto tras la salida solicitada."/>
+  </rutas>
+  <rutas metodo="GET" ruta="/stock-movements" origen_pim="OP-12" descripcion="Devuelve el historial de movimientos de un producto con su tipo, cantidad y fecha." esquema_entrada="product_id" esquema_salida="id movement_type movement_quantity movement_date product_id" codigo_exito="200"/>
+  <rutas metodo="GET" ruta="/categories/{category_id}" origen_pim="OP-13" descripcion="Gestion basica del catalogo (patron P1, derivada): Devuelve un category por su identificador." esquema_entrada="category_id" esquema_salida="id name" codigo_exito="200"/>
+  <rutas metodo="GET" ruta="/stock-movements/list-stock-movements" origen_pim="OP-14" descripcion="Gestion basica del catalogo (patron P1, derivada): Devuelve todos los registros de stock_movement." esquema_salida="id movement_type movement_quantity movement_date product_id" codigo_exito="200"/>
+  <modelo_logico resumen="Modelo lógico del control de inventario de la tienda de bazar y papelería. El catálogo se organiza en categorías de nombre único (category) y productos (product) con código único, nombre, precio de venta, categoría obligatoria y unidades disponibles que nacen en cero. Cada entrada o salida de mercadería se registra como un movimiento (stock_movement) con producto, tipo, cantidad positiva y fecha; al registrarlo la existencia del producto sube (entrada) o baja (salida) y nunca queda negativa. El sistema permite además consultar los productos de una categoría y el historial de movimientos de un producto.">
+    <entidades identificador="category" descripcion="Agrupación a la que pertenece cada producto (útiles escolares, regalos, etc.). Solo interesa su nombre, que no puede repetirse." identificador_natural="name">
+      <atributos nombre="name" tipo_logico="texto" obligatorio="true" descripcion="Nombre del rubro; identifica la categoría y no puede repetirse." longitud_minima="1" longitud_maxima="80"/>
+      <invariantes origen_cim="RN-01" texto="No puede existir más de una categoría con el mismo nombre." ocl="category.allInstances()-&gt;isUnique(c | c.name)"/>
+    </entidades>
+    <entidades identificador="product" descripcion="Artículo de bazar o papelería que la tienda vende, con código único, nombre, precio de venta, categoría y unidades disponibles." identificador_natural="product_code">
+      <atributos nombre="product_code" tipo_logico="texto" obligatorio="true" descripcion="Código que identifica el producto dentro del catálogo; no puede repetirse." longitud_minima="1" longitud_maxima="30"/>
+      <atributos nombre="name" tipo_logico="texto" obligatorio="true" descripcion="Nombre con que se conoce el producto en la tienda." longitud_minima="1" longitud_maxima="120"/>
+      <atributos nombre="sale_price" tipo_logico="decimal" obligatorio="true" descripcion="Precio al que la tienda ofrece el producto a sus clientes."/>
+      <atributos nombre="available_units" tipo_logico="entero" obligatorio="true" descripcion="Unidades en existencia ahora; sube con las entradas y baja con las salidas." valor_inicial="0"/>
+      <invariantes origen_cim="RN-02" texto="No puede existir más de un producto con el mismo código." ocl="product.allInstances()-&gt;isUnique(p | p.product_code)"/>
+      <invariantes origen_cim="RN-08" texto="Las unidades disponibles de un producto nunca pueden ser negativas." ocl="self.available_units &gt;= 0"/>
+      <invariantes origen_cim="RN-04" texto="El precio de venta del producto debe ser mayor que cero." ocl="self.sale_price &gt; 0"/>
+    </entidades>
+    <entidades identificador="stock_movement" descripcion="Registro de una entrada o salida de mercadería de un producto, con su tipo, la cantidad y la fecha en que ocurrió.">
+      <atributos nombre="movement_type" tipo_logico="enumeracion" obligatorio="true" descripcion="Indica si la mercadería entra a la tienda o sale de ella." valores_admitidos="entrada salida"/>
+      <atributos nombre="movement_quantity" tipo_logico="entero" obligatorio="true" descripcion="Número de unidades del producto que entran o salen; siempre mayor que cero."/>
+      <atributos nombre="movement_date" tipo_logico="fecha" obligatorio="true" descripcion="Día en que se produce la entrada o salida de mercadería."/>
+      <invariantes origen_cim="RN-05" texto="La cantidad de un movimiento siempre es mayor que cero." ocl="self.movement_quantity &gt; 0"/>
+      <invariantes origen_cim="RN-09" texto="Todo movimiento queda registrado con su producto, tipo, cantidad y fecha." ocl="self.product.product_code &lt;&gt; '' and self.movement_quantity &gt; 0 and self.movement_date &lt;&gt; null"/>
+    </entidades>
+    <relaciones identificador="REL-01" cardinalidad="muchos_a_uno" obligatoria="true" descripcion="Cada producto pertenece a una categoría; una categoría agrupa muchos productos." origen="//@modelo_logico/@entidades.1" destino="//@modelo_logico/@entidades.0"/>
+    <relaciones identificador="REL-02" cardinalidad="muchos_a_uno" obligatoria="true" descripcion="Cada movimiento de mercadería se refiere a un producto; un producto acumula muchos movimientos." origen="//@modelo_logico/@entidades.2" destino="//@modelo_logico/@entidades.1"/>
+    <operaciones identificador="OP-01" nombre="register_category" origen_cim="HU-01" descripcion="Registra una categoría nueva con su nombre, rechazando nombres repetidos." salida="La categoría registrada." salida_es_coleccion="false" naturaleza="creacion" entidad_propietaria="//@modelo_logico/@entidades.0">
+      <entradas nombre="name" tipo_logico="texto" obligatorio="true" descripcion="Nombre del rubro que se quiere registrar."/>
+      <precondiciones texto="No debe existir otra categoría con el mismo nombre." ocl="category.allInstances()-&gt;forAll(c | c.name &lt;&gt; name)"/>
+      <postcondiciones texto="La categoría queda registrada con el nombre indicado." ocl="self.name = name"/>
+    </operaciones>
+    <operaciones identificador="OP-02" nombre="list_categories" origen_cim="HU-01" descripcion="Devuelve el catálogo de categorías registradas." salida="Lista de categorías." salida_es_coleccion="true" naturaleza="listado" entidad_propietaria="//@modelo_logico/@entidades.0">
+      <precondiciones texto="Ninguna: cualquier usuario del sistema puede consultar el catálogo de categorías." ocl="true"/>
+      <postcondiciones texto="Se devuelven todas las categorías registradas." ocl="result-&gt;forAll(c | category.allInstances()-&gt;includes(c))"/>
+    </operaciones>
+    <operaciones identificador="OP-03" nombre="update_category" origen_cim="HU-01" descripcion="Modifica el nombre de una categoría existente, sin permitir que coincida con el de otra." salida="La categoría modificada." salida_es_coleccion="false" naturaleza="actualizacion" entidad_propietaria="//@modelo_logico/@entidades.0">
+      <entradas nombre="category_id" tipo_logico="referencia" obligatorio="true" descripcion="Identificador de la categoría que se modifica."/>
+      <entradas nombre="name" tipo_logico="texto" obligatorio="true" descripcion="Nuevo nombre de la categoría."/>
+      <precondiciones texto="El nuevo nombre no debe coincidir con el de otra categoría." ocl="category.allInstances()-&gt;forAll(c | c.name &lt;&gt; name or c = self)"/>
+      <postcondiciones texto="La categoría queda con el nuevo nombre." ocl="self.name = name"/>
+    </operaciones>
+    <operaciones identificador="OP-04" nombre="delete_category" origen_cim="HU-01" descripcion="Da de baja una categoría para que deje de estar disponible al asignar productos." salida="Confirmación de la baja de la categoría." salida_es_coleccion="false" naturaleza="eliminacion" entidad_propietaria="//@modelo_logico/@entidades.0">
+      <entradas nombre="category_id" tipo_logico="referencia" obligatorio="true" descripcion="Identificador de la categoría que se da de baja."/>
+      <precondiciones texto="La categoría debe existir en el catálogo." ocl="category.allInstances()-&gt;exists(c | c = self)"/>
+      <precondiciones texto="Ningun registro de product usa este category." ocl="product.allInstances()-&gt;select(x | x.category = self)-&gt;isEmpty()"/>
+      <postcondiciones texto="La categoría deja de existir en el catálogo y ya no puede asignarse a productos." ocl="category.allInstances()-&gt;excludes(self)"/>
+    </operaciones>
+    <operaciones identificador="OP-05" nombre="register_product" origen_cim="HU-02" descripcion="Registra un producto nuevo con código único, nombre, precio de venta y categoría; nace con cero unidades disponibles." salida="El producto registrado." salida_es_coleccion="false" naturaleza="creacion" entidad_propietaria="//@modelo_logico/@entidades.1">
+      <entradas nombre="product_code" tipo_logico="texto" obligatorio="true" descripcion="Código único del producto."/>
+      <entradas nombre="name" tipo_logico="texto" obligatorio="true" descripcion="Nombre del producto."/>
+      <entradas nombre="sale_price" tipo_logico="decimal" obligatorio="true" descripcion="Precio de venta del producto."/>
+      <entradas nombre="category_id" tipo_logico="referencia" obligatorio="true" descripcion="Categoría a la que pertenece el producto; es obligatoria."/>
+      <precondiciones texto="No debe existir otro producto con el mismo código." ocl="product.allInstances()-&gt;forAll(p | p.product_code &lt;&gt; product_code)"/>
+      <precondiciones texto="La categoría indicada debe existir en el catálogo." ocl="category.allInstances()-&gt;exists(c | c = category_id)"/>
+      <precondiciones texto="El precio de venta debe ser mayor que cero." ocl="sale_price &gt; 0"/>
+      <postcondiciones texto="El producto queda registrado con su código, nombre y precio de venta." ocl="self.product_code = product_code and self.name = name and self.sale_price = sale_price"/>
+      <postcondiciones texto="El producto queda asignado a la categoría indicada." ocl="self.category = category_id"/>
+      <postcondiciones texto="El producto nace con cero unidades disponibles." ocl="self.available_units = 0"/>
+    </operaciones>
+    <operaciones identificador="OP-06" nombre="list_products" origen_cim="HU-02" descripcion="Devuelve el catálogo de productos con sus datos y unidades disponibles." salida="Lista de productos." salida_es_coleccion="true" naturaleza="listado" entidad_propietaria="//@modelo_logico/@entidades.1">
+      <precondiciones texto="Ninguna: el catálogo puede consultarse siempre." ocl="true"/>
+      <postcondiciones texto="Se devuelven todos los productos del catálogo." ocl="result-&gt;forAll(p | product.allInstances()-&gt;includes(p))"/>
+    </operaciones>
+    <operaciones identificador="OP-07" nombre="update_product" origen_cim="HU-02" descripcion="Modifica los datos de un producto existente: código, nombre, precio de venta y categoría." salida="El producto modificado." salida_es_coleccion="false" naturaleza="actualizacion" entidad_propietaria="//@modelo_logico/@entidades.1">
+      <entradas nombre="product_id" tipo_logico="referencia" obligatorio="true" descripcion="Identificador del producto que se modifica."/>
+      <entradas nombre="product_code" tipo_logico="texto" obligatorio="true" descripcion="Código del producto; debe seguir siendo único."/>
+      <entradas nombre="name" tipo_logico="texto" obligatorio="true" descripcion="Nombre del producto."/>
+      <entradas nombre="sale_price" tipo_logico="decimal" obligatorio="true" descripcion="Precio de venta del producto."/>
+      <entradas nombre="category_id" tipo_logico="referencia" obligatorio="true" descripcion="Categoría a la que pertenece el producto."/>
+      <precondiciones texto="El código no debe coincidir con el de otro producto." ocl="product.allInstances()-&gt;forAll(p | p.product_code &lt;&gt; product_code or p = self)"/>
+      <precondiciones texto="La categoría indicada debe existir en el catálogo." ocl="category.allInstances()-&gt;exists(c | c = category_id)"/>
+      <precondiciones texto="El precio de venta debe ser mayor que cero." ocl="sale_price &gt; 0"/>
+      <postcondiciones texto="El producto queda con el código, nombre y precio indicados." ocl="self.product_code = product_code and self.name = name and self.sale_price = sale_price"/>
+      <postcondiciones texto="El producto queda asignado a la categoría indicada." ocl="self.category = category_id"/>
+      <postcondiciones texto="Las unidades disponibles no cambian al modificar los datos del producto." ocl="self.available_units = self.available_units@pre"/>
+    </operaciones>
+    <operaciones identificador="OP-08" nombre="delete_product" origen_cim="HU-02" descripcion="Da de baja un producto del catálogo." salida="Confirmación de la baja del producto." salida_es_coleccion="false" naturaleza="eliminacion" entidad_propietaria="//@modelo_logico/@entidades.1">
+      <entradas nombre="product_id" tipo_logico="referencia" obligatorio="true" descripcion="Identificador del producto que se da de baja."/>
+      <precondiciones texto="El producto debe existir en el catálogo." ocl="product.allInstances()-&gt;exists(p | p = self)"/>
+      <precondiciones texto="Ningun registro de stock_movement usa este product." ocl="stock_movement.allInstances()-&gt;select(x | x.product = self)-&gt;isEmpty()"/>
+      <postcondiciones texto="El producto deja de existir en el catálogo." ocl="product.allInstances()-&gt;excludes(self)"/>
+    </operaciones>
+    <operaciones identificador="OP-09" nombre="list_products_by_category" origen_cim="HU-03" descripcion="Lista los productos que pertenecen a una categoría elegida, con su código, nombre, precio de venta y unidades disponibles." salida="Lista de productos de la categoría; puede ser vacía si la categoría no tiene productos." salida_es_coleccion="true" naturaleza="listado" entidad_propietaria="//@modelo_logico/@entidades.1">
+      <entradas nombre="category_id" tipo_logico="referencia" obligatorio="true" descripcion="Categoría cuyos productos se quieren ver."/>
+      <precondiciones texto="La categoría indicada debe existir en el catálogo." ocl="category.allInstances()-&gt;exists(c | c = category_id)"/>
+      <postcondiciones texto="Se devuelven únicamente los productos que pertenecen a la categoría elegida." ocl="result-&gt;forAll(p | p.category = category_id)"/>
+      <postcondiciones texto="Se devuelven todos los productos de esa categoría." ocl="product.allInstances()-&gt;select(p | p.category = category_id)-&gt;forAll(p | result-&gt;includes(p))"/>
+    </operaciones>
+    <operaciones identificador="OP-10" nombre="register_stock_movement" origen_cim="HU-04" descripcion="Registra un movimiento de entrada o salida de mercadería de un producto y actualiza sus unidades disponibles." salida="El movimiento registrado." salida_es_coleccion="false" naturaleza="creacion" entidad_propietaria="//@modelo_logico/@entidades.2">
+      <entradas nombre="product_id" tipo_logico="referencia" obligatorio="true" descripcion="Producto al que se refiere el movimiento."/>
+      <entradas nombre="movement_type" tipo_logico="enumeracion" obligatorio="true" descripcion="Indica si el movimiento es una entrada o una salida."/>
+      <entradas nombre="movement_quantity" tipo_logico="entero" obligatorio="true" descripcion="Cantidad de unidades que entran o salen."/>
+      <entradas nombre="movement_date" tipo_logico="fecha" obligatorio="true" descripcion="Fecha en que ocurre la entrada o salida."/>
+      <precondiciones texto="La cantidad del movimiento debe ser mayor que cero." ocl="movement_quantity &gt; 0"/>
+      <precondiciones texto="El producto indicado debe existir en el catálogo." ocl="product.allInstances()-&gt;exists(p | p = product_id)"/>
+      <precondiciones texto="Si es una salida, la cantidad no puede superar las unidades disponibles del producto." ocl="movement_type = 'salida' implies product.allInstances()-&gt;any(p | p = product_id).available_units &gt;= movement_quantity"/>
+      <postcondiciones texto="El movimiento queda registrado con el producto, el tipo, la cantidad y la fecha indicados." ocl="self.product = product_id and self.movement_type = movement_type and self.movement_quantity = movement_quantity and self.movement_date = movement_date"/>
+      <postcondiciones texto="Si es una entrada, las unidades disponibles del producto aumentan en la cantidad del movimiento." ocl="movement_type = 'entrada' implies product.allInstances()-&gt;any(p | p = product_id).available_units = product.allInstances()-&gt;any(p | p = product_id).available_units@pre + movement_quantity"/>
+      <postcondiciones texto="Si es una salida, las unidades disponibles del producto disminuyen en la cantidad del movimiento y pueden quedar en cero." ocl="movement_type = 'salida' implies product.allInstances()-&gt;any(p | p = product_id).available_units = product.allInstances()-&gt;any(p | p = product_id).available_units@pre - movement_quantity"/>
+    </operaciones>
+    <operaciones identificador="OP-11" nombre="validate_stock_availability" origen_cim="HU-05" descripcion="Verifica, antes de registrar una salida, que el producto tenga unidades disponibles suficientes para la cantidad solicitada." salida="Indicación de si hay existencia suficiente y cuántas unidades quedarían." salida_es_coleccion="false" naturaleza="consulta" entidad_propietaria="//@modelo_logico/@entidades.1">
+      <entradas nombre="product_id" tipo_logico="referencia" obligatorio="true" descripcion="Producto cuya existencia se verifica."/>
+      <entradas nombre="requested_quantity" tipo_logico="entero" obligatorio="true" descripcion="Cantidad de unidades que se pretende sacar del producto."/>
+      <resultado nombre="has_enough_stock" tipo_logico="booleano" descripcion="Verdadero si las unidades disponibles alcanzan para la cantidad solicitada."/>
+      <resultado nombre="remaining_units" tipo_logico="entero" descripcion="Unidades que quedarían en el producto tras la salida solicitada."/>
+      <precondiciones texto="La cantidad solicitada debe ser mayor que cero." ocl="requested_quantity &gt; 0"/>
+      <precondiciones texto="El producto indicado debe existir en el catálogo." ocl="product.allInstances()-&gt;exists(p | p = product_id)"/>
+      <postcondiciones texto="Se informa si hay existencia suficiente comparando las unidades disponibles con la cantidad solicitada." ocl="result.has_enough_stock = (self.available_units &gt;= requested_quantity)"/>
+      <postcondiciones texto="Se informa cuántas unidades quedarían si se registrara la salida." ocl="result.remaining_units = self.available_units - requested_quantity"/>
+    </operaciones>
+    <operaciones identificador="OP-12" nombre="list_movements_by_product" origen_cim="HU-06" descripcion="Devuelve el historial de movimientos de un producto con su tipo, cantidad y fecha." salida="Lista de movimientos del producto; puede ser vacía si no tiene movimientos." salida_es_coleccion="true" naturaleza="listado" entidad_propietaria="//@modelo_logico/@entidades.2">
+      <entradas nombre="product_id" tipo_logico="referencia" obligatorio="true" descripcion="Producto cuyo historial de movimientos se consulta."/>
+      <precondiciones texto="El producto indicado debe existir en el catálogo." ocl="product.allInstances()-&gt;exists(p | p = product_id)"/>
+      <postcondiciones texto="Se devuelven únicamente los movimientos del producto elegido." ocl="result-&gt;forAll(m | m.product = product_id)"/>
+      <postcondiciones texto="Se devuelven todos los movimientos registrados de ese producto." ocl="stock_movement.allInstances()-&gt;select(m | m.product = product_id)-&gt;forAll(m | result-&gt;includes(m))"/>
+    </operaciones>
+    <operaciones identificador="OP-13" nombre="get_category" origen_cim="HU-01" descripcion="Gestion basica del catalogo (patron P1, derivada): Devuelve un category por su identificador." salida="El category pedido." salida_es_coleccion="false" naturaleza="consulta" entidad_propietaria="//@modelo_logico/@entidades.0">
+      <entradas nombre="category_id" tipo_logico="referencia" obligatorio="true" descripcion="Identificador del registro de category."/>
+      <precondiciones texto="No requiere condiciones previas." ocl="true"/>
+      <postcondiciones texto="Se devuelve el category pedido." ocl="result = self"/>
+    </operaciones>
+    <operaciones identificador="OP-14" nombre="list_stock_movements" origen_cim="HU-04" descripcion="Gestion basica del catalogo (patron P1, derivada): Devuelve todos los registros de stock_movement." salida="Lista de stock_movement." salida_es_coleccion="true" naturaleza="listado" entidad_propietaria="//@modelo_logico/@entidades.2">
+      <precondiciones texto="No requiere condiciones previas." ocl="true"/>
+      <postcondiciones texto="Se devuelven todos los registros de stock_movement." ocl="result-&gt;forAll(x | stock_movement.allInstances()-&gt;includes(x))"/>
+    </operaciones>
+  </modelo_logico>
+  <seguridad mecanismo="token_hmac">
+    <roles identificador="store_owner" nombre="Dueño de la tienda"/>
+    <roles identificador="store_clerk" nombre="Empleado de la tienda"/>
+    <permisos key="OP-01" value="store_owner"/>
+    <permisos key="OP-02" value="store_owner"/>
+    <permisos key="OP-03" value="store_owner"/>
+    <permisos key="OP-04" value="store_owner"/>
+    <permisos key="OP-05" value="store_owner"/>
+    <permisos key="OP-06" value="store_owner"/>
+    <permisos key="OP-07" value="store_owner"/>
+    <permisos key="OP-08" value="store_owner"/>
+    <permisos key="OP-09" value="store_owner store_clerk"/>
+    <permisos key="OP-10" value="store_owner store_clerk"/>
+    <permisos key="OP-11" value="store_owner store_clerk"/>
+    <permisos key="OP-12" value="store_owner store_clerk"/>
+    <permisos key="OP-13" value="store_owner"/>
+    <permisos key="OP-14" value="store_owner store_clerk"/>
+  </seguridad>
+  <presentacion dominio="control de inventario para tienda de barrio de bazar y papelería" resumen="La tienda necesita dejar el cuaderno y llevar el inventario en un sistema: organizar los productos en categorías de nombre único, mantener el catálogo de productos con código único, nombre, precio de venta, categoría y unidades disponibles, y registrar cada entrada o salida de mercadería con producto, tipo, cantidad y fecha, de modo que la existencia suba al entrar y baje al salir y nunca quede negativa. Además debe poder consultar los productos de una categoría y el historial de movimientos de un producto.">
+    <etiquetas key="category" value="Categoría"/>
+    <etiquetas key="product" value="Producto"/>
+    <etiquetas key="stock_movement" value="Movimiento de mercadería"/>
+  </presentacion>
+  <tacticas rnf="RNF-01" categoria="capacidad_de_interaccion" tactica="mensajes_del_negocio" realizacion="plataforma" descripcion="Un rechazo responde con el texto de la regla del negocio que se incumplió." elementos="app/main.py"/>
+  <tacticas rnf="RNF-02" categoria="fiabilidad" tactica="transaccion_por_operacion" realizacion="plataforma" descripcion="Cada operación confirma sus cambios de una vez; si una regla falla, no queda nada a medias." elementos="app/services/"/>
+  <tacticas rnf="RNF-02" categoria="fiabilidad" tactica="validacion_de_entradas" realizacion="plataforma" descripcion="Los datos se validan en la entrada (tipos y precondiciones) y en la base (CHECK, UNIQUE, claves)." elementos="app/schemas/ sql/schema.sql"/>
+  <tacticas rnf="RNF-03" categoria="seguridad" tactica="control_de_acceso" realizacion="plataforma" descripcion="Inicio de sesión con token firmado y permisos por rol en cada ruta (401 y 403).">
+    <elementos>app/core/seguridad.py</elementos>
+    <elementos>Macro-QA: permisos</elementos>
+  </tacticas>
+  <tacticas rnf="RNF-03" categoria="seguridad" tactica="claves_cifradas" realizacion="plataforma" descripcion="Las claves se guardan con PBKDF2 y sal, nunca en claro." elementos="app/core/seguridad.py"/>
+  <tacticas rnf="RNF-03" categoria="seguridad" tactica="bitacora_de_auditoria" realizacion="derivada" descripcion="Cada escritura queda registrada con su usuario, rol, ruta, momento y resultado." elementos="app_bitacora app/core/bitacora.py"/>
+</psm:PSMArtifact>

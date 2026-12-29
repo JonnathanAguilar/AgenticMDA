@@ -1,0 +1,107 @@
+{
+ "experimento": "oe3-aux",
+ "agente": "ARQ",
+ "modelo": "deepseek-v4-pro",
+ "caso": "tienda_mascotas",
+ "repeticion": 2,
+ "ensayo_id": "ens-edc1174867cd",
+ "version_entrada": "v5",
+ "hash_entrada": "d1d9a97d54650d0c38a893976fc615cc62e3799d2fd0416dc0fa2cb6bb4ba449",
+ "max_intentos": 3,
+ "prompt": {
+  "version": 1,
+  "estado": "publicada",
+  "hash": "8565671c99c160f51858b24c4c400acdfa9ec793bfea916cf4b73e353f719182"
+ },
+ "creado": "2026-11-10T22:32:26.715065+00:00",
+ "version_modelos": 5,
+ "version_precios": 2,
+ "instrumento_aceptacion": "deepseek-flash",
+ "fase": "oe3-aux",
+ "exploratorio": false,
+ "estado": "valido",
+ "intentos": 1,
+ "detalle_intentos": [
+  {
+   "intento": 1,
+   "desenlace": "valido",
+   "tokens": {
+    "input": 6322,
+    "output": 1189,
+    "total": 7511,
+    "cache_read": 6272
+   },
+   "segundos": 10.242,
+   "retroalimentacion": "",
+   "costo_usd": 0.0025252039999999996
+  }
+ ],
+ "tokens": {
+  "input": 6322,
+  "output": 1189,
+  "total": 7511,
+  "cache_read": 6272
+ },
+ "segundos": 10.251,
+ "costo_usd": 0.0025252039999999996,
+ "artefacto": {
+  "estilo_recomendado": "por_capas",
+  "justificacion": "Recomiendo la arquitectura por capas para este sistema. Es una tienda de artículos para mascotas con un catálogo pequeño (4 entidades, 2 relaciones) y un único canal de entrada: la aplicación web que usan el dueño y quien atiende. La mayoría de las 22 operaciones son altas, consultas y modificaciones directas sobre categorías, productos, movimientos y usuarios. Las reglas de negocio, aunque hay 16, son en su mayoría restricciones y validaciones sencillas (nombres y códigos únicos, no vender más de lo disponible, no borrar una categoría con productos) que se resuelven con una comprobación puntual antes de guardar, no con un dominio de cálculos complejos. Solo hay 2 reglas de cálculo y son sumas simples para los reportes. En este escenario, la arquitectura hexagonal añadiría puertos, adaptadores y archivos extra sin un beneficio real: no hay previsión de cambiar la base de datos ni de añadir otros canales, y las reglas no tienen el peso propio que justifique aislarlas. Con por capas el sistema queda más simple de construir y de mantener para una PYME, y las reglas siguen siendo fáciles de probar porque viven en los servicios. Lo que cedería si eligiera hexagonal sería simplicidad y velocidad de desarrollo hoy, a cambio de una facilidad de evolución que este sistema, por su tamaño y su alcance, probablemente no va a necesitar.",
+  "factores": [
+   {
+    "referencia": "RNF-02",
+    "observacion": "Pide un sistema sencillo de usar y con mensajes claros; la simplicidad interna de por capas ayuda a entregar y mantener eso sin sobrecargar el proyecto.",
+    "favorece": "por_capas"
+   },
+   {
+    "referencia": "RNF-03",
+    "observacion": "Exige que el stock coincida siempre con la suma de movimientos y que ninguna operación quede a medias; esto se garantiza con transacciones en los servicios, sin necesidad de aislar el dominio.",
+    "favorece": "por_capas"
+   },
+   {
+    "referencia": "RN-06",
+    "observacion": "La existencia solo cambia por movimientos: es una regla de derivación que se implementa con una comprobación en el servicio al registrar cada movimiento, no un cálculo complejo que exija dominio aislado.",
+    "favorece": "por_capas"
+   },
+   {
+    "referencia": "RN-09",
+    "observacion": "El monto vendido es una suma de cantidades por precio guardado: un cálculo simple de reporte que no justifica por sí solo la ceremonia de la hexagonal.",
+    "favorece": "por_capas"
+   },
+   {
+    "referencia": "RN-07",
+    "observacion": "Impedir stock negativo es una validación puntual antes de registrar la salida; conviene tenerla cerca del acceso a datos, como en por capas, y es fácil de probar en el servicio.",
+    "favorece": "por_capas"
+   }
+  ],
+  "evaluaciones": [
+   {
+    "estilo": "por_capas",
+    "adecuacion": "alta",
+    "ventajas": [
+     "Con 4 entidades y 22 operaciones mayormente CRUD, el código queda corto y directo: rutas, servicios y modelos ORM sin capas intermedias.",
+     "Las reglas de unicidad, stock no negativo y precio congelado se resuelven con comprobaciones puntuales en los servicios, cerca de la base de datos, y siguen siendo fáciles de probar.",
+     "Menos archivos y menos indirecciones: más rápido de construir y de mantener para una PYME con dos usuarios."
+    ],
+    "desventajas": [
+     "Si mañana se quisiera cambiar la base de datos o añadir otro canal (por ejemplo una app móvil), habría que refactorizar los servicios para desacoplarlos.",
+     "La lógica de negocio queda mezclada con el acceso a datos, lo que dificultaría aislar el dominio si las reglas crecieran en complejidad."
+    ]
+   },
+   {
+    "estilo": "hexagonal",
+    "adecuacion": "media",
+    "ventajas": [
+     "Aislaría las reglas de stock y de reportes del framework y de la base de datos, facilitando probarlas sin tocar la persistencia.",
+     "Dejaría preparado el sistema para cambiar la persistencia o añadir canales sin tocar el dominio."
+    ],
+    "desventajas": [
+     "Añade puertos, adaptadores y archivos extra que este sistema pequeño no aprovecha: no hay previsión de cambiar la base de datos ni de nuevos canales.",
+     "Las 16 reglas son en su mayoría validaciones y restricciones sencillas, no un dominio de cálculos complejos que justifique el costo de la indirección.",
+     "Más ceremonia y más código que mantener para un equipo PYME, sin beneficio tangible en el día a día de la tienda."
+    ]
+   }
+  ],
+  "estilo_elegido": null
+ }
+}

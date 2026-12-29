@@ -1,0 +1,143 @@
+{#- Cuerpo de un caso de uso derivado del PIM sin LLM (hexagonal: solo la unidad de trabajo). -#}
+{{ plan.firma }}
+    """{{ plan.identificador }}: {{ plan.descripcion | texto_docstring }}
+
+    Cuerpo derivado del PIM ({{ plan.origen }}): naturaleza, entradas y OCL.
+    """
+{% for normalizacion in plan.normalizaciones %}
+    if {{ normalizacion.variable }} is None:
+        {{ normalizacion.variable }} = {{ normalizacion.valor }}
+{% endfor %}
+{% for carga in plan.cargas %}
+    {{ carga.variable }} = {{ carga.codigo }}
+{% if carga.mensaje %}
+    if {% if carga.opcional %}{{ carga.opcional }} is not None and {% endif %}{{ carga.variable }} is None:
+        raise ValueError({{ carga.mensaje }})
+{% endif %}
+{% endfor %}
+{% set d = plan.detalle %}
+{% if d and (d.cargas or d.copias or d.calculados) %}
+    # Cada linea: la fila que referencia existe, lo que falta se copia y se calcula.
+    for elemento in {{ d.entrada }}:
+{% for c in d.cargas %}
+        {{ c.variable }} = {{ c.codigo }}
+{% if c.obligatoria %}
+        if {{ c.variable }} is None:
+            raise ValueError(f"No existe {{ c.entidad }} con identificador {{ '{' }}{{ c.clave }}{{ '}' }}.")
+{% endif %}
+{% endfor %}
+{% for copia in d.copias %}
+        if elemento.get("{{ copia.campo }}") is None{% if not copia.obligatoria %} and {{ copia.carga }} is not None{% endif %}:
+            elemento["{{ copia.campo }}"] = {{ copia.valor }}
+{% endfor %}
+{% for calculado in d.calculados %}
+        elemento["{{ calculado.campo }}"] = {{ calculado.valor }}
+{% endfor %}
+{% endif %}
+{% for guarda in plan.guardas %}
+    if {{ guarda.rechazo }}:
+        raise ValueError({{ guarda.mensaje }})
+{% endfor %}
+{% for previo in plan.previos %}
+    {{ previo.variable }} = {{ previo.codigo }}
+{% endfor %}
+{% if plan.listado %}
+{% if plan.listado.filtros %}
+    filtros = {}
+{% for filtro in plan.listado.filtros %}
+{% if filtro.opcional %}
+    if {{ filtro.valor }} is not None:
+        filtros["{{ filtro.columna }}"] = {{ filtro.valor }}
+{% else %}
+    filtros["{{ filtro.columna }}"] = {{ filtro.valor }}
+{% endif %}
+{% endfor %}
+{% endif %}
+    elementos = {{ plan.listado.consulta }}
+{% if plan.listado.condicion %}
+    elementos = [elemento for elemento in elementos if {{ plan.listado.condicion }}]
+{% endif %}
+    return [
+        {
+{% for campo in plan.retorno.campos %}
+            "{{ campo.nombre }}": {{ campo.valor }},
+{% endfor %}
+        }
+        for elemento in elementos
+    ]
+{% else %}
+{% if plan.alta %}
+    {{ plan.alta.variable }} = {{ plan.alta.clase }}(
+{% for campo in plan.alta.campos %}
+        {{ campo.columna }}={{ campo.valor }},
+{% endfor %}
+    )
+{% endif %}
+{% for asignacion in plan.asignaciones %}
+{% if asignacion.persistir_alta_antes %}
+    # La postcondicion consulta el estado posterior, que incluye la fila nueva.
+    {{ plan.alta.variable }} = uow.{{ plan.alta.tabla }}.agregar({{ plan.alta.variable }})
+{% endif %}
+{% if asignacion.condicion %}
+    if {{ asignacion.condicion }}:
+        {{ asignacion.destino }} = {{ asignacion.valor }}
+{% else %}
+    {{ asignacion.destino }} = {{ asignacion.valor }}
+{% endif %}
+{% endfor %}
+{% set resultado %}{
+{% for campo in plan.retorno.campos %}
+        "{{ campo.nombre }}": {{ campo.valor }},
+{% endfor %}
+    }{% endset %}
+{% if plan.borrar %}
+    resultado = {{ resultado }}
+    uow.{{ plan.tabla }}.eliminar({{ plan.borrar }})
+    uow.commit()
+    return resultado
+{% else %}
+{% if plan.alta and not plan.alta.primero %}
+    {{ plan.alta.variable }} = uow.{{ plan.alta.tabla }}.agregar({{ plan.alta.variable }})
+{% elif plan.alta and plan.alta.modificada_despues %}
+    {{ plan.alta.variable }} = uow.{{ plan.alta.tabla }}.actualizar({{ plan.alta.variable }})
+{% endif %}
+{% for modificada in plan.modificadas %}
+    {{ modificada.variable }} = uow.{{ modificada.tabla }}.actualizar({{ modificada.variable }})
+{% endfor %}
+{% if d %}
+    # Las lineas de la cabecera y sus efectos sobre las filas que referencian.
+    for elemento in {{ d.entrada }}:
+{% for c in d.cargas_creacion %}
+        {{ c.variable }} = {{ c.codigo }}
+{% endfor %}
+        linea = {{ d.linea.clase }}(
+{% for campo in d.linea.campos %}
+            {{ campo.columna }}={{ campo.valor }},
+{% endfor %}
+        )
+{% for opcional in d.linea.opcionales %}
+        if elemento.get("{{ opcional.columna }}") is not None:
+            linea.{{ opcional.columna }} = {{ opcional.valor }}
+{% endfor %}
+        uow.{{ d.linea.tabla }}.agregar(linea)
+{% for previo in d.previos %}
+        {{ previo.variable }} = {{ previo.codigo }}
+{% endfor %}
+{% for efecto in d.efectos %}
+{% if efecto.condicion %}
+        if {{ efecto.condicion }}:
+            {{ efecto.destino }} = {{ efecto.valor }}
+{% else %}
+        {{ efecto.destino }} = {{ efecto.valor }}
+{% endif %}
+{% endfor %}
+{% for modificada in d.modificadas %}
+        uow.{{ modificada.tabla }}.actualizar({{ modificada.variable }})
+{% endfor %}
+{% endif %}
+{% if plan.alta or plan.modificadas or d %}
+    uow.commit()
+{% endif %}
+    return {{ resultado }}
+{% endif %}
+{% endif %}

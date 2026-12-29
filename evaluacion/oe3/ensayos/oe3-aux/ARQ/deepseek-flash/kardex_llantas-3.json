@@ -1,0 +1,115 @@
+{
+ "experimento": "oe3-aux",
+ "agente": "ARQ",
+ "modelo": "deepseek-flash",
+ "caso": "kardex_llantas",
+ "repeticion": 3,
+ "ensayo_id": "ens-f6127b0c9064",
+ "version_entrada": "v5",
+ "hash_entrada": "72955f3ae7a34d025202066a385ee9487dabf9281a368a7c1a5e0cd3215f161f",
+ "max_intentos": 3,
+ "prompt": {
+  "version": 1,
+  "estado": "publicada",
+  "hash": "8565671c99c160f51858b24c4c400acdfa9ec793bfea916cf4b73e353f719182"
+ },
+ "creado": "2026-11-10T22:39:44.369634+00:00",
+ "version_modelos": 5,
+ "version_precios": 2,
+ "instrumento_aceptacion": "deepseek-flash",
+ "fase": "oe3-aux",
+ "exploratorio": false,
+ "estado": "valido",
+ "intentos": 1,
+ "detalle_intentos": [
+  {
+   "intento": 1,
+   "desenlace": "valido",
+   "tokens": {
+    "input": 7236,
+    "output": 1351,
+    "total": 8587,
+    "cache_read": 7040
+   },
+   "segundos": 8.176,
+   "retroalimentacion": "",
+   "costo_usd": 0.00086112
+  }
+ ],
+ "tokens": {
+  "input": 7236,
+  "output": 1351,
+  "total": 8587,
+  "cache_read": 7040
+ },
+ "segundos": 8.182,
+ "costo_usd": 0.00086112,
+ "artefacto": {
+  "estilo_recomendado": "hexagonal",
+  "justificacion": "Le recomiendo la arquitectura hexagonal (puertos y adaptadores) porque su sistema no es un simple registro de altas y bajas: el corazón del negocio es el kardex valorado por costo promedio ponderado, con 14 reglas (dos de cálculo y diez de validación) que se cruzan entre sí. Cada compra debe recalcular el costo promedio, cada venta debe salir al costo promedio vigente, ninguna salida puede superar la existencia, los movimientos no se editan ni se borran y solo el dueño puede ajustar. Ese conjunto de reglas conviene tenerlo en un solo lugar, separado de la base de datos y de la pantalla, para poder probarlo aislado y para que un error de cálculo no se cuele por descuido. Con la arquitectura por capas esas reglas quedarían mezcladas con el acceso a datos y con las rutas web, y cada cambio futuro (por ejemplo, agregar una segunda caja o un canal de consulta para el vendedor) obligaría a tocar varias partes a la vez. El costo de la hexagonal es real: más archivos y más pasos para armar una funcionalidad sencilla como el catálogo de clientes o proveedores. Si usted prefiere la simplicidad y acepta que las reglas del kardex vivan junto a la base de datos, la arquitectura por capas también es defendible para un negocio de este tamaño; lo que cedería en ese caso es la facilidad para probar y cambiar el cálculo del costo promedio sin riesgo.",
+  "factores": [
+   {
+    "referencia": "RN-07",
+    "observacion": "El costo promedio ponderado es un cálculo con estado que se recalcula en cada compra y se aplica en cada salida; aislarlo en el dominio permite probarlo sin base de datos y evita que se mezcle con el acceso a datos.",
+    "favorece": "hexagonal"
+   },
+   {
+    "referencia": "RN-09",
+    "observacion": "La prohibición de editar o borrar movimientos y la corrección solo por ajustes es una invariante del dominio que debe garantizarse en un único punto, no repartida entre rutas y consultas.",
+    "favorece": "hexagonal"
+   },
+   {
+    "referencia": "RNF-03",
+    "observacion": "No perder ni alterar movimientos y no dejar ventas o compras a medias exige concentrar la lógica transaccional del kardex en casos de uso claros, separados del framework web.",
+    "favorece": "hexagonal"
+   },
+   {
+    "referencia": "RNF-01",
+    "observacion": "Con dos o tres usuarios simultáneos y unos 200 productos el volumen es modesto; el rendimiento no exige una arquitectura especial y no inclina la balanza hacia la hexagonal.",
+    "favorece": "por_capas"
+   },
+   {
+    "referencia": "OP-28",
+    "observacion": "La operación de recálculo del costo promedio es un caso de uso con reglas propias que conviene tener aislado y probado aparte de la persistencia.",
+    "favorece": "hexagonal"
+   },
+   {
+    "referencia": "RF-01",
+    "observacion": "El mantenimiento del catálogo de llantas, clientes y proveedores es CRUD sencillo que en capas se resuelve con menos archivos y menos ceremonia.",
+    "favorece": "por_capas"
+   }
+  ],
+  "evaluaciones": [
+   {
+    "estilo": "por_capas",
+    "adecuacion": "media",
+    "ventajas": [
+     "Resuelve rápido el CRUD de productos, clientes, proveedores y usuarios (RF-01, RF-02, RF-03, RF-04) con pocos archivos.",
+     "Un solo canal de entrada (la aplicación web del dueño y los vendedores) encaja con rutas HTTP hacia servicios y modelos.",
+     "Menos indirecciones para un equipo pequeño que viene de un Excel y necesita resultados pronto."
+    ],
+    "desventajas": [
+     "Las reglas del kardex (RN-04, RN-07, RN-08, RN-09, RN-11) quedarían mezcladas con el acceso a datos, más difíciles de probar aisladas.",
+     "Un cambio en el cálculo del costo promedio o en la valoración del inventario obligaría a tocar servicios y consultas a la vez.",
+     "El riesgo de que una validación de existencia se aplique en un camino y no en otro (venta, ajuste) es mayor."
+    ]
+   },
+   {
+    "estilo": "hexagonal",
+    "adecuacion": "alta",
+    "ventajas": [
+     "El dominio del kardex y el costo promedio ponderado (RN-07, RN-08, OP-28) queda aislado y se puede probar sin base de datos.",
+     "Las validaciones de existencia y de ajustes (RN-04, RN-11, RN-12) se aplican en un único punto para ventas, salidas y ajustes.",
+     "Facilita añadir mañana otro canal de consulta o cambiar la persistencia sin tocar las reglas del negocio.",
+     "Refuerza el cumplimiento de RNF-03 y RNF-05 al centralizar los casos de uso que registran movimientos y su usuario."
+    ],
+    "desventajas": [
+     "Más archivos e indirecciones para el CRUD simple de clientes, proveedores y roles (OP-06 a OP-15, OP-29 a OP-33).",
+     "Mayor esfuerzo inicial de diseño para un equipo pequeño que viene de trabajar con Excel.",
+     "Exige disciplina para no filtrar lógica de negocio hacia los adaptadores web o de base de datos."
+    ]
+   }
+  ],
+  "estilo_elegido": null
+ }
+}

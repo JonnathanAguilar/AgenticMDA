@@ -1,0 +1,113 @@
+{
+ "experimento": "oe3-aux",
+ "agente": "ARQ",
+ "modelo": "gpt-6.1-sol",
+ "caso": "kardex_llantas",
+ "repeticion": 1,
+ "ensayo_id": "ens-1900063e139f",
+ "version_entrada": "v5",
+ "hash_entrada": "72955f3ae7a34d025202066a385ee9487dabf9281a368a7c1a5e0cd3215f161f",
+ "max_intentos": 3,
+ "prompt": {
+  "version": 1,
+  "estado": "publicada",
+  "hash": "8565671c99c160f51858b24c4c400acdfa9ec793bfea916cf4b73e353f719182"
+ },
+ "creado": "2026-11-10T22:29:12.373609+00:00",
+ "version_modelos": 5,
+ "version_precios": 2,
+ "instrumento_aceptacion": "deepseek-flash",
+ "fase": "oe3-aux",
+ "exploratorio": false,
+ "estado": "valido",
+ "intentos": 1,
+ "detalle_intentos": [
+  {
+   "intento": 1,
+   "desenlace": "valido",
+   "tokens": {
+    "input": 6475,
+    "output": 977,
+    "total": 7452,
+    "cache_read": 1525,
+    "cache_creation": 4947
+   },
+   "segundos": 18.459,
+   "retroalimentacion": "",
+   "costo_usd": 0.0198225
+  }
+ ],
+ "tokens": {
+  "input": 6475,
+  "output": 977,
+  "total": 7452,
+  "cache_read": 1525,
+  "cache_creation": 4947
+ },
+ "segundos": 18.467,
+ "costo_usd": 0.0198225,
+ "artefacto": {
+  "estilo_recomendado": "hexagonal",
+  "justificacion": "Recomiendo la arquitectura hexagonal porque el corazón de este sistema no es solo registrar llantas, clientes y proveedores: es mantener coherentes las existencias, el costo promedio y el historial del kardex en cada compra, venta y ajuste. Con 12 entidades y 36 operaciones, conviene separar esas reglas para poder comprobarlas sin depender de la base de datos. El beneficio principal es proteger la valoración y los movimientos del inventario, no preparar integraciones que hoy no se han solicitado. La arquitectura por capas permitiría construir los catálogos con menos archivos y menor esfuerzo inicial, pero dejaría las reglas críticas más ligadas al almacenamiento y haría más costoso probarlas aisladamente. La separación hexagonal debe mantenerse acotada: no requiere microservicios ni infraestructura adicional. En cualquiera de las dos opciones habrá que implementar transacciones y control de concurrencia para evitar registros incompletos y ventas simultáneas sin existencia.",
+  "factores": [
+   {
+    "referencia": "RN-07",
+    "observacion": "El costo promedio cambia con las compras y determina el valor de las salidas; aislar este cálculo permite probar secuencias de movimientos sin una base de datos.",
+    "favorece": "hexagonal"
+   },
+   {
+    "referencia": "RN-08",
+    "observacion": "Cada movimiento debe dejar saldos coherentes en cantidad y valor; conviene comprobar esta regla junto con el cálculo del promedio.",
+    "favorece": "hexagonal"
+   },
+   {
+    "referencia": "RN-09",
+    "observacion": "Las correcciones deben compensar movimientos sin modificarlos; separar los casos de uso ayuda a concentrar y probar esta restricción.",
+    "favorece": "hexagonal"
+   },
+   {
+    "referencia": "RNF-03",
+    "observacion": "Compras, ventas y movimientos deben guardarse completos. Separar su coordinación del almacenamiento permite probar fallos, aunque la atomicidad exige transacciones reales.",
+    "favorece": "hexagonal"
+   },
+   {
+    "referencia": "RN-04",
+    "observacion": "El límite de existencias se comparte entre ventas y salidas; una regla aislada evita duplicarla, complementada con control de concurrencia en la persistencia.",
+    "favorece": "hexagonal"
+   },
+   {
+    "referencia": "RF-02",
+    "observacion": "El mantenimiento de clientes consiste en altas, consultas, modificaciones y bajas; por capas lo resolvería con menos interfaces y archivos.",
+    "favorece": "por_capas"
+   }
+  ],
+  "evaluaciones": [
+   {
+    "estilo": "por_capas",
+    "adecuacion": "media",
+    "ventajas": [
+     "Reduce el trabajo inicial de los catálogos de llantas, clientes y proveedores al conectar servicios directamente con los modelos de datos.",
+     "Permite coordinar compra o venta, sus líneas y los movimientos del kardex mediante transacciones cercanas al acceso a datos."
+    ],
+    "desventajas": [
+     "El cálculo del promedio y de los saldos quedaría más ligado a los modelos de datos, dificultando probar secuencias de compras, ventas y ajustes sin base de datos.",
+     "Exige especial disciplina para no repartir las restricciones de existencias y movimientos inmutables entre servicios y modelos."
+    ]
+   },
+   {
+    "estilo": "hexagonal",
+    "adecuacion": "alta",
+    "ventajas": [
+     "Permite probar de forma aislada el costo promedio, la valoración de salidas y los saldos del kardex después de cada movimiento.",
+     "Concentra las reglas de ventas y ajustes para verificar el rechazo por falta de existencias y las correcciones mediante compensación.",
+     "Separa la coordinación de compras y ventas del mecanismo de almacenamiento, facilitando probar el comportamiento ante fallos."
+    ],
+    "desventajas": [
+     "Añade interfaces, adaptadores y conversiones también para catálogos sencillos como clientes y proveedores.",
+     "Requiere diseñar explícitamente los límites de transacción y el control de concurrencia; aislar el dominio no evita por sí solo ventas simultáneas sobre la misma existencia."
+    ]
+   }
+  ],
+  "estilo_elegido": null
+ }
+}

@@ -1,0 +1,74 @@
+classDiagram
+  direction LR
+  class product {
+    <<entity>>
+    +product_name: texto [1]
+    +unit_price: decimal [1]
+    +stock: entero [1] = 0
+    +minimum_stock: entero [1]
+    +is_active: booleano [1] = true
+    +register_product(product_name: texto, unit_price: decimal, stock: entero, minimum_stock: entero) product
+    +list_products(product_name: texto) lista~product~
+    +update_product(product_id: referencia, product_name: texto, stock: entero, minimum_stock: entero) product
+    +deactivate_product(product_id: referencia) product
+    +change_product_price(product_id: referencia, unit_price: decimal) product
+    +list_restock_alerts() lista~product~
+    +list_best_selling_products(summary_date: fecha) lista~resultado~
+    +get_product(product_id: referencia) product
+  }
+  class customer {
+    <<entity>>
+    +customer_name: texto [1]
+    +identification_number: texto [1]
+    +phone: texto [1]
+    +address: texto [1]
+    +is_active: booleano [1] = true
+    +register_customer(customer_name: texto, identification_number: texto, phone: texto, address: texto) customer
+    +list_customers(identification_number: texto) lista~customer~
+    +update_customer(customer_id: referencia, customer_name: texto, identification_number: texto, phone: texto, address: texto) customer
+    +deactivate_customer(customer_id: referencia) customer
+    +get_customer(customer_id: referencia) customer
+  }
+  class sale {
+    <<entity>>
+    +sale_datetime: fecha_hora [1] = ahora
+    +sale_amount: decimal [1]
+    +discount_percentage: decimal [1] = 0
+    +discount_amount: decimal [1] = 0
+    +subtotal: decimal [1]
+    +vat_amount: decimal [1]
+    +total: decimal [1]
+    +register_sale(lines: lista~sale_line~, discount_percentage: decimal) sale
+  }
+  class sale_line {
+    <<entity>>
+    +quantity: entero [1]
+    +unit_price: decimal [1]
+    +line_amount: decimal [1]
+  }
+  class invoice {
+    <<entity>>
+    +invoice_number: texto [1]
+    +issue_datetime: fecha_hora [1] = ahora
+    +buyer_name: texto [1]
+    +buyer_identification: texto [0..1]
+    +buyer_phone: texto [0..1]
+    +buyer_address: texto [0..1]
+    +subtotal: decimal [1]
+    +vat_amount: decimal [1]
+    +total: decimal [1]
+    +status: enumeracion [1] = emitida
+    +void_datetime: fecha_hora [0..1]
+    +issue_invoice(sale_id: referencia, customer_id: referencia, invoice_number: texto) invoice
+    +void_invoice(invoice_id: referencia) invoice
+    +get_daily_summary(summary_date: fecha) resultado
+  }
+  sale "1" *-- "1..*" sale_line : REL-01
+  sale_line "*" --> "1" product : REL-02
+  invoice "0..1" --> "1" sale : REL-03
+  invoice "*" --> "0..1" customer : REL-04
+  note for product "inv RN-04: self.stock >= 0\ninv RN-02: self.unit_price > 0"
+  note for customer "inv RN-12: customer.allInstances()->isUnique(c | c.identification_number)"
+  note for sale "inv RN-02: self.discount_percentage >= 0 and self.discount_percentage <= 10\ninv RN-01: self.vat_amount = self.subtotal * 0.15\ninv RN-03: self.subtotal = self.sale_amount - self.discount_amount and self.total = self.subtotal + self.vat_amount\ninv RN-02: self.discount_amount = self.sale_amount * self.discount_percentage / 100"
+  note for sale_line "inv RN-04: self.quantity > 0\ninv RN-03: self.line_amount = self.quantity * self.unit_price"
+  note for invoice "inv RN-07: invoice.allInstances()->isUnique(i | i.invoice_number)\ninv RN-03: self.total = self.subtotal + self.vat_amount\ninv RN-08: self.status = 'anulada' implies self.void_datetime <> null"
