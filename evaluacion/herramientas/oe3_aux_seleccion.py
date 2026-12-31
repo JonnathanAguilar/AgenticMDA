@@ -8,7 +8,7 @@ import json
 import random
 import statistics
 import sys
-from collections import defaultdict
+from collections import Counter, defaultdict
 from pathlib import Path
 
 RAIZ = Path(__file__).resolve().parents[2]
@@ -137,19 +137,26 @@ def exactitud_patrones(ensayos: list[dict]) -> dict[tuple, float]:
     return salida
 
 
-def consenso_arq(ensayos: list[dict]) -> dict[str, float]:
-    """Informativo: acuerdo de cada modelo con el estilo mayoritario de los 12 ensayos del caso."""
+def consenso_arq(ensayos: list[dict]) -> tuple[dict[str, float], list[str]]:
+    """Informativo: acuerdo de cada modelo con el estilo mayoritario de los 12 ensayos del caso.
+
+    Un caso con empate no tiene estilo mayoritario: se informa aparte y no entra en el promedio.
+    """
     por_caso: dict[str, list[dict]] = defaultdict(list)
     for e in ensayos:
         if e["agente"] == "ARQ" and e.get("estado") == "valido" and e.get("artefacto"):
             por_caso[e["caso"]].append(e)
     aciertos: dict[str, list[int]] = defaultdict(list)
-    for grupo in por_caso.values():
+    sin_mayoria = []
+    for caso, grupo in sorted(por_caso.items()):
         estilos = [e["artefacto"].get("estilo_recomendado") for e in grupo]
-        mayoritario = max(set(estilos), key=estilos.count)
+        frecuentes = Counter(estilos).most_common(2)
+        if len(frecuentes) == 2 and frecuentes[0][1] == frecuentes[1][1]:
+            sin_mayoria.append(caso)
+            continue
         for e, estilo in zip(grupo, estilos):
-            aciertos[e["modelo"]].append(int(estilo == mayoritario))
-    return {m: round(statistics.fmean(v), 4) for m, v in aciertos.items()}
+            aciertos[e["modelo"]].append(int(estilo == frecuentes[0][0]))
+    return {m: round(statistics.fmean(v), 4) for m, v in sorted(aciertos.items())}, sin_mayoria
 
 
 # --------------------------------------------------------------------------
@@ -220,7 +227,9 @@ def seleccionar(_: argparse.Namespace) -> int:
         "PATRONES": aplicar_regla("PATRONES", ensayos, exactitud_patrones(ensayos), rng),
     }
     resultado["REQUISITOS"]["juez"] = estado_juez
-    resultado["ARQ"]["acuerdo_con_el_consenso"] = consenso_arq(ensayos)
+    acuerdo_arq, sin_mayoria = consenso_arq(ensayos)
+    resultado["ARQ"]["acuerdo_con_el_consenso"] = acuerdo_arq
+    resultado["ARQ"]["casos_sin_mayoria"] = sin_mayoria
     DESTINO.mkdir(parents=True, exist_ok=True)
     (DESTINO / "seleccion_aux.json").write_text(json.dumps(resultado, ensure_ascii=False, indent=2), encoding="utf-8")
     for agente, r in resultado.items():

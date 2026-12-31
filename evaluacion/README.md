@@ -89,7 +89,7 @@ Los ensayos están en `oe3/ensayos/<experimento>/<agente>/<modelo>/<caso>-<repet
 | Tabla 6.11, fallos del agente de código por causa | `oe3/code_por_causa.json` y `.md` |
 | Tabla 6.13, exactitud al primer intento | `oe3/reproceso.json` y `.md` |
 | Tabla 6.14, selección con la regla por exactitud | `oe3/regla_r4.json` y `.md` |
-| Figura 6.2, costo y calidad por agente (piloto) | `R/oe3-piloto.json` |
+| Figura 6.2, costo y calidad por agente | `R/oe3-v3.json` |
 | Tabla 6.15, agentes auxiliares | `oe3/seleccion_aux.json`, `R/oe3-aux-*`, `R/juicios/oe3-aux--*.json`, `R/juicios/muestra-oe3-aux.json` |
 | Tabla 6.16, configuración final por capa | `R/oe3-v3.json` y `oe3/seleccion_aux.json` |
 
@@ -110,7 +110,7 @@ Los casos son `oe4/caso/tienda_rural/` (Reina del Cisne, 22 criterios) y `oe4/ca
 |---|---|
 | Subsección 7.2.4 y Tabla 7.2, primera ronda del sistema y defectos observados | `tienda_rural/pipeline-{8138b0,f1f993,f23ea1}` y `ferreteria/pipeline-{0febf8,b0a7f6,8ac078,640c40}`, con su medición en `pipeline-medir-<id>/medicion.json`; causas, criterio por criterio, en `oe4/fallos_por_causa.md` |
 | Subsección 7.2.4, criterios que fallaban también por el descuento obligatorio | `ferreteria/pipeline-sens-0febf8/medicion.json` |
-| Tabla 7.3 y Figura 7.3, sistema frente a la generación directa | Sistema: `tienda_rural/pipeline-{b61824,01f702,d93496}` y `ferreteria/pipeline-{07c384,353320,f7b065}`. Codex: `<caso>/codex-{1,2,3}`. OpenCode: `<caso>/opencode-{1,2,3}`. Consolidado en `oe4/oe4_consolidado.json` y `.md` |
+| Tabla 7.3 y Figura 7.2, sistema frente a la generación directa | Sistema: `tienda_rural/pipeline-{b61824,01f702,d93496}` y `ferreteria/pipeline-{07c384,353320,f7b065}`. Codex: `<caso>/codex-{1,2,3}`. OpenCode: `<caso>/opencode-{1,2,3}`. Consolidado en `oe4/oe4_consolidado.json` y `.md` |
 | Tabla 7.4, cobertura original y revisada | `oe4/oe4_consolidado.json`. Los 14 criterios reclasificados y el motivo de cada uno están en `ERRORES_DEL_PLAN`, dentro de `oe4/consolidar_oe4.py` |
 | Subsección 7.4.3, índice de mantenibilidad ponderado por líneas | Los mismos proyectos de la Tabla 7.3, con `oe4/mantenibilidad_ponderada.py` |
 | Sección 7.4.5, consistencia estructural y trazabilidad | `oe4/resultados/trazabilidad/`: `existencia.json` y `.md`, con el conteo automático de vínculos. La revisión manual del autor se resume en la tesis y no se publica ficha por ficha |

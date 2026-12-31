@@ -1,4 +1,4 @@
-"""OE3: causa de cada fallo del agente CODE en la corrida formal oe3-v3 (Cap. 6, Tabla 6.9)."""
+"""OE3: causa de cada fallo del agente CODE en la corrida formal oe3-v3 (Cap. 6, Tabla 6.11)."""
 
 from __future__ import annotations
 
